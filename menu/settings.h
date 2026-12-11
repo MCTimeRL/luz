@@ -201,7 +201,7 @@ inline const int kKeyDefault[K_COUNT][2] = {
     {VK_NUMPAD5, VK_RETURN}, {VK_NUMPAD0, VK_BACK}, {VK_MULTIPLY, VK_END}, {VK_DIVIDE, VK_HOME}};
 
 // A key a binding can take: not a mouse button, pad button, modifier or lock key, nor Esc (cancels), ` (the console)
-// or Insert (ViceHook's plugin reload), which never reach the menu.
+// or Insert (LuzHook's plugin reload), which never reach the menu.
 inline bool bindable(int vk) {
     if (vk <= VK_XBUTTON2 || vk >= 0xFF || vk == VK_ESCAPE || vk == VK_OEM_3 || vk == VK_INSERT) return false;
     if (vk >= VK_GAMEPAD_A && vk <= VK_GAMEPAD_RIGHT_THUMBSTICK_LEFT) return false;

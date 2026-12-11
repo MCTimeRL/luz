@@ -1,5 +1,5 @@
--- My mod: one menu page, one hotkey and one saved value. ViceHook runs this file once at start (and again on
--- "Reload Lua mods"); the functions given to the page and the hotkey run later. API: ViceHook's docs/lua-api.md.
+-- My mod: one menu page, one hotkey and one saved value. LuzHook runs this file once at start (and again on
+-- "Reload Lua mods"); the functions given to the page and the hotkey run later. API: LuzHook's docs/lua-api.md.
 
 local SAVE = "save.txt"                                   -- in this mod's own folder
 local hellos = tonumber(vh.read_file(SAVE) or "") or 0   -- the saved value: how often you said hello

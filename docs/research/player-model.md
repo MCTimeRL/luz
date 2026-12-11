@@ -6,7 +6,7 @@ Xbox Series build 1.0.2.1 (`game_scarlett_master.exe`, PE timestamp `1794606036`
 
 ## The native
 
-`data/natives-1794606036.json` (ViceHook's native table, from NATIVES) has one native for this:
+`data/natives-1794606036.json` (LuzHook's native table, from NATIVES) has one native for this:
 
 | Native | Hash | Handler | Cells | Confidence |
 |---|---|---|---|---|
@@ -58,7 +58,7 @@ flag)`.
 
 ## How to confirm it
 
-On a copy of a save, in ViceHook's console (`` ` ``):
+On a copy of a save, in LuzHook's console (`` ` ``):
 
 1. `GET_PLAYER_INDEX`: note the index (0 expected).
 2. `SET_PLAYER_MODEL 0 0x6B13B6B43F959856 true` (`player_story000_00`, the model the player already has: nothing should

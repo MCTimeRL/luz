@@ -152,7 +152,7 @@ int main() {
     // About's long lines wrap to the panel: every row fits, nothing is lost, rows break after a space, \ or ;.
     {
         std::string layer = "Layer: VIctory (or a fork) (victory.exe; game image victory-image-b99f876b74d4a77f-p2f9ea84c.dll)";
-        std::string log = "Log: C:\\Users\\e.aldrich\\AppData\\Local\\victory\\mods\\ViceHook.log";
+        std::string log = "Log: C:\\Users\\e.aldrich\\AppData\\Local\\victory\\mods\\LuzHook.log";
         bool fits = true, whole = true;
         for (auto* l : {&layer, &log}) {
             auto rows = wrapRows(*l, 40);
@@ -188,9 +188,9 @@ int main() {
         };
         std::wstring before, got;
         bool hadText = readClip(&before);
-        std::string report = "ViceHook 0.7.0\r\nGame build: 1794606036 (Xbox Series 1.0.2.1)\r\n"
+        std::string report = "LuzHook 0.7.0\r\nGame build: 1794606036 (Xbox Series 1.0.2.1)\r\n"
                              "Layer: larp (larp.exe; game image larp-image-1.dll)\r\nNatives bound: 6820\r\n"
-                             "Log: H:\\GTA6\\Larp\\mods\\ViceHook.log\r\n";
+                             "Log: H:\\GTA6\\Larp\\mods\\LuzHook.log\r\n";
         bool copied = copyText(report);
         bool read = readClip(&got);
         std::wstring want(report.begin(), report.end());  // ASCII: widened byte for byte

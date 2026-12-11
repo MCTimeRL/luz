@@ -1,13 +1,13 @@
 // The native call tracer: logs the game's own calls to chosen natives (their
 // arguments, results and the calling script thread) to ViceTrace.log, or counts
-// every native's calls for a few seconds. Calls made by ViceHook and plugins
+// every native's calls for a few seconds. Calls made by LuzHook and plugins
 // are left out (t_ours).
 //
 // Each traced handler is detoured to a small thunk that loads the native's slot
 // into rdx and jumps to traceEntry(ctx, slot); handlers take only rcx. Hooks are
 // disabled when tracing stops, never removed, and slots and thunks are never
 // freed: a game thread may still be inside one.
-#define VICEHOOK_BUILDING
+#define LUZHOOK_BUILDING
 #include <windows.h>
 
 #include <algorithm>
@@ -318,7 +318,7 @@ std::string traceFindStart(const std::vector<std::string>& values) {
     if (traced()) traceStop();
     std::vector<uint32_t> v;
     for (auto& s : values) {
-        if (!s.empty() && s[0] == '@') {  // @file: whitespace-separated values beside ViceHook.dll
+        if (!s.empty() && s[0] == '@') {  // @file: whitespace-separated values beside LuzHook.dll
             std::wstring path = vhDir() + L"\\" + std::wstring(s.begin() + 1, s.end());
             if (FILE* f = _wfsopen(path.c_str(), L"r", _SH_DENYNO)) {
                 char b[64];

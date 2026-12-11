@@ -45,7 +45,7 @@ def main():
         "//",
         "// GTA VI NativeDB from ScriptHook VI (https://github.com/modpapi/scripthook-vi),",
         "// licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).",
-        "// Changed: turned into C++ wrappers for ViceHook; ids are the handlers' own 64-bit ids.",
+        "// Changed: turned into C++ wrappers for LuzHook; ids are the handlers' own 64-bit ids.",
         "//",
         "// confidence per native: verified-* = checked in game; corroborated / inferred-* = name",
         "// from code layout; guide = third-party name, unchecked; unnamed = _0x<id>.",

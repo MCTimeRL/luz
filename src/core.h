@@ -28,11 +28,11 @@ const NativeInfo* nativeInfo(uint64_t id);
 const NativeInfo* nativeByName(const std::string& upper);
 const NativeInfo* nativeTable(size_t* count);
 void* nativeHandler(uint64_t id);  // the bound handler (hooks may sit in front of it), or null
-bool nativeHooked(uint64_t id);    // ViceHook's own tick hook is on this native
+bool nativeHooked(uint64_t id);    // LuzHook's own tick hook is on this native
 uint8_t* gameBase();
-const std::wstring& vhDir();       // folder of ViceHook.dll
+const std::wstring& vhDir();       // folder of LuzHook.dll
 void requestReload();              // plugins reload at the end of this tick
-extern thread_local bool t_ours;   // set while ViceHook or a plugin is the caller: the tracer skips those calls
+extern thread_local bool t_ours;   // set while LuzHook or a plugin is the caller: the tracer skips those calls
 int cellsOf(const char* type);     // cells a parameter or return type takes
 
 // overlay.cpp

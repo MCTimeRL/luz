@@ -2,7 +2,7 @@
 // task. Each call needs the token that the *calling* script program uses for the game's own create task type,
 // and the task must be held strongly until it finishes, or the script runtime reclaims it.
 // The engine's pin / unpin helpers are found by pattern (patterns.cpp); without them spawning is off.
-#define VICEHOOK_BUILDING
+#define LUZHOOK_BUILDING
 #include <windows.h>
 #include <intrin.h>
 

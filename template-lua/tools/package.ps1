@@ -1,4 +1,4 @@
-# Makes dist\<id>-<version>.zip from mod\ (and README.md, CHANGELOG.md, LICENSE): every file under scripts/<id>/, the layout ViceHook's installer puts
+# Makes dist\<id>-<version>.zip from mod\ (and README.md, CHANGELOG.md, LICENSE): every file under scripts/<id>/, the layout LuzHook's installer puts
 # beside ViceMenu.asi (install.bat -Mod <zip>). id and version come from mod\manifest.ini. Runs the tests first when
 # a lua (5.4) is on PATH or given with -Lua; -SkipTests skips them.
 #   powershell -ExecutionPolicy Bypass -File tools\package.ps1 [-Lua path\to\lua.exe] [-SkipTests]

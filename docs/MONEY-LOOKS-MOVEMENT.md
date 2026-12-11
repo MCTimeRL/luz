@@ -1,16 +1,16 @@
 # Money, vehicle looks, run speed and jumping: research notes
 
-Status (2026-12-10): ViceHook 0.5.0 uses sections 1 and 2. Under VIctory, `addStoryCash()` / the console's `cash`
+Status (2026-12-10): LuzHook 0.5.0 uses sections 1 and 2. Under VIctory, `addStoryCash()` / the console's `cash`
 runs the same cheat body (from any heap object of the cheat menu type, 0xC3607FD5:T829): carried cash $146 -> $20,000.
 The Looks page adds recipes directly: the paint changed on each add, with no remove needed, and
 `0x5F92584040AFFA8B(vehicle, slot)` answered -1 for every slot tried, so there is no read-back.
 
 Original status (2026-12-08): **notes only, no code.** Money now works in VI Menu, under larp (section 1). README lists these as "Not possible yet": money and
-vehicle colours. Fast run and super jump do work in ViceHook. These are findings from
+vehicle colours. Fast run and super jump do work in LuzHook. These are findings from
 [VI Menu](https://github.com/Geckomacabre/VIMenu), which runs on the [larp](https://git.larpcity.xyz/larpcity/larp)
 layer. They're offered here in case they save you some digging.
 
-**Nothing here was tried under VIctory or ViceHook.** "In game" below always means larp. The rest
+**Nothing here was tried under VIctory or LuzHook.** "In game" below always means larp. The rest
 comes from the decompiled scripts and from reading the handlers. The game build looks the same as yours:
 our handler addresses for `VI_CREATE_PED_ASYNC` (`0x4BC8CF0`) and `VI_CREATE_OBJECT_ASYNC`
 (`0x4C129C0`) match [SPAWNING.md](SPAWNING.md). So the RVAs below should hold for `1794606036`, but
@@ -59,10 +59,10 @@ Both are plain natives (no task), and a plugin can call them directly. Our model
   the HUD's second counter (house icon) stayed at $0. We didn't establish whether that second container
   can take cash this way.
 
-  On our side this is a larp change: a new script call, `0xFFFFFF09`, not published yet. A ViceHook version would need the same two things: a script thread to run on, and the
+  On our side this is a larp change: a new script call, `0xFFFFFF09`, not published yet. A LuzHook version would need the same two things: a script thread to run on, and the
   cheat object.
 
-### Giving one weapon (ViceHook research, 2026-12-10, offline; ViceHook 0.6.0 `giveWeapon`)
+### Giving one weapon (LuzHook research, 2026-12-10, offline; LuzHook 0.6.0 `giveWeapon`)
 
 - There is no plain give-weapon native. `_GIVE_WEAPON_COLLECTION_TO_PED(ped, collection, joaat("loadout"))` is
   synchronous, but its collection is a loadout name from `common.rpf/data/ai/loadouts.meta` (760 loadouts; 54 weapons
@@ -102,7 +102,7 @@ Every look is a **recipe**:
   (`0x6823303D69F9EE39.ysc.cs:241131`, `0x03A7BC8409368B54.ysc.cs:137917`), so it may not be about neons at
   all. Low confidence. The neon colour itself looks like a recipe in a "Neon" group.
 
-### Option names (ViceHook research, 2026-12-10, offline)
+### Option names (LuzHook research, 2026-12-10, offline)
 
 ViceMenu's Looks options are the part ids of the save editor's `vehparts.json`. Their names were found offline in the
 story item catalogue (`catalog_sp`), not in the vehicle part data:
@@ -137,12 +137,12 @@ This is from reading the handler, not from a measurement. The path behind `SET_P
 other value. The game's one script call passes `0x3F933333` = 1.15.
 
 Our earlier rate of 1.49 never applied under larp, so VI Menu now uses a sprint velocity push instead. README says
-x1.25-x3 was tried in game under ViceHook. If those rates really change the speed there, either our
+x1.25-x3 was tried in game under LuzHook. If those rates really change the speed there, either our
 reading is wrong or the layers differ. Either answer would be good to know.
 
 ## 4. Jumping (`IS_PED_JUMPING`)
 
-Under larp, `IS_PED_JUMPING` **never read true** in our 2026-12-07 test, even while the player jumped. ViceHook's super jump uses it and works under VIctory. This may
-be a layer difference (worth knowing now that ViceHook also runs under larp). VI Menu falls back to
+Under larp, `IS_PED_JUMPING` **never read true** in our 2026-12-07 test, even while the player jumped. LuzHook's super jump uses it and works under VIctory. This may
+be a layer difference (worth knowing now that LuzHook also runs under larp). VI Menu falls back to
 watching the jump button plus `IS_ENTITY_IN_AIR`. It then pushes `SET_ENTITY_VELOCITY` every tick for
 about 300 ms, because one or two kicks were overwritten by the jump's own movement.

@@ -6,7 +6,7 @@
 VEHPARTS.json is the save editor's vehparts.json (the game's vehicle part catalogue, by slot hash). The slots are found
 the way the Looks slots were: a slot's hash is joaat of its name. "engine" and "transmission" are named in the save
 editor's schema/vehparts.py NAMES; "brakes" and "suspension" hash to slots of the catalogue too
-(docs/research/performance-parts.md). The header is committed, so building ViceHook does not need the file.
+(docs/research/performance-parts.md). The header is committed, so building LuzHook does not need the file.
 """
 import json
 import sys

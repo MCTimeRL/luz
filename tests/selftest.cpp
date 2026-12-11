@@ -155,7 +155,7 @@ void cutoffTests() {
 }
 
 // blockGameKey through the real GetAsyncKeyState hook, with a stand-in key reader that holds Up (no key is pressed):
-// what the game reads (any caller of GetAsyncKeyState) against what ViceHook reads (keyDownRaw).
+// what the game reads (any caller of GetAsyncKeyState) against what LuzHook reads (keyDownRaw).
 SHORT WINAPI upHeld(int vk) { return vk == VK_UP ? static_cast<SHORT>(0x8000) : 0; }
 
 void inputTests() {
@@ -167,7 +167,7 @@ void inputTests() {
     blockGameKey(VK_UP);
     blockGameKey(VK_RETURN);
     inputEndFrame();  // the frame the menu asked it in
-    expect(!game(VK_UP) && keyDownRaw(VK_UP), "Up blocked: the game sees nothing, ViceHook still sees Up held");
+    expect(!game(VK_UP) && keyDownRaw(VK_UP), "Up blocked: the game sees nothing, LuzHook still sees Up held");
     inputEndFrame();  // a frame with no block asked (the menu closed)
     expect(game(VK_UP), "the block lapses the next frame: the game sees Up again");
     blockGameKey(VK_RETURN);
@@ -183,7 +183,7 @@ int wmain(int argc, wchar_t** argv) {
     inputTests();    cutoffTests();
     // Before any search (or after one that found nothing) every feature that needs an engine pattern is off, and says
     // which pattern.
-    expect(patternNeed({P_PIN, P_UNPIN}) == "off: engine pattern pin, unpin not found in this game (see ViceHook.log)",
+    expect(patternNeed({P_PIN, P_UNPIN}) == "off: engine pattern pin, unpin not found in this game (see LuzHook.log)",
            "no patterns resolved: spawning and pin are off, with the reason");
     {
         char pats[256];

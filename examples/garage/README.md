@@ -1,6 +1,6 @@
 # Garage
 
-A Lua mod for ViceMenu (ViceHook 0.9.0 or newer, GTA VI) that keeps your vehicles.
+A Lua mod for ViceMenu (LuzHook 0.9.0 or newer, GTA VI) that keeps your vehicles.
 
 ## Features
 
@@ -23,14 +23,14 @@ A Lua mod for ViceMenu (ViceHook 0.9.0 or newer, GTA VI) that keeps your vehicle
 
 - Colours and parts the vehicle came with, or that were set in the game's own shops. The game can't read parts back,
   so only parts set through ViceMenu are known.
-- Extras, liveries and neon. ViceHook's natives have no way to put them back.
+- Extras, liveries and neon. LuzHook's natives have no way to put them back.
 
-ViceHook's `docs/research/garage.md` has the details.
+LuzHook's `docs/research/garage.md` has the details.
 
 ## Install
 
-1. Install ViceHook 0.9.0 or newer, with its installer.
-2. Run ViceHook's installer with this zip: `install.bat -Mod garage-1.0.0.zip`. It puts the mod in
+1. Install LuzHook 0.9.0 or newer, with its installer.
+2. Run LuzHook's installer with this zip: `install.bat -Mod garage-1.0.0.zip`. It puts the mod in
    `scripts\garage\`, beside `ViceMenu.asi`, in every mods folder it finds.
    - Or unzip it into the mods folder yourself. The zip already has the `scripts\garage\` folders.
 3. Start the game, or, if it is running, pick **ViceMenu > Lua mods > Reload Lua mods**.
@@ -60,6 +60,6 @@ car=<model> <favourite 0/1> <parts> <name>
 ## Develop
 
 `lua tools/test.lua` runs the tests offline against `tools/fake-game.lua`, and
-`powershell -File tools\package.ps1` makes the zip. See ViceHook's `template-lua/README.md`.
+`powershell -File tools\package.ps1` makes the zip. See LuzHook's `template-lua/README.md`.
 
 MIT licence (LICENSE).

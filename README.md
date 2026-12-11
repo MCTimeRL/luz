@@ -1,6 +1,6 @@
-# ViceHook: GTA VI script hook, .asi loader and trainer
+# LuzHook: GTA VI script hook, .asi loader and trainer
 
-![ViceHook: script hook and .asi loader for GTA VI story mode under VIctory, with a full cheat menu](assets/social-preview.png)
+![LuzHook: script hook and .asi loader for GTA VI story mode under VIctory, with a full cheat menu](assets/social-preview.png)
 
 [![Release](https://img.shields.io/github/v/release/0x000NULL/vicehook?color=ff3e9a)](https://github.com/0x000NULL/vicehook/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/0x000NULL/vicehook/total?color=2ee6d6)](https://github.com/0x000NULL/vicehook/releases)
@@ -11,7 +11,7 @@
 
 Project page, changelog and a checksummed mirror of every release: **[projects.ethanaldrich.net/vicehook](https://projects.ethanaldrich.net/vicehook/)** · how the GTA VI script VM works: [NATIVES.txt](https://projects.ethanaldrich.net/vicehook/NATIVES.txt.html)
 
-GTA VI mods that run on ViceHook: **[gta6mods.sh](https://gta6mods.sh)** ([ViceHook's page there](https://gta6mods.sh/m/vicehook))
+GTA VI mods that run on LuzHook: **[gta6mods.sh](https://gta6mods.sh)** ([LuzHook's page there](https://gta6mods.sh/m/vicehook))
 
 [中文说明](README.zh-CN.md)
 
@@ -35,9 +35,9 @@ Target: the Xbox Series build v1.0.2.1 (`game_scarlett_master.exe`, PE timestamp
 
 1. Run the game under your layer (VIctory, darner, larp or VODKA) once.
 2. Unzip the release and double-click **`install.bat`** (since 0.7.0). It finds the mods folder of each layer on
-   the PC, copies `ViceHook.dll` and `ViceMenu.asi` there over any older ViceHook, keeps `ViceMenu.ini` (your
+   the PC, copies `LuzHook.dll` and `ViceMenu.asi` there over any older LuzHook, keeps `ViceMenu.ini` (your
    settings) and every other mod, skips the layers that aren't installed, and lists the folders it changed. Close the
-   game first: a ViceHook in use can't be replaced (it says so). Where it looks:
+   game first: a LuzHook in use can't be replaced (it says so). Where it looks:
 
    | Layer | Mods folder |
    |---|---|
@@ -51,19 +51,19 @@ Target: the Xbox Series build v1.0.2.1 (`game_scarlett_master.exe`, PE timestamp
    command prompt: `install.bat -DryRun` says what it would do and changes nothing; `install.bat -ModsFolder D:\x\mods`
    adds a folder; `-SearchRoot D:\Games` looks there instead; `-Depth 7` looks deeper.
 
-   Or by hand: copy `ViceHook.dll` and `ViceMenu.asi` (and any other `.asi` plugins) into the layer's mods folder
+   Or by hand: copy `LuzHook.dll` and `ViceMenu.asi` (and any other `.asi` plugins) into the layer's mods folder
    (for VIctory `%LOCALAPPDATA%\victory\mods`; make the `mods` folder if it isn't there). VIctory loads every DLL
-   in that folder at start; ViceHook then loads the `.asi` files beside it.
+   in that folder at start; LuzHook then loads the `.asi` files beside it.
 3. Start the game as usual. Press **F4** in game.
 
-To uninstall, delete the two files. ViceHook writes `ViceHook.log` in the same folder:
+To uninstall, delete the two files. LuzHook writes `LuzHook.log` in the same folder:
 look there first if something doesn't work.
 
 ### Other layers
 
 Layers built on VIctory work the same way: copy the same files into that layer's `mods` folder.
-ViceHook finds the game by its own debug record (`game_scarlett_master.pdb`), whatever the layer
-names the module, and `ViceHook.log` says which module it found.
+LuzHook finds the game by its own debug record (`game_scarlett_master.pdb`), whatever the layer
+names the module, and `LuzHook.log` says which module it found.
 
 | Layer | Mods folder | Tested |
 |---|---|---|
@@ -75,16 +75,16 @@ names the module, and `ViceHook.log` says which module it found.
 | [VODKA](https://github.com/skuza-oss/vodka) (a fork of larp) | `<vodka.exe folder>\mods`, or the folder in `LARP_MODS_DIR` | yes |
 
 larp loads every `.dll` and `.asi` in its mods folders itself, but leaves the `.asi` files beside
-`ViceHook.dll` to ViceHook, so they load once. Builds of larp from before that change load them twice.
+`LuzHook.dll` to LuzHook, so they load once. Builds of larp from before that change load them twice.
 Where the layer loads `SDL3.dll` and reads its controllers through it (larp builds that ship `bin\SDL3.dll`, such
-as 57b0877, and Nerr), ViceHook reads the pads the layer reads since 0.6.0, from the layer's own reads (PlayStation
+as 57b0877, and Nerr), LuzHook reads the pads the layer reads since 0.6.0, from the layer's own reads (PlayStation
 pads included), so pad buttons reach ViceMenu and plugins and the menu keeps the d-pad, A and B from the game as with
 Xbox pads (from ACDevkit's PR #6, tested by them with a DualSense under larp 57b0877). larp dd35cab, tested here,
-loads no `SDL3.dll` but the system's XInput, which ViceHook reads anyway.
+loads no `SDL3.dll` but the system's XInput, which LuzHook reads anyway.
 
-VODKA loads mods as larp does, the `.asi` files beside `ViceHook.dll` left to ViceHook, and ships `SDL3.dll`, whose
-pads ViceHook reads. ViceMenu's self-test passed in full under VODKA v0.5.5 (8c65543) on 2026-12-11, waypoint teleport
-included (ViceHook 0.6.0, build 1.0.2.1, NVIDIA RTX 3090 Ti).
+VODKA loads mods as larp does, the `.asi` files beside `LuzHook.dll` left to LuzHook, and ships `SDL3.dll`, whose
+pads LuzHook reads. ViceMenu's self-test passed in full under VODKA v0.5.5 (8c65543) on 2026-12-11, waypoint teleport
+included (LuzHook 0.6.0, build 1.0.2.1, NVIDIA RTX 3090 Ti).
 
 Under darner, the **Gamepad** input mode's Sony fallback and **DualSense (Native)** read the controller
 directly, not through XInput: ViceMenu's pad buttons and its input blocking don't see that controller
@@ -107,7 +107,7 @@ arrows, Enter, Backspace, End and Home are kept from the game, every other key s
 closed the game gets them all again (a key held while the menu closes is kept from the game until you let go). On the
 Search page, letters and digits type into the search field (and don't reach the game).
 
-With NumLock off the numpad sends the arrow keys (and Num 0 sends Insert, ViceHook's plugin reload), so the menu
+With NumLock off the numpad sends the arrow keys (and Num 0 sends Insert, LuzHook's plugin reload), so the menu
 shows a reminder while NumLock is off and a numpad key is a menu key: turn NumLock on, or use the arrows, Enter and
 Backspace. While the menu is open, the pad's d-pad, A and B don't reach the game (the sticks still do). That works
 for Xbox pads, which VIctory reads through XInput, and under larp for every pad larp reads through SDL 3, but not for
@@ -133,13 +133,13 @@ The garage's entries and the missions on offer can't have one, as those pages ch
 
 ### About
 
-**About** shows the ViceHook version, the game build, the layer ViceHook found the game under, how many natives it
-bound, which engine patterns resolved (see below) and where `ViceHook.log` is. **Copy for bug report** copies those lines to the clipboard as plain text, for an
-issue (attach `ViceHook.log` too).
+**About** shows the LuzHook version, the game build, the layer LuzHook found the game under, how many natives it
+bound, which engine patterns resolved (see below) and where `LuzHook.log` is. **Copy for bug report** copies those lines to the clipboard as plain text, for an
+issue (attach `LuzHook.log` too).
 
 Engine patterns: spawning, the console's `pin`, the flow commands and story cash call engine functions that aren't
-natives. ViceHook finds them by byte pattern when the game starts (`src/patterns.cpp`), not at fixed addresses. If one
-isn't found exactly once, its features are off and `ViceHook.log` says which; nothing else changes.
+natives. LuzHook finds them by byte pattern when the game starts (`src/patterns.cpp`), not at fixed addresses. If one
+isn't found exactly once, its features are off and `LuzHook.log` says which; nothing else changes.
 
 - **Player**: god mode, heal (health and all six vitals), never wanted, clear or set the
   wanted level, police ignore you, everyone ignores you, no ragdoll, invisible, unlimited
@@ -253,8 +253,8 @@ Off unless you say yes. The first time you open the menu (when `ViceMenu.ini` ha
 **Check for new versions at start?** with Yes and No; the answer goes into the ini and it doesn't ask again (Back
 leaves it unanswered, and it asks at the next start). Misc changes the answer later. With yes, once per start,
 ViceMenu asks GitHub's API for the
-latest release (`GET https://api.github.com/repos/0x000NULL/vicehook/releases/latest`, User-Agent `ViceHook`; nothing
-else is sent) and shows a notice when a newer ViceHook is out. A failed check stays quiet (one line in the log).
+latest release (`GET https://api.github.com/repos/0x000NULL/vicehook/releases/latest`, User-Agent `LuzHook`; nothing
+else is sent) and shows a notice when a newer LuzHook is out. A failed check stays quiet (one line in the log).
 
 Toggles are re-applied while on, because the game's own scripts set the same state back.
 All of it was tried in game on 2026-11-30, as were the console, tracer, hot reload and notifications below.
@@ -334,7 +334,7 @@ position), `x y z` for a vector, `$1 $2 ...` for earlier results, and `&0`…`&7
 are shown after the call (for natives that write through a pointer). Tab completes a name, and the
 native's parameter types and confidence show as you type. Also: `find TEXT`, `info NAME`,
 `call 0xID cells...` (any id, raw cells), `peek ADDR|$n [bytes]`, `# note`, `help`.
-`overlayshot` saves the overlay's next frame (menus, notifications) as `ViceOverlay.png` beside `ViceHook.dll`, also
+`overlayshot` saves the overlay's next frame (menus, notifications) as `ViceOverlay.png` beside `LuzHook.dll`, also
 while the game is not in front (since 0.6.0): a capture of the game window doesn't show the overlay.
 `spawn object|vehicle|ped KEY` creates one 3 m in front of you (`KEY` is a 64-bit model key, such as one from
 `GET_ENTITY_MODEL veh`). `tasktypes [token]`, `pin` and `unpin` are for the spawning research.
@@ -409,7 +409,7 @@ options) are decimal, or hex with `0x`.
   the content store is not loaded (the job would stall), while an earlier jump is still watched, and while the
   controller is busy. Keep the game unpaused while it runs (its ticker most likely skips a paused game).
 
-For scripted tests, put console lines in `ViceConsole.run` beside `ViceHook.dll`: they run each time the
+For scripted tests, put console lines in `ViceConsole.run` beside `LuzHook.dll`: they run each time the
 file changes, even with the console closed, and `wait MS` pauses between them. The output goes to
 `ViceConsole.log`.
 
@@ -419,14 +419,14 @@ From the console:
 
 - `trace NAME`, `trace PREFIX*` or `trace 0xID` logs the game scripts' own calls to those natives to
   `ViceTrace.log`: each distinct call with its decoded arguments, its result and the calling script thread.
-  Calls from ViceHook and plugins are left out.
+  Calls from LuzHook and plugins are left out.
 - `trace count 10` counts calls to every native for 10 seconds. Doing something in game during the
   count (opening a door, starting a car) shows which natives it uses.
 - `trace find V1 V2 ...` (since 0.4.0; values are decimal or hex with `0x`) hooks every native
   and logs to `ViceTrace.log` each game script call that has one of these values in the low 32 bits of an
   argument or of the result, or in the u32 an argument points to after the call: each distinct argument list
   once per native, at most 6,000 lines. `@FILE` reads whitespace-separated values from a file beside
-  `ViceHook.dll`. It replaces a running trace.
+  `LuzHook.dll`. It replaces a running trace.
 - `untrace` stops tracing.
 
 This is the quickest way to work out what an unnamed native does.
@@ -447,7 +447,7 @@ Since 0.9.0, ViceMenu runs Lua 5.4 mods: each mod is a folder `scripts\<mod>\` b
   - spawn and look up models;
   - read and put vehicle parts.
 - **The sandbox:** a mod has no file access outside its folder, no `os.execute` and no `require`.
-- **Errors:** a mod that fails is turned off alone, with its file and line in `ViceHook.log`.
+- **Errors:** a mod that fails is turned off alone, with its file and line in `LuzHook.log`.
 - **The full API:** [docs/lua-api.md](docs/lua-api.md).
 
 Install a mod with the installer, `install.bat -Mod <mod.zip>`, or unzip it into the mods folder: the zip has the
@@ -458,7 +458,7 @@ a favourite on F9, and "Keep my last car".
 ## Hot reload
 
 **Insert** (or `reload` in the console) unloads every plugin and loads them again. Plugins load from
-copies in `%TEMP%\ViceHook`, so you can rebuild an `.asi` straight into the mods folder while the
+copies in `%TEMP%\LuzHook`, so you can rebuild an `.asi` straight into the mods folder while the
 game runs, then press Insert. `GetModuleFileName` still gives a plugin its path in the mods folder.
 A plugin that starts its own threads must stop them in `DLL_PROCESS_DETACH`.
 
@@ -467,7 +467,7 @@ A plugin that starts its own threads must stop them in `DLL_PROCESS_DETACH`.
 For most mods a Lua mod is enough, and needs no compiler: see "Lua mods" above. A C++ plugin is for what Lua can't
 reach (the overlay, raw engine access, your own threads).
 
-The SDK is `sdk/inc` plus `ViceHook.lib` (both in the release zip under `SDK/`).
+The SDK is `sdk/inc` plus `LuzHook.lib` (both in the release zip under `SDK/`).
 
 ```cpp
 #include "natives.h"   // includes main.h, types.h, nativecaller.h
@@ -491,7 +491,7 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID) {
 }
 ```
 
-Build it as a DLL named `*.asi`, x64, linked against `ViceHook.lib`.
+Build it as a DLL named `*.asi`, x64, linked against `LuzHook.lib`.
 
 | Export | |
 |---|---|
@@ -504,7 +504,7 @@ Build it as a DLL named `*.asi`, x64, linked against `ViceHook.lib`.
 | `getPadState(&pad)` | every pad merged (XInput, and the layer's SDL 3 gamepads under larp): buttons, sticks, triggers, in `XINPUT_GAMEPAD`'s layout; script thread only; since 0.6.0 |
 | `blockGameInput(VH_BLOCK_KEYBOARD \| VH_BLOCK_PAD_NAV)` | keep keys, or the pad's d-pad, A and B, from the game this frame (call it every frame) |
 | `blockGameKey(vk)` | keep one key from the game this frame, the others still reach it (call it every frame); since 0.7.0 |
-| `getNativeCount()`, `getLayerName(buf, n)`, `getLogPath(buf, n)`, `getPatterns(buf, n)` | for a bug report: natives bound, the layer found, `ViceHook.log`'s path, which engine patterns resolved; since 0.7.0 |
+| `getNativeCount()`, `getLayerName(buf, n)`, `getLogPath(buf, n)`, `getPatterns(buf, n)` | for a bug report: natives bound, the layer found, `LuzHook.log`'s path, which engine patterns resolved; since 0.7.0 |
 | `drawRect`, `drawText` | the 2D overlay: coordinates 0..1 of the window, colours `0xRRGGBBAA`; draw every frame |
 | `createTexture(path)`, `drawImage(id, x, y, w, h, opacity)` | PNG/JPEG/BMP images on the overlay; `h <= 0` keeps the aspect ratio |
 | `showNotification(text)` | a message in the corner for a few seconds |
@@ -516,14 +516,14 @@ Build it as a DLL named `*.asi`, x64, linked against `ViceHook.lib`.
 ### How the GTA VI script VM differs from GTA V
 
 - Natives have no name hashes. Each native's handler carries its own 64-bit id, which it
-  writes out when called with a negative argument count. ViceHook reads those ids from the
+  writes out when called with a negative argument count. LuzHook reads those ids from the
   game's code at start and binds natives by id, so no addresses are hard-coded: 6,820 of the
   6,829 known ids bind on 1.0.2.1.
 - Arguments and results are 8-byte cells. An entity is a 16-byte reference (two cells, `Entity`
   in `types.h`), not an int handle. A `Vector3` is two cells (x and y in one, z in the next).
 - Headings are radians. Model keys are 64-bit.
 - There is no global array; shared script state lives in module statics.
-- There are no script drawing natives (the UI is data-bound), hence ViceHook's own overlay: a
+- There are no script drawing natives (the UI is data-bound), hence LuzHook's own overlay: a
   click-through layered window over the game, drawn with Direct2D. VIctory runs borderless, so
   it shows; it is hidden while nothing is drawn. Where Direct2D has no DC target (Wine; a DXVK `dxgi.dll` without
   `DXGID3D10CreateDevice`), the same picture is painted in software, text with GDI (since 0.6.0, from Woovie's
@@ -577,12 +577,12 @@ to the garage and spawns it again, gives a weapon and then every pistol, asks th
 position and goes back to it, teleports to a landmark, moves and turns a prop, saves it as a set, deletes it and loads
 the set back, adds a performance part, opens
 the menu for a minute while it changes the paint and rims every 8 s, and logs
-PASS/FAIL lines to `ViceHook.log`.
+PASS/FAIL lines to `LuzHook.log`.
 
 ## How it works
 
-1. VIctory loads `ViceHook.dll` from its `mods` folder before the game starts.
-2. ViceHook waits for the layer to map the game (the largest module whose debug record names
+1. VIctory loads `LuzHook.dll` from its `mods` folder before the game starts.
+2. LuzHook waits for the layer to map the game (the largest module whose debug record names
    `game_scarlett_master.pdb`, or that is named `victory-image-*` / `darner-image-*` / `larp-image-*`), then scans its
    exception table for native handlers and reads each one's id. The game's TLS slot (the layer redirects the game's
    `gs:[0x58]` loads to it) is found the same way it is used, not assumed: it differs between runs.
@@ -594,7 +594,7 @@ PASS/FAIL lines to `ViceHook.log`.
    script thread (the one calling on most frames, re-elected if it ends), because many ped and
    entity flags are owned by the script thread that set them: one set under another thread
    could not be cleared.
-4. It loads every `.asi` beside it (from copies in `%TEMP%\ViceHook`, for hot reload). Each one
+4. It loads every `.asi` beside it (from copies in `%TEMP%\LuzHook`, for hot reload). Each one
    registers its scripts from `DllMain`.
 
 Every native call is guarded: a fault is caught, logged once per native, and returns zeros. A native that faults
@@ -611,6 +611,6 @@ so): each fault leaves the game mid-call, and hundreds of them end the game (iss
 
 ## Licence
 
-MIT for ViceHook's code ([LICENSE](LICENSE)). The native database and `natives.h` are CC BY
+MIT for LuzHook's code ([LICENSE](LICENSE)). The native database and `natives.h` are CC BY
 4.0. See [NOTICE.md](NOTICE.md). Not affiliated with Rockstar Games, Take-Two, VIctory or
 Script Hook V.

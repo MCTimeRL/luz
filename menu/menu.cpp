@@ -1,4 +1,4 @@
-// ViceMenu: the cheat menu bundled with ViceHook.
+// ViceMenu: the cheat menu bundled with LuzHook.
 //
 // F4 opens it. Numpad 8/2 or the arrows move, 4/6 or Left/Right change a value,
 // 5 or Enter selects, 0 or Backspace goes back; while it is open those keys
@@ -368,7 +368,7 @@ Entity spawnModel(int kind, const SpawnModel& m) {
               : kind == SPAWN_PED   ? spawnPed(m.key, at, h + 180.f, &e)
                                     : spawnObject(m.key, at, &e);
     if (!ok) {
-        notifyf("The game refused %s (ViceHook.log says why)", m.name);
+        notifyf("The game refused %s (LuzHook.log says why)", m.name);
         return Entity{};
     }
     if (kind == SPAWN_VEHICLE && S.enterSpawned) PED::SET_PED_INTO_VEHICLE(p, e, -1);
@@ -1091,7 +1091,7 @@ void buildOffers() {
                 flowNode("pass", m.node, 3);
                 g_offersDirty = true;
             }));
-    if (p.items.empty()) p.items.push_back(info(ok ? "No named mission is on offer" : "The flow did not answer (ViceHook.log says why)"));
+    if (p.items.empty()) p.items.push_back(info(ok ? "No named mission is on offer" : "The flow did not answer (LuzHook.log says why)"));
     for (auto& it : p.items) it.id.clear();  // what is on offer changes: no hotkeys here
 }
 
@@ -1180,9 +1180,9 @@ std::vector<std::string> aboutLines() {
     getLayerName(layer, sizeof(layer));
     getLogPath(log, sizeof(log));
     getPatterns(pats, sizeof(pats));
-    return {en("ViceHook %d.%d.%d", v >> 16, (v >> 8) & 0xFF, v & 0xFF),
+    return {en("LuzHook %d.%d.%d", v >> 16, (v >> 8) & 0xFF, v & 0xFF),
             en("Game build: %u%s", game,
-               game == kStoryBuild ? " (Xbox Series 1.0.2.1)" : game ? " (a build ViceHook does not know)" : " (no game found)"),
+               game == kStoryBuild ? " (Xbox Series 1.0.2.1)" : game ? " (a build LuzHook does not know)" : " (no game found)"),
             std::string("Layer: ") + layer, en("Natives bound: %d", getNativeCount()), std::string("Patterns: ") + pats,
             std::string("Log: ") + log};
 }
@@ -1201,7 +1201,7 @@ void buildAbout() {
     p.items.push_back(action("Copy for bug report", [] {
         std::string text;
         for (auto& l : aboutLines()) text += l + "\r\n";
-        if (copyText(text)) notify("Copied: paste it into the bug report, with ViceHook.log");
+        if (copyText(text)) notify("Copied: paste it into the bug report, with LuzHook.log");
         else notify("The clipboard could not be opened");
     }));
 }
@@ -1471,7 +1471,7 @@ void build() {
         action("Show cash", [] { notifyf("Cash: $%lld", static_cast<long long>(cashBalance())); }),
         action("Add cash (story cheat, +$250,000)", [] {
             int64_t before = cashBalance();
-            if (!addStoryCash()) return notify("The cash cheat did not run (ViceHook.log says why)");
+            if (!addStoryCash()) return notify("The cash cheat did not run (LuzHook.log says why)");
             for (int i = 0; i < 40 && cashBalance() == before; i++) WAIT(50);  // it lands a few frames later
             notifyf("Cash: $%lld -> $%lld", static_cast<long long>(before), static_cast<long long>(cashBalance()));
         }),
@@ -1492,7 +1492,7 @@ void build() {
                 const GiveWeapon* w = &g.weapons[i];
                 group.items.push_back(action(w->name, [w] {
                     if (giveWeapon(me(), w->key)) notifyf("Gave %s", w->name);
-                    else notifyf("The game refused %s (ViceHook.log says why)", w->name);
+                    else notifyf("The game refused %s (LuzHook.log says why)", w->name);
                 }));
             }
             give.items.push_back(link(g.title, addPage(std::move(group))));
@@ -1697,7 +1697,7 @@ void rebuildAll() {
 // ---------------------------------------------------------------------------
 std::wstring besideMe(const wchar_t* file) {
     wchar_t path[MAX_PATH];
-    GetModuleFileNameW(g_module, path, MAX_PATH);  // ViceHook reports the mods folder, not its temp copy
+    GetModuleFileNameW(g_module, path, MAX_PATH);  // LuzHook reports the mods folder, not its temp copy
     std::wstring p = path;
     return p.substr(0, p.find_last_of(L"\\/")) + L"\\" + file;
 }
@@ -1843,7 +1843,7 @@ void applyRestored() {
 
 // ---------------------------------------------------------------------------
 // Update check: off unless turned on; then one HTTPS request per launch to GitHub's latest-release API (no data
-// sent but the request itself and the User-Agent "ViceHook"). shortcut: a hot reload while the request runs would
+// sent but the request itself and the User-Agent "LuzHook"). shortcut: a hot reload while the request runs would
 // unload this code under the thread; the 5 s timeouts keep that window short.
 // ---------------------------------------------------------------------------
 std::atomic<int> g_latest{0};  // 0 not known yet, -1 no answer, else 0xMMmmpp
@@ -1852,10 +1852,10 @@ bool g_updateStarted, g_updateShown;
 DWORD WINAPI updateThread(void*) {
     int version = -1;
     std::string body;
-    HINTERNET s = WinHttpOpen(L"ViceHook", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
+    HINTERNET s = WinHttpOpen(L"LuzHook", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
     if (s) WinHttpSetTimeouts(s, 5000, 5000, 5000, 5000);
     HINTERNET c = s ? WinHttpConnect(s, L"api.github.com", INTERNET_DEFAULT_HTTPS_PORT, 0) : nullptr;
-    HINTERNET r = c ? WinHttpOpenRequest(c, L"GET", L"/repos/0x000NULL/vicehook/releases/latest", nullptr,
+    HINTERNET r = c ? WinHttpOpenRequest(c, L"GET", L"/repos/acuteflower/luzhook/releases/latest", nullptr,
                                          WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES, WINHTTP_FLAG_SECURE)
                     : nullptr;
     if (r && WinHttpSendRequest(r, L"Accept: application/vnd.github+json\r\n", static_cast<DWORD>(-1), nullptr, 0, 0, 0) &&
@@ -1877,7 +1877,7 @@ DWORD WINAPI updateThread(void*) {
 void startUpdateCheck() {
     if (g_updateStarted) return;
     g_updateStarted = true;
-    logLine("ViceMenu: update check: asking GitHub for the latest ViceHook release");
+    logLine("ViceMenu: update check: asking GitHub for the latest LuzHook release");
     if (HANDLE t = CreateThread(nullptr, 0, updateThread, nullptr, 0, nullptr)) CloseHandle(t);
 }
 
@@ -1887,8 +1887,8 @@ void tickUpdate() {
     g_updateShown = true;
     uint32_t mine = getHookVersion();
     if (v < 0) return logLine("ViceMenu: update check: no answer from GitHub");
-    if (static_cast<uint32_t>(v) <= mine) return logLine("ViceMenu: update check: this is the latest ViceHook");
-    notifyf("ViceHook %d.%d.%d is out (this is %d.%d.%d): github.com/0x000NULL/vicehook/releases", v >> 16, (v >> 8) & 0xFF,
+    if (static_cast<uint32_t>(v) <= mine) return logLine("ViceMenu: update check: this is the latest LuzHook");
+    notifyf("LuzHook %d.%d.%d is out (this is %d.%d.%d): github.com/acuteflower/luzhook/releases", v >> 16, (v >> 8) & 0xFF,
             v & 0xFF, mine >> 16, (mine >> 8) & 0xFF, mine & 0xFF);
 }
 
@@ -2484,7 +2484,7 @@ void selftest() {
         logLine(("selftest: clipboard after Copy for bug report: " + copied).c_str());
         snprintf(d, sizeof(d), "selected %d, %zu chars, starts \"%.20s\"", onCopy, copied.size(), copied.c_str());
         check("about: Copy for bug report puts the lines on the clipboard",
-              onCopy && copied.rfind("ViceHook 0.9.0 / Game build: ", 0) == 0 && copied.find("Natives bound: ") != std::string::npos &&
+              onCopy && copied.rfind("LuzHook 0.9.0 / Game build: ", 0) == 0 && copied.find("Natives bound: ") != std::string::npos &&
                   copied.find("Log: ") != std::string::npos,
               d);
         // About.
@@ -2580,7 +2580,7 @@ void scriptMain() {
     logLine(hello);
     if (selftestAsked()) selftest();
     uint32_t v = getHookVersion();
-    notifyf("ViceHook %d.%d.%d loaded: %s (or RB + d-pad right) opens ViceMenu", v >> 16, (v >> 8) & 0xFF, v & 0xFF,
+    notifyf("LuzHook %d.%d.%d loaded: %s (or RB + d-pad right) opens ViceMenu", v >> 16, (v >> 8) & 0xFF, v & 0xFF,
             keyLabel(K_OPEN).c_str());
     if (g_iniBad) notifyf("ViceMenu.ini: %d values not understood, left at their defaults", g_iniBad);
     if (g_checkUpdates) startUpdateCheck();

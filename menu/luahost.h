@@ -1,6 +1,6 @@
 // Lua mods for ViceMenu (docs/lua-api.md): each scripts\<mod>\main.lua beside ViceMenu.asi runs in its own Lua 5.4
 // state with a sandbox (no os.execute, io, package, debug; files only in the mod's own folder). A mod that fails is
-// turned off alone, with its file and line in ViceHook.log.
+// turned off alone, with its file and line in LuzHook.log.
 //
 // The host knows nothing of the game: the game side (ViceMenu, or the stand-in in tests/luatest.cpp) is a Game.
 // Script thread only.
@@ -30,7 +30,7 @@ struct Game {
     virtual std::vector<uint32_t> parts(Entity vehicle) = 0;  // part ids set through ViceMenu on it
     virtual bool addPart(Entity vehicle, uint32_t id) = 0;
     virtual uint64_t ticks() = 0;    // milliseconds
-    virtual uint32_t version() = 0;  // ViceHook's, 0xMMmmpp
+    virtual uint32_t version() = 0;  // LuzHook's, 0xMMmmpp
 };
 
 struct Item {

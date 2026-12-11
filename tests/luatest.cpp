@@ -186,8 +186,8 @@ vh.notify("sandbox " .. table.concat(r, " "))
                                                   alpha->author == "Tester");
     check("load: alpha's main.lua ran", g.noted("alpha Alpha Mod 1.2.3 on 0.9.0"));
     check("load: alpha made 2 pages with its items", alpha && alpha->pages.size() == 2 && alpha->pages[0].items.size() == 11);
-    check("load: a mod that needs a newer ViceHook is not run", !find(h, "newer")->on && !g.noted("newer ran") &&
-                                                                 find(h, "newer")->error.find("needs ViceHook 9.0.0") != std::string::npos);
+    check("load: a mod that needs a newer LuzHook is not run", !find(h, "newer")->on && !g.noted("newer ran") &&
+                                                                 find(h, "newer")->error.find("needs LuzHook 9.0.0") != std::string::npos);
     check("load: the log counts the mods", g.logged("Lua mods: ") && running == 7, std::to_string(running));
     check("load: the menu is told to build the pages", h.takeDirty());
 

@@ -2,4 +2,4 @@
 
 ## 0.1.0
 
-- Started from the ViceHook Lua mod template: one page, one hotkey, one saved value.
+- Started from the LuzHook Lua mod template: one page, one hotkey, one saved value.

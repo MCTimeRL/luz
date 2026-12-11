@@ -17,7 +17,7 @@ complete mod, see `examples/garage/`.
   - `main.lua` runs once, at load. It sets up pages, hotkeys and frame functions, and those run later.
 - **Errors:** an error turns off that mod alone.
   - Its pages leave the menu, and its hotkeys and frame functions stop.
-  - `ViceHook.log` gets the message with its file and line (`garage/main.lua:12: ...`) and a traceback. The player
+  - `LuzHook.log` gets the message with its file and line (`garage/main.lua:12: ...`) and a traceback. The player
     sees the first line.
   - **ViceMenu > Lua mods** shows the mod as off, with the reason.
 - **Limits:**
@@ -39,7 +39,7 @@ It does not have:
 
 Files are only reached through `vh.read_file` and `vh.write_file`, and only in the mod's own folder.
 
-`print(...)` writes to `ViceHook.log`, as `vh.log` does.
+`print(...)` writes to `LuzHook.log`, as `vh.log` does.
 
 ## manifest.ini
 
@@ -48,7 +48,7 @@ id = garage            # the folder it installs to (tools/package.ps1); letters,
 name = Garage          # shown in ViceMenu > Lua mods; default: the folder name
 version = 1.0.0
 author = Your name
-min_vicehook = 0.9.0   # an older ViceHook does not run the mod, and says why
+min_vicehook = 0.9.0   # an older LuzHook does not run the mod, and says why
 ```
 
 ## Values
@@ -64,7 +64,7 @@ min_vicehook = 0.9.0   # an older ViceHook does not run the mod, and says why
 
 ### `vh.native(name, ...) -> result`
 
-Calls a game native by its name in ViceHook's `natives.h`, as `NAMESPACE::NAME`. For example:
+Calls a game native by its name in LuzHook's `natives.h`, as `NAMESPACE::NAME`. For example:
 
 ```lua
 local me = vh.native("PLAYER::PLAYER_PED_ID")
@@ -148,10 +148,10 @@ Calls `fn()` every frame, after the menu's input. Keep it short. For work that n
 
 | Function | What it does |
 |---|---|
-| `vh.notify(text)` | Shows `text` in the corner of the screen, and writes it to ViceHook.log. |
-| `vh.log(...)` | Writes a line to ViceHook.log: `ViceMenu: Lua <folder>: ...`. |
+| `vh.notify(text)` | Shows `text` in the corner of the screen, and writes it to LuzHook.log. |
+| `vh.log(...)` | Writes a line to LuzHook.log: `ViceMenu: Lua <folder>: ...`. |
 | `vh.ticks() -> ms` | Milliseconds since Windows started (an integer). |
-| `vh.version() -> "0.9.0"` | ViceHook's version. |
+| `vh.version() -> "0.9.0"` | LuzHook's version. |
 | `vh.mod` | The mod's manifest: `vh.mod.folder`, `.name`, `.version`, `.author`. |
 
 ## Files
@@ -179,7 +179,7 @@ Calls `fn()` every frame, after the menu's input. Keep it short. For work that n
 | `vh.model_name(key) -> name, kind` | The name in ViceMenu's spawn lists and `"vehicle"`, `"ped"` or `"object"`. nil when the key is in no list. |
 | `vh.find_model(name) -> key, kind` | The reverse: a spawn-list name such as `"banshee"` to its key. |
 
-The spawn functions return nil when the game refused the model. ViceHook.log says why.
+The spawn functions return nil when the game refused the model. LuzHook.log says why.
 
 ## Vehicle parts
 

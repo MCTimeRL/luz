@@ -1,15 +1,15 @@
-# ViceHook：GTA VI 脚本钩子、.asi 加载器和修改器（中文说明）
+# LuzHook：GTA VI 脚本钩子、.asi 加载器和修改器（中文说明）
 
 > 本文是 [英文 README](README.md) 的中文翻译（机器翻译，欢迎母语者指正），内容以英文版为准。如两者不一致，请以英文版为准。
 
-![ViceHook: script hook and .asi loader for GTA VI story mode under VIctory, with a full cheat menu](assets/social-preview.png)
+![LuzHook: script hook and .asi loader for GTA VI story mode under VIctory, with a full cheat menu](assets/social-preview.png)
 
 **[下载最新版本](https://github.com/0x000NULL/vicehook/releases/latest)** · 解压后运行 `install.bat`（或把两个文件
 放进 `%LOCALAPPDATA%\victory\mods`）· 在游戏中按 **F4**（或 RB + 十字键右）。
 
 项目页面、更新日志和每个版本带校验和的镜像：**[projects.ethanaldrich.net/vicehook](https://projects.ethanaldrich.net/vicehook/)** · GTA VI 脚本虚拟机的工作原理：[NATIVES.txt](https://projects.ethanaldrich.net/vicehook/NATIVES.txt.html)（英文）
 
-可在 ViceHook 上运行的 GTA VI 模组：**[gta6mods.sh](https://gta6mods.sh)**（[ViceHook 在该站的页面](https://gta6mods.sh/m/vicehook)）
+可在 LuzHook 上运行的 GTA VI 模组：**[gta6mods.sh](https://gta6mods.sh)**（[LuzHook 在该站的页面](https://gta6mods.sh/m/vicehook)）
 
 **同一作者的其他 GTA VI 工具：**
 
@@ -29,9 +29,9 @@
 ## 安装
 
 1. 先在你的层（VIctory、darner、larp 或 VODKA）下运行一次游戏。
-2. 解压发布包，双击 **`install.bat`**（自 0.7.0 起）。它会找到电脑上每个层的 mods 文件夹，把 `ViceHook.dll` 和
-   `ViceMenu.asi` 复制过去并替换旧版 ViceHook，保留 `ViceMenu.ini`（你的设置）和其他模组，跳过未安装的层，最后列出
-   它改动过的文件夹。请先关闭游戏：正在使用的 ViceHook 无法替换（脚本会提示）。它查找的位置：
+2. 解压发布包，双击 **`install.bat`**（自 0.7.0 起）。它会找到电脑上每个层的 mods 文件夹，把 `LuzHook.dll` 和
+   `ViceMenu.asi` 复制过去并替换旧版 LuzHook，保留 `ViceMenu.ini`（你的设置）和其他模组，跳过未安装的层，最后列出
+   它改动过的文件夹。请先关闭游戏：正在使用的 LuzHook 无法替换（脚本会提示）。它查找的位置：
 
    | 层 | mods 文件夹 |
    |---|---|
@@ -45,19 +45,19 @@
    什么，不做任何改动；`install.bat -ModsFolder D:\x\mods` 增加一个文件夹；`-SearchRoot D:\Games` 改为在那里查找；
    `-Depth 7` 查找得更深。
 
-   也可以手动安装：把 `ViceHook.dll` 和 `ViceMenu.asi`（以及其他 `.asi` 插件）复制到该层的 mods 文件夹（VIctory 为
+   也可以手动安装：把 `LuzHook.dll` 和 `ViceMenu.asi`（以及其他 `.asi` 插件）复制到该层的 mods 文件夹（VIctory 为
    `%LOCALAPPDATA%\victory\mods`；如果没有 `mods` 文件夹，就新建一个）。VIctory 在启动时加载该文件夹中的每个
-   DLL；ViceHook 再加载它旁边的 `.asi` 文件。
+   DLL；LuzHook 再加载它旁边的 `.asi` 文件。
 3. 像平常一样启动游戏。在游戏中按 **F4**。
 
-卸载时删除这两个文件即可。ViceHook 会在同一文件夹中写出 `ViceHook.log`：
+卸载时删除这两个文件即可。LuzHook 会在同一文件夹中写出 `LuzHook.log`：
 如果有什么不正常，先看这个文件。
 
 ### 其他层
 
 基于 VIctory 的层用法相同：把同样的文件复制到该层的 `mods` 文件夹。
-ViceHook 通过游戏自己的调试记录（`game_scarlett_master.pdb`）找到游戏，无论层把模块命名为什么，
-`ViceHook.log` 都会写明它找到的是哪个模块。
+LuzHook 通过游戏自己的调试记录（`game_scarlett_master.pdb`）找到游戏，无论层把模块命名为什么，
+`LuzHook.log` 都会写明它找到的是哪个模块。
 
 | 层 | mods 文件夹 | 已测试 |
 |---|---|---|
@@ -68,15 +68,15 @@ ViceHook 通过游戏自己的调试记录（`game_scarlett_master.pdb`）找到
 | GIMZZY 的 larp 版本（larp 的分支） | 与 larp 相同 | 由 ACDevkit 测试 |
 | [VODKA](https://github.com/skuza-oss/vodka)（larp 的分支） | `<vodka.exe folder>\mods`，或 `LARP_MODS_DIR` 中的文件夹 | 是 |
 
-larp 会自己加载其 mods 文件夹中的每个 `.dll` 和 `.asi`，但会把 `ViceHook.dll` 旁边的 `.asi` 文件留给
-ViceHook 加载，因此它们只加载一次。在这项改动之前的 larp 版本会把它们加载两次。
+larp 会自己加载其 mods 文件夹中的每个 `.dll` 和 `.asi`，但会把 `LuzHook.dll` 旁边的 `.asi` 文件留给
+LuzHook 加载，因此它们只加载一次。在这项改动之前的 larp 版本会把它们加载两次。
 如果层加载了 `SDL3.dll` 并通过它读取手柄（附带 `bin\SDL3.dll` 的 larp 版本，例如 57b0877，以及 Nerr），自 0.6.0
-起 ViceHook 会从层自己的读取中得到这些手柄（包括 PlayStation 手柄），因此手柄按键能到达 ViceMenu 和插件，菜单也
+起 LuzHook 会从层自己的读取中得到这些手柄（包括 PlayStation 手柄），因此手柄按键能到达 ViceMenu 和插件，菜单也
 会像对 Xbox 手柄那样不把十字键、A 和 B 传给游戏（来自 ACDevkit 的 PR #6，由其在 larp 57b0877 下用 DualSense
-测试）。这里测试的 larp dd35cab 不加载 `SDL3.dll`，而是使用系统的 XInput，ViceHook 本来就能读取。
+测试）。这里测试的 larp dd35cab 不加载 `SDL3.dll`，而是使用系统的 XInput，LuzHook 本来就能读取。
 
-VODKA 与 larp 一样加载模组（`ViceHook.dll` 旁边的 `.asi` 文件留给 ViceHook），并附带 `SDL3.dll`，ViceHook 会读取其
-手柄。ViceMenu 的自检于 2026-12-11 在 VODKA v0.5.5（8c65543）下全部通过，包括标记点传送（ViceHook 0.6.0，1.0.2.1
+VODKA 与 larp 一样加载模组（`LuzHook.dll` 旁边的 `.asi` 文件留给 LuzHook），并附带 `SDL3.dll`，LuzHook 会读取其
+手柄。ViceMenu 的自检于 2026-12-11 在 VODKA v0.5.5（8c65543）下全部通过，包括标记点传送（LuzHook 0.6.0，1.0.2.1
 版，NVIDIA RTX 3090 Ti）。
 
 在 darner 下，**Gamepad** 输入模式的 Sony 回退和 **DualSense (Native)** 直接读取手柄，而不是通过 XInput：
@@ -98,7 +98,7 @@ ViceMenu 的手柄按键及其输入屏蔽在那里看不到这个手柄。键�
 其他按键仍会传给游戏。菜单关闭后，游戏会重新收到所有按键（菜单关闭时仍按住的键，在你松开之前不会传给游戏）。在
 搜索页面上，字母和数字会输入到搜索框中（不会传给游戏）。
 
-NumLock 关闭时，小键盘发送的是方向键（小键盘 0 发送 Insert，即 ViceHook 的插件重载），因此当 NumLock 关闭且某个
+NumLock 关闭时，小键盘发送的是方向键（小键盘 0 发送 Insert，即 LuzHook 的插件重载），因此当 NumLock 关闭且某个
 小键盘键是菜单键时，菜单会显示提醒：请打开 NumLock，或使用方向键、Enter 和 Backspace。菜单打开时，手柄的十字键、
 A 和 B 不会传给游戏（摇杆仍然会）。这对 VIctory 通过 XInput 读取的 Xbox 手柄有效，在 larp 下对 larp 通过 SDL 3
 读取的每个手柄也有效，但在 VIctory 下对 PlayStation 或其他 HID 手柄无效。
@@ -121,12 +121,12 @@ A 和 B 不会传给游戏（摇杆仍然会）。这对 VIctory 通过 XInput �
 
 ### 关于
 
-**关于** 页面显示 ViceHook 版本、游戏版本号、ViceHook 找到游戏时所在的层、绑定的原生函数数量、引擎特征码解析了几个（见下），以及 `ViceHook.log`
-的位置。**复制用于错误报告** 会把这些内容以纯文本复制到剪贴板，方便提交 issue（请同时附上 `ViceHook.log`）。
+**关于** 页面显示 LuzHook 版本、游戏版本号、LuzHook 找到游戏时所在的层、绑定的原生函数数量、引擎特征码解析了几个（见下），以及 `LuzHook.log`
+的位置。**复制用于错误报告** 会把这些内容以纯文本复制到剪贴板，方便提交 issue（请同时附上 `LuzHook.log`）。
 
-引擎特征码：生成、控制台的 `pin`、flow 命令和剧情现金会调用一些不是原生函数的引擎函数。ViceHook 在游戏启动时按字节
+引擎特征码：生成、控制台的 `pin`、flow 命令和剧情现金会调用一些不是原生函数的引擎函数。LuzHook 在游戏启动时按字节
 特征码查找它们（`src/patterns.cpp`），不再使用固定地址。某个特征码没有恰好匹配一次时，用到它的功能会关闭，
-`ViceHook.log` 会写明是哪一个；其他功能不受影响。
+`LuzHook.log` 会写明是哪一个；其他功能不受影响。
 
 - **玩家**：无敌、回血（生命值和全部六项状态）、永不通缉、清除或设置通缉等级、警察无视你、所有人无视你、
   不倒地（no ragdoll）、隐身、无限体力、可选速度的快跑、冻结、超级跳、向上弹射、把另一位主角带到你身边、
@@ -226,8 +226,8 @@ ViceMenu 跟随 Windows 显示语言：中文系统显示简体中文，否则�
 默认关闭，除非你同意。第一次打开菜单时（`ViceMenu.ini` 中没有 `checkUpdates` 行），它会询问 **启动时检查新版本？**
 （是 / 否）；答案写入 ini，之后不再询问（按返回则不作答，下次启动时再问）。之后可在杂项中更改。选择“是”后，每次
 启动时 ViceMenu 会向 GitHub 的 API 查询最新版本
-（`GET https://api.github.com/repos/0x000NULL/vicehook/releases/latest`，User-Agent 为 `ViceHook`；不发送其他任何
-内容），有更新的 ViceHook 时显示通知。检查失败时不会提示（日志中记录一行）。
+（`GET https://api.github.com/repos/0x000NULL/vicehook/releases/latest`，User-Agent 为 `LuzHook`；不发送其他任何
+内容），有更新的 LuzHook 时显示通知。检查失败时不会提示（日志中记录一行）。
 
 ### 测试情况
 
@@ -286,7 +286,7 @@ GTA VI 通过返回任务对象的异步原生函数创建实体。这是如何�
   - 生成和查找模型；
   - 读取和安装载具部件。
 - **沙盒：**模组不能访问自己文件夹以外的文件，没有 `os.execute`，也没有 `require`。
-- **出错时：**出错的模组只关闭它自己，`ViceHook.log` 会记下文件名和行号。
+- **出错时：**出错的模组只关闭它自己，`LuzHook.log` 会记下文件名和行号。
 - **完整 API：**[docs/lua-api.md](docs/lua-api.md)（英文）。
 
 安装模组：运行 `install.bat -Mod <模组.zip>`，或者直接把 zip 解压到 mods 文件夹（zip 里已经带有 `scripts\<模组>\` 文件夹）。
@@ -316,7 +316,7 @@ GET_GROUND_Z_AND_NORMAL_FOR_3D_COORD here &0 &1
 `x y z`、表示之前结果的 `$1 $2 ...`，以及表示清零缓冲区的 `&0`…`&7`（调用后会显示其内容，用于通过指针写出结果
 的原生函数）。Tab 补全名称，输入时会显示原生函数的参数类型和可信度。另有：`find TEXT`、`info NAME`、
 `call 0xID cells...`（任意 id，原始单元）、`peek ADDR|$n [bytes]`、`# note`、`help`。
-`overlayshot` 把覆盖层的下一帧（菜单、通知）保存为 `ViceHook.dll` 旁边的 `ViceOverlay.png`，游戏不在前台时也可以
+`overlayshot` 把覆盖层的下一帧（菜单、通知）保存为 `LuzHook.dll` 旁边的 `ViceOverlay.png`，游戏不在前台时也可以
 （自 0.6.0 起）：截取游戏窗口不会包含覆盖层。
 `spawn object|vehicle|ped KEY` 在你前方 3 米处生成一个（`KEY` 是 64 位模型键，例如来自 `GET_ENTITY_MODEL veh`
 的键）。`tasktypes [token]`、`pin` 和 `unpin` 用于生成功能的研究。
@@ -329,7 +329,7 @@ GET_GROUND_Z_AND_NORMAL_FOR_3D_COORD here &0 &1
 2026-12-10 的游戏内测试结果，请看英文版的 [Native console](README.md#native-console) 一节。跳过故事请使用
 [存档编辑器](https://projects.ethanaldrich.net/gta6-save-editor/) 的离线跳过，它会保留 `flow jump` 会丢失的记录。
 
-用于脚本化测试时，把控制台命令写进 `ViceHook.dll` 旁边的 `ViceConsole.run`：每次文件改变时它们都会运行，即使控制台
+用于脚本化测试时，把控制台命令写进 `LuzHook.dll` 旁边的 `ViceConsole.run`：每次文件改变时它们都会运行，即使控制台
 是关闭的；`wait MS` 在命令之间暂停。输出写入 `ViceConsole.log`。
 
 ## 开发者部分（摘要）
@@ -340,19 +340,19 @@ GET_GROUND_Z_AND_NORMAL_FOR_3D_COORD here &0 &1
   把游戏脚本自身的原生函数调用（含参数和结果）记录到 `ViceTrace.log`，`untrace` 停止。这是弄清一个未命名原生函数
   作用的最快方法。
 - [Hot reload](README.md#hot-reload)：**Insert**（或控制台中的 `reload`）卸载并重新加载所有插件。插件从
-  `%TEMP%\ViceHook` 中的副本加载，因此可以在游戏运行时把重新构建的 `.asi` 直接放进 mods 文件夹。
-- [Writing plugins](README.md#writing-plugins)：SDK 是 `sdk/inc` 加上 `ViceHook.lib`（都在发布 zip 的 `SDK/` 下）。
-  把插件构建为 x64 DLL，命名为 `*.asi`，链接 `ViceHook.lib`。导出函数包括脚本注册、`WAIT`、按 64 位 id 调用原生
+  `%TEMP%\LuzHook` 中的副本加载，因此可以在游戏运行时把重新构建的 `.asi` 直接放进 mods 文件夹。
+- [Writing plugins](README.md#writing-plugins)：SDK 是 `sdk/inc` 加上 `LuzHook.lib`（都在发布 zip 的 `SDK/` 下）。
+  把插件构建为 x64 DLL，命名为 `*.asi`，链接 `LuzHook.lib`。导出函数包括脚本注册、`WAIT`、按 64 位 id 调用原生
   函数、键盘和手柄输入（`getPadState`，自 0.6.0 起）、2D 覆盖层绘制、图片、通知、生成物件 / 载具 / 行人、
   `giveWeapon`（给予一件武器，自 0.6.0 起）、`flowRun`（控制台的 `flow` 命令，自 0.6.0 起）、`blockGameKey`（本帧
   只拦下一个键，自 0.7.0 起），以及用于错误报告的 `getNativeCount`、`getLayerName`、`getLogPath`、`getPatterns`（自 0.7.0 起）。该节还说明了
   [GTA VI 脚本虚拟机与 GTA V 的不同](README.md#how-the-gta-vi-script-vm-differs-from-gta-v)：原生函数没有名称哈希，
-  参数是 8 字节单元，实体是 16 字节引用，没有脚本绘图原生函数（因此 ViceHook 有自己的覆盖层；在 Wine 下以软件
+  参数是 8 字节单元，实体是 16 字节引用，没有脚本绘图原生函数（因此 LuzHook 有自己的覆盖层；在 Wine 下以软件
   绘制，来自 Woovie 的 PR #8）。
 - [Building](README.md#building)：Visual Studio 2022（MSVC，x64）和 CMake 3.21+，以及无需游戏的离线测试
   （`selftest.exe`、`reloadtest.exe`、`overlaytest.exe`、`settingstest.exe`、`tools/langcheck.py`），CI 在每次
   推送时运行它们。[CONTRIBUTING.md](CONTRIBUTING.md)（英文）说明了拉取请求需要什么。
-- [How it works](README.md#how-it-works)：VIctory 在游戏启动前加载 `ViceHook.dll`；ViceHook 从游戏代码中读取每个
+- [How it works](README.md#how-it-works)：VIctory 在游戏启动前加载 `LuzHook.dll`；LuzHook 从游戏代码中读取每个
   原生函数处理程序的 id 并按 id 绑定，不硬编码地址；每个游戏帧在同一个游戏脚本线程内运行插件脚本；每次原生函数
   调用都有保护，连续 3 次插件调用出错的原生函数在游戏重启前不再被调用。
 
@@ -366,5 +366,5 @@ GET_GROUND_Z_AND_NORMAL_FOR_3D_COORD here &0 &1
 
 ## 许可证
 
-ViceHook 的代码采用 MIT 许可证（[LICENSE](LICENSE)）。原生函数数据库和 `natives.h` 采用 CC BY 4.0。见
+LuzHook 的代码采用 MIT 许可证（[LICENSE](LICENSE)）。原生函数数据库和 `natives.h` 采用 CC BY 4.0。见
 [NOTICE.md](NOTICE.md)。与 Rockstar Games、Take-Two、VIctory 或 Script Hook V 无关。

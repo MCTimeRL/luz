@@ -1,6 +1,6 @@
 # ViceMenu Lua mod template
 
-A starting point for a Lua mod for ViceMenu (ViceHook 0.9.0 or newer, GTA VI). It has:
+A starting point for a Lua mod for ViceMenu (LuzHook 0.9.0 or newer, GTA VI). It has:
 
 - `mod/`: the mod as it installs, which is:
   - `manifest.ini`;
@@ -12,7 +12,7 @@ A starting point for a Lua mod for ViceMenu (ViceHook 0.9.0 or newer, GTA VI). I
   - `test.lua`, the test runner;
   - `package.ps1`, which makes the zip.
 
-The API is in ViceHook's `docs/lua-api.md`. A complete mod made from this template is ViceHook's
+The API is in LuzHook's `docs/lua-api.md`. A complete mod made from this template is LuzHook's
 `examples/garage/`.
 
 ## Start a new mod in 5 steps
@@ -22,22 +22,22 @@ The API is in ViceHook's `docs/lua-api.md`. A complete mod made from this templa
 2. Write the mod in `mod/main.lua`. Pages, hotkeys, saved files and natives are all `vh.` functions
    (`docs/lua-api.md`).
 3. Write tests in `tests/` and run them, without the game: `lua tools/test.lua`.
-   - Any Lua 5.4 works. ViceHook's build makes one, `build/Release/lua.exe`.
-   - `fake-game.lua` checks native names against `tools/natives.lua` and rejects bad file names, as ViceHook does.
+   - Any Lua 5.4 works. LuzHook's build makes one, `build/Release/lua.exe`.
+   - `fake-game.lua` checks native names against `tools/natives.lua` and rejects bad file names, as LuzHook does.
 4. Make the zip: `powershell -ExecutionPolicy Bypass -File tools\package.ps1`. It runs the tests first, then writes
    `dist/<id>-<version>.zip`. If `lua` is not on PATH, add `-Lua <path>`.
-5. Install it with ViceHook's installer, `install.bat -Mod dist\<id>-<version>.zip`. Then start the game, or use
+5. Install it with LuzHook's installer, `install.bat -Mod dist\<id>-<version>.zip`. Then start the game, or use
    **ViceMenu > Lua mods > Reload Lua mods**. The mod is under **ViceMenu > Lua mods**.
 
 ## Notes
 
-- **When it runs:** ViceHook runs `main.lua` once at start. The functions it hands to pages, hotkeys and
+- **When it runs:** LuzHook runs `main.lua` once at start. The functions it hands to pages, hotkeys and
   `vh.on_frame` run later.
-- **Errors:** an error turns off this mod alone. `ViceHook.log` has the file, the line and a traceback.
+- **Errors:** an error turns off this mod alone. `LuzHook.log` has the file, the line and a traceback.
 - **Saved files:** `vh.read_file` and `vh.write_file` reach only the mod's own folder. Installing a new version keeps
   them.
 - **The sandbox:** the mod has no `io`, no `os.execute`, no `require` and no `debug`, so mods are safe to share. For
   several files, keep them in one `main.lua`, or `load` text you read with `vh.read_file`.
-- **`tools/natives.lua`** comes from ViceHook's `tools/luanatives.py`. Copy in a newer one when ViceHook adds natives.
+- **`tools/natives.lua`** comes from LuzHook's `tools/luanatives.py`. Copy in a newer one when LuzHook adds natives.
 
 MIT licence (LICENSE). Replace it with your own if you like.

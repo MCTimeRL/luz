@@ -1,6 +1,6 @@
-# Builds, tests and packs a ViceHook release; with -Publish also tags, pushes and makes the GitHub release.
+# Builds, tests and packs a LuzHook release; with -Publish also tags, pushes and makes the GitHub release.
 #
-#   pwsh tools/release.ps1 0.6.0             build, test, stage\ and ViceHook-0.6.0-windows-x64.zip (+ .sha256)
+#   pwsh tools/release.ps1 0.6.0             build, test, stage\ and LuzHook-0.6.0-windows-x64.zip (+ .sha256)
 #   pwsh tools/release.ps1 0.6.0 -Publish    then tag v0.6.0, push, and gh release create with
 #                                            docs/release-notes/0.6.0.md as the notes
 #
@@ -36,17 +36,17 @@ Run python tools/langcheck.py
 
 if (Test-Path stage) { Remove-Item stage -Recurse -Force }
 Run cmake --install build --config Release --prefix stage
-$zip = "ViceHook-$Version-windows-x64.zip"
+$zip = "LuzHook-$Version-windows-x64.zip"
 Compress-Archive -Path stage\* -DestinationPath $zip -Force
 $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
 [IO.File]::WriteAllText("$PWD\$zip.sha256", "$hash *$zip`n")
 Write-Host "$zip  sha256 $hash"
 
 if ($Publish) {
-    Run git tag -a "v$Version" -m "ViceHook $Version"
+    Run git tag -a "v$Version" -m "LuzHook $Version"
     Run git push origin HEAD
     Run git push origin "refs/tags/v$Version"  # a branch of the same name made a bare "v0.6.1" ambiguous
-    Run gh release create "v$Version" $zip "$zip.sha256" --title "ViceHook $Version" --notes-file $notes
+    Run gh release create "v$Version" $zip "$zip.sha256" --title "LuzHook $Version" --notes-file $notes
 }
 
 Write-Host @"

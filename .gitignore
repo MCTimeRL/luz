@@ -1,6 +1,6 @@
 build/
 dist/
 *.log
-ViceHook-*.zip
-ViceHook-*.zip.sha256
+LuzHook-*.zip
+LuzHook-*.zip.sha256
 stage/

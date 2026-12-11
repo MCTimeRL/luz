@@ -387,7 +387,7 @@ static void labMain() {
         }
     }
     // Tokens the game's own create calls passed (ViceTrace.log, 2026-12-01): vehicle 2810 (threads 32, 33),
-    // object 35599 (thread 29) and 1443 (thread 32), world item 36620 (thread 7, ViceHook's own thread).
+    // object 35599 (thread 29) and 1443 (thread 32), world item 36620 (thread 7, LuzHook's own thread).
     const uint32_t tokens[] = {2810, 35599, 1443, 36620};
     dumpTypes(tokens, 4);
     inspect(g_dir);
@@ -401,7 +401,7 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID) {
     if (reason == DLL_PROCESS_ATTACH) {
         g_self = module;
         wchar_t p[MAX_PATH];
-        DWORD n = GetModuleFileNameW(module, p, MAX_PATH);  // the mods folder (ViceHook maps the shadow copy back)
+        DWORD n = GetModuleFileNameW(module, p, MAX_PATH);  // the mods folder (LuzHook maps the shadow copy back)
         while (n && p[n - 1] != L'\\') n--;
         wcsncpy_s(g_dir, p, n);
         wcscpy_s(p + n, MAX_PATH - n, L"SpawnLab.log");

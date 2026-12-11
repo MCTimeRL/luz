@@ -21,7 +21,7 @@
 //   flow jump NODE [NODE...] [flags=N] [restart=0|1] [timeout=FRAMES]   StopFlow, then the game's jump to those
 //                           nodes (flags 30, restart 1, timeout 18000 by default); flowTick reports how it ended,
 //                           with what the job waits on every 600 frames while it runs (findings/ticker.md, instance.md)
-#define VICEHOOK_BUILDING
+#define LUZHOOK_BUILDING
 #include <windows.h>
 #include <intrin.h>
 

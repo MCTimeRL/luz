@@ -1,10 +1,10 @@
-// Engine functions and globals ViceHook calls or reads that are not natives, found by byte pattern once the game
+// Engine functions and globals LuzHook calls or reads that are not natives, found by byte pattern once the game
 // image is found, so no address of one build is written into the code. A pattern must match exactly once in the
 // image's executable sections: one that doesn't leaves its result empty, the log says why, and the features that
 // need it turn themselves off. Every pattern below was taken from build 1.0.2.1 (Xbox Series, PE timestamp
 // 1794606036); tests/selftest.cpp checks each against that exe: one match, at the address the code used before.
 // "?" stands for a byte that differs between builds: a call target or a rip-relative displacement.
-#define VICEHOOK_BUILDING
+#define LUZHOOK_BUILDING
 #include <windows.h>
 
 #include <algorithm>
@@ -154,7 +154,7 @@ std::string patternNeed(std::initializer_list<EnginePattern> need) {
     std::string missing;
     for (EnginePattern p : need)
         if (!g_found[p].at) missing += std::string(missing.empty() ? "" : ", ") + kPatterns[p].name;
-    return missing.empty() ? "" : "off: engine pattern " + missing + " not found in this game (see ViceHook.log)";
+    return missing.empty() ? "" : "off: engine pattern " + missing + " not found in this game (see LuzHook.log)";
 }
 
 // "6 of 6 engine patterns resolved", or "4 of 6 engine patterns resolved; not found: young_space, old_space".

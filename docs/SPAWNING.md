@@ -1,11 +1,11 @@
 # Spawning entities: research notes
 
-Status (2026-12-01): objects, vehicles and peds spawn (ViceHook's `spawnObject`, `spawnVehicle`, `spawnPed`). See
+Status (2026-12-01): objects, vehicles and peds spawn (LuzHook's `spawnObject`, `spawnVehicle`, `spawnPed`). See
 "Results" below for how this was worked out. This page records what
-the game does, what is known to work elsewhere, and the experiments that ViceHook's console and
+the game does, what is known to work elsewhere, and the experiments that LuzHook's console and
 tracer make possible. Addresses are RVAs in the Xbox Series build 1.0.2.1 (`game_scarlett_master.exe`,
 PE timestamp `1794606036`); add them to the game image base (`getGameBase()`, or `info` in the console).
-Since 0.7.0 ViceHook itself finds the pin and unpin helpers below by byte pattern (`src/patterns.cpp`), not at these
+Since 0.7.0 LuzHook itself finds the pin and unpin helpers below by byte pattern (`src/patterns.cpp`), not at these
 addresses.
 
 Much of this builds on the published notes of ScriptHook VI
@@ -73,14 +73,14 @@ ScriptHook VI spawns peds and objects by **running the game's own script wrapper
 `Task<T>` token themselves. The call runs under script heap 2, and the returned task is pinned with the
 helper pair above until its result is read. Vehicles go through a copy of the ped wrapper with the type token
 `0xAFA` and the vehicle native swapped in *(SHVI)*. Their route needs a script VM function caller, which
-ViceHook doesn't have.
+LuzHook doesn't have.
 
-## 4. A possibly shorter route for ViceHook
+## 4. A possibly shorter route for LuzHook
 
-ViceHook's plugin scripts always run **inside a real game script's native call** (the tick is a detour
+LuzHook's plugin scripts always run **inside a real game script's native call** (the tick is a detour
 of `PLAYER_PED_ID`, pinned to one elected script thread). So the "current script program" the task
 constructor looks at is a real, running game program, and that program has its own type table. If that
-program, or any script ViceHook can run under, has a closed `Task<T>` for a creation result, then a
+program, or any script LuzHook can run under, has a closed `Task<T>` for a creation result, then a
 direct call with its token should build a valid task under the program's own heap. That would leave
 only pinning to solve.
 
@@ -89,7 +89,7 @@ Experiments, in order. Each one is a console session, and nothing needs a rebuil
 1. **Capture the real calls.** `trace VI_CREATE_*`, then play for a while (traffic and peds spawn all
    the time). `ViceTrace.log` gets each distinct call with its cells, its result (the task pointer) and
    the calling thread id. The last cell of each call is the token its program used. Compare the thread
-   ids with the one `ViceHook.log` names ("plugin scripts run in game script thread N").
+   ids with the one `LuzHook.log` names ("plugin scripts run in game script thread N").
    First run (2026-11-30, free roam, 45 s): **no calls at all** to the four `VI_CREATE_*` natives or to
    `VI_GIVE_ITEM_TO_PED_ASYNC`. So ambient traffic and pedestrians are not created through them.
    Trace again during a mission start or a scripted scene that brings in characters or cars.
@@ -109,7 +109,7 @@ Experiments, in order. Each one is a console session, and nothing needs a rebuil
 
 ### Results (2026-12-01, with `tests/spawnlab.cpp`)
 
-- **Captured tokens.** These were the last cell of the game's own calls, seen within 20 s of loading a save. Vehicle `2810` (= `0xAFA`) came from threads 32 and 33. Object `35599` came from thread 29 and `1443` from thread 32. World item `36620` came from thread 7, which is ViceHook's thread.
+- **Captured tokens.** These were the last cell of the game's own calls, seen within 20 s of loading a save. Vehicle `2810` (= `0xAFA`) came from threads 32 and 33. Object `35599` came from thread 29 and `1443` from thread 32. World item `36620` came from thread 7, which is LuzHook's thread.
 - **Type ranges.** Thread 7's program has 4 ranges: `[0]` tokens 0..29307, `[1]` 29308..33335 (the module with hash `0x48391B87`), `[2]` 33336..44356 and `[3]` 44357..46574. Range `[0]` looks shared by every program. That is why `2810` is the same in two threads. Tokens in it (`2810`, `1443`) are safe to use from any thread. A token in a higher range (`35599`) means a different type in another program.
 - **TLS under VIctory.** VIctory rewrites the game's `mov reg, gs:[0x58]` as a call to a thunk that returns `gs:[0x58] + 0x80`. So code outside the game must read the game's TLS block at `[gs:[0x58] + 0x80]`, not `[gs:[0x58]]`.
 - **A create call works.**
@@ -141,7 +141,7 @@ Experiments, in order. Each one is a console session, and nothing needs a rebuil
   `+0x08`, which the game fills per model, can be 0 (test 8).
 - **Releasing the pin** (`0x205D410`) once the status is 5 is safe: the game ran on for 2 minutes after it (test 7).
   Only a release while the task is still running corrupts the heap.
-- **In ViceHook:** `src/spawn.cpp` (`spawnObject`, `spawnVehicle`, `spawnPed`, and the console's `spawn`) does all of this.
+- **In LuzHook:** `src/spawn.cpp` (`spawnObject`, `spawnVehicle`, `spawnPed`, and the console's `spawn`) does all of this.
 - **Peds (test 9):** a mission scene's `VI_CREATE_PED_ASYNC` calls showed ped task type **`0x50C400F33D4A0D55`** and the cells:
   model, position, heading, `true, false, true`, (unread), a u64 that changes per call, `-15793149`, `true`, two cells
   `{0, managed object}`, token. With 0 for the per-call u64 and both last cells, the ped spawned at the requested

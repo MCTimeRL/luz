@@ -7,7 +7,7 @@ ZDATB is story000_script.rpf/7f57d08aa7bc5701.rpf/2df2f9204443fc32.zdatb (build 
 holds 24-byte records {u32 joaat(mission id), u32 kind, float x, y, z, 4 bytes}: the save editor's
 research/pso/findings/scripts.md found Lab Fees at -2950.0 -6374.4 3.63 there. MISSIONS.tsv (the save editor's script
 survey, mission_hash and title columns) and SCRIPTS.md (its table: mission id | hash | title) name the hashes. A record is
-kept when its hash is a named mission and its position is on the map. The header is committed, so building ViceHook
+kept when its hash is a named mission and its position is on the map. The header is committed, so building LuzHook
 needs none of these.
 """
 import csv

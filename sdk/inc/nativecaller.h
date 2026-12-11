@@ -1,4 +1,4 @@
-// ViceHook SDK: typed native invocation on top of nativeInit/Push/Call.
+// LuzHook SDK: typed native invocation on top of nativeInit/Push/Call.
 #pragma once
 #include <cstring>
 #include <type_traits>

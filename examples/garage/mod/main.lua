@@ -1,5 +1,5 @@
 -- Garage 1.0.0: vehicles saved by name with their parts, a favourite on a hotkey, and "Keep my last car".
--- Made from ViceHook's Lua mod template; it uses only ViceHook's public Lua API (docs/lua-api.md).
+-- Made from LuzHook's Lua mod template; it uses only LuzHook's public Lua API (docs/lua-api.md).
 
 local FILE = "garage.txt"
 local FORMAT = 2          -- the save file's version (README.md: "Save file"); older ones are read too
@@ -116,7 +116,7 @@ local function spawn(car, at, heading, enter)
   end
   local v = vh.spawn_vehicle(car.model, at, heading)
   if not v then
-    vh.notify("Garage: the game refused " .. car.name .. " (ViceHook.log says why)")
+    vh.notify("Garage: the game refused " .. car.name .. " (LuzHook.log says why)")
     return nil
   end
   for _, id in ipairs(car.parts) do vh.add_part(v, id) end

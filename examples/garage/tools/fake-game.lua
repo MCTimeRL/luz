@@ -1,11 +1,11 @@
--- fake-game.lua: ViceHook's Lua API without the game, for testing a mod offline with stock Lua 5.4.
+-- fake-game.lua: LuzHook's Lua API without the game, for testing a mod offline with stock Lua 5.4.
 --
--- Every function of `vh` (ViceHook's docs/lua-api.md) is here, with the same checks: native names come from
--- tools/natives.lua (the list ViceHook was built with), file names must be plain names in the mod's folder, and the
+-- Every function of `vh` (LuzHook's docs/lua-api.md) is here, with the same checks: native names come from
+-- tools/natives.lua (the list LuzHook was built with), file names must be plain names in the mod's folder, and the
 -- mod runs in the same sandbox (no io, os.execute, require, debug). The game is a small world you set up and look at
 -- from a test:
 --
---   fake.load("mod")                    run mod/main.lua (and mod/manifest.ini) like ViceHook does
+--   fake.load("mod")                    run mod/main.lua (and mod/manifest.ini) like LuzHook does
 --   fake.select("My mod", "Say hello")  use a menu item (action, toggle, choice: next option, link: opens it)
 --   fake.press("F8")                    a hotkey;  fake.frame(n): n frames;  fake.answer("text"): reply to vh.ask_text
 --   fake.notes, fake.logs, fake.calls   what the mod showed, logged, and which natives it called
@@ -64,7 +64,7 @@ local builtin = {
   end,
 }
 
--- ---- checks shared with ViceHook ------------------------------------------------------------------------------
+-- ---- checks shared with LuzHook ------------------------------------------------------------------------------
 
 local function fail(msg) error(msg, 3) end
 local function checkVector(v, what)
@@ -230,7 +230,7 @@ local function api()
   return vh
 end
 
--- The sandbox: what ViceHook leaves a mod.
+-- The sandbox: what LuzHook leaves a mod.
 local function sandbox(vh)
   local env = {vh = vh, _VERSION = _VERSION}
   for _, k in ipairs({"assert", "error", "ipairs", "next", "pairs", "pcall", "select", "tonumber", "tostring", "type",
@@ -278,7 +278,7 @@ function fake.restart(noLoad)
   if noLoad ~= true and fake.dir then fake.load(fake.dir) end
 end
 
--- Runs DIR/main.lua as ViceHook does; DIR/manifest.ini gives vh.mod. Errors are raised (with file and line).
+-- Runs DIR/main.lua as LuzHook does; DIR/manifest.ini gives vh.mod. Errors are raised (with file and line).
 function fake.load(dir)
   fake.dir = dir
   local mod = {folder = dir:match("([^/\\]+)[/\\]?$"), version = "", author = ""}

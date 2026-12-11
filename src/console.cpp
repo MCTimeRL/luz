@@ -3,9 +3,9 @@
 // to ViceConsole.log, so trying out unnamed natives leaves a record to name
 // them from. Keys don't reach the game or plugins while it is open.
 //
-// It runs as a ViceHook-owned script, so its native calls go through the same
+// It runs as a LuzHook-owned script, so its native calls go through the same
 // path as a plugin's.
-#define VICEHOOK_BUILDING
+#define LUZHOOK_BUILDING
 #include <windows.h>
 
 #include <algorithm>
@@ -471,7 +471,7 @@ void spawn(const std::vector<std::string>& t) {
     Entity e;
     float deg = h * 180.0f / 3.14159265f;
     BOOL ok = kind == "VEHICLE" ? spawnVehicle(key, p, deg, &e) : kind == "PED" ? spawnPed(key, p, deg, &e) : spawnObject(key, p, &e);
-    if (!ok) return print("the game refused it (ViceHook.log says why)", kErr);
+    if (!ok) return print("the game refused it (LuzHook.log says why)", kErr);
     uint64_t cells[2] = {e.a, e.b};
     addResult("e", cells, 2);
     print("$" + std::to_string(g_results.size()) + " = " + formatCells("e", cells, 2), kOk);
@@ -587,7 +587,7 @@ void run(const std::string& line) {
                      static_cast<unsigned long long>(h - gameBase()));
         else
             snprintf(b, sizeof(b), "id 0x%016llX, %s", static_cast<unsigned long long>(id),
-                     h ? "ViceHook's tick hook is on it" : "not in this game build");
+                     h ? "LuzHook's tick hook is on it" : "not in this game build");
         return print(b, kDim);
     }
     if (cmd == "PEEK") {  // memory behind a result: task objects, out-buffers
@@ -644,7 +644,7 @@ constexpr float kH = 0.46f, kLine = 0.0215f, kTs = 0.0165f;
 void draw() {
     drawRect(0, 0, 1, kH, 0x0B0E14F0);
     drawRect(0, kH, 1, 0.003f, kAccent);
-    drawText("VICEHOOK CONSOLE", 0.01f, 0.008f, 0.016f, kAccent, 0);
+    drawText("LUZHOOK CONSOLE", 0.01f, 0.008f, 0.016f, kAccent, 0);
     drawText("help lists the commands   Tab completes   Up/Down history   PgUp/PgDn scroll   ` or Esc closes",
              0.99f, 0.008f, 0.014f, kDim, 2);
     int rows = static_cast<int>((kH - 0.085f) / kLine);
@@ -673,7 +673,7 @@ void draw() {
     }
 }
 
-// ViceConsole.run beside ViceHook.dll: its lines run whenever the file changes, as if typed, for
+// ViceConsole.run beside LuzHook.dll: its lines run whenever the file changes, as if typed, for
 // scripted tests and experiments. "wait MS" pauses between lines. Output goes to ViceConsole.log.
 FILETIME g_runStamp;
 ULONGLONG g_runCheck, g_runResume;
@@ -723,7 +723,7 @@ void runFile() {
 }
 
 void consoleMain() {
-    print("ViceHook console: type help. Calls and results also go to ViceConsole.log.", kDim);
+    print("LuzHook console: type help. Calls and results also go to ViceConsole.log.", kDim);
     for (;;) {
         runFile();
         if (g_open) {

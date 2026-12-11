@@ -1,7 +1,7 @@
-// ViceHook core: finds the GTA VI image VIctory, darner or larp mapped, binds natives by their
+// LuzHook core: finds the GTA VI image VIctory, darner or larp mapped, binds natives by their
 // own ids, runs plugin scripts on the game's script update thread, and loads
 // the .asi plugins beside this DLL.
-#define VICEHOOK_BUILDING
+#define LUZHOOK_BUILDING
 #include <windows.h>
 #include <psapi.h>
 #include <share.h>
@@ -28,7 +28,7 @@ constexpr uint32_t kHookVersion = 0x000900;  // 0.9.0
 constexpr uint32_t kKnownBuild = 1794606036; // Xbox Series 1.0.2.1
 
 HMODULE g_self;
-std::wstring g_dir;  // folder of ViceHook.dll: plugins, log
+std::wstring g_dir;  // folder of LuzHook.dll: plugins, log
 FILE* g_log;
 std::mutex g_logLock;
 
@@ -281,7 +281,7 @@ void pollKeyboard() {
         }
         if (down == (g_keyWas[vk] != 0)) continue;
         g_keyWas[vk] = down;
-        // ViceHook's own keys: ` (left of 1) opens the console, Insert reloads the plugins.
+        // LuzHook's own keys: ` (left of 1) opens the console, Insert reloads the plugins.
         if (down && vk == VK_OEM_3) { consoleToggle(); continue; }
         if (down && vk == VK_INSERT) { requestReload(); continue; }
         if (consoleOpen()) {
@@ -333,7 +333,7 @@ void runScripts() {
 // ---------------------------------------------------------------------------
 // The game's scripts run on worker threads of its job system, and nearly all
 // of them call PLAYER_PED_ID every frame (about 100,000 call sites in 722
-// programs). ViceHook detours that native's handler and runs the plugin
+// programs). LuzHook detours that native's handler and runs the plugin
 // scripts there once per game frame (GET_FRAME_COUNT changes): on the game's
 // update path, with a game script thread current. Fibers may resume on
 // another OS thread than they last ran on. Never two ticks at once.
@@ -447,7 +447,7 @@ void hkPlayerPedId(NativeContext* ctx) {
 // ---------------------------------------------------------------------------
 // Start
 // ---------------------------------------------------------------------------
-// Plugins load from copies in %TEMP%\ViceHook\<pid>-<n>\, so the .asi files in
+// Plugins load from copies in %TEMP%\LuzHook\<pid>-<n>\, so the .asi files in
 // the mods folder stay free to overwrite: rebuild, then Insert reloads them.
 // GetModuleFileName answers with the mods folder path for those copies, so a
 // plugin still finds its own files next to its .asi.
@@ -541,7 +541,7 @@ size_t loadPlugins() {
     WIN32_FIND_DATAW fd;
     HANDLE h = FindFirstFileW((g_dir + L"\\*.asi").c_str(), &fd);
     if (h == INVALID_HANDLE_VALUE) {
-        vhLog("no .asi plugins in %ls (ViceMenu.asi and other plugins go beside ViceHook.dll)", g_dir.c_str());
+        vhLog("no .asi plugins in %ls (ViceMenu.asi and other plugins go beside LuzHook.dll)", g_dir.c_str());
         return 0;
     }
     std::wstring copies;
@@ -610,7 +610,7 @@ DWORD WINAPI start(void*) {
     for (int i = 0; !(g_base = findGameImage()); i++) {
         if (i == 6000) {
             vhLog("no game image (a module naming game_scarlett_master.pdb, or victory-image-* / darner-image-* / larp-image-*) "
-                  "after 10 minutes: ViceHook stays off");
+                  "after 10 minutes: LuzHook stays off");
             return 0;
         }
         Sleep(100);
@@ -625,17 +625,17 @@ DWORD WINAPI start(void*) {
     auto ped = g_natives.find(kPlayerPedId), frames = g_natives.find(kGetFrameCount),
          thread = g_natives.find(kThisThread);
     if (ped == g_natives.end() || frames == g_natives.end() || thread == g_natives.end()) {
-        vhLog("PLAYER_PED_ID, GET_FRAME_COUNT or GET_ID_OF_THIS_THREAD missing: ViceHook stays off");
+        vhLog("PLAYER_PED_ID, GET_FRAME_COUNT or GET_ID_OF_THIS_THREAD missing: LuzHook stays off");
         return 0;
     }
     g_frameCount = reinterpret_cast<Handler>(frames->second);
     g_thisThread = reinterpret_cast<Handler>(thread->second);
     void* target = ped->second;
     MH_STATUS st = MH_Initialize();
-    if (st != MH_OK) { vhLog("MinHook did not start (%s): ViceHook stays off", MH_StatusToString(st)); return 0; }
+    if (st != MH_OK) { vhLog("MinHook did not start (%s): LuzHook stays off", MH_StatusToString(st)); return 0; }
     st = MH_CreateHook(target, reinterpret_cast<void*>(&hkPlayerPedId), reinterpret_cast<void**>(&g_origPlayerPedId));
     if (st == MH_OK) st = MH_EnableHook(target);
-    if (st != MH_OK) { vhLog("hooking the tick failed (%s): ViceHook stays off", MH_StatusToString(st)); return 0; }
+    if (st != MH_OK) { vhLog("hooking the tick failed (%s): LuzHook stays off", MH_StatusToString(st)); return 0; }
     ped->second = reinterpret_cast<void*>(g_origPlayerPedId);  // plugins' own calls skip the detour
     vhLog("tick on PLAYER_PED_ID at game+0x%llX", static_cast<unsigned long long>(static_cast<uint8_t*>(target) - g_base));
 
@@ -644,7 +644,7 @@ DWORD WINAPI start(void*) {
     consoleStart();
     wchar_t temp[MAX_PATH];
     if (GetTempPathW(MAX_PATH, temp)) {
-        g_shadowRoot = std::wstring(temp) + L"ViceHook";
+        g_shadowRoot = std::wstring(temp) + L"LuzHook";
         hookModuleNames();
         if (!g_shadowRoot.empty()) sweepShadows();
     }
@@ -798,7 +798,7 @@ VH_API int getLayerName(char* out, int cap) {
                        out, cap);
 }
 
-VH_API int getLogPath(char* out, int cap) { return copyOutUtf8(g_dir + L"\\ViceHook.log", out, cap); }
+VH_API int getLogPath(char* out, int cap) { return copyOutUtf8(g_dir + L"\\LuzHook.log", out, cap); }
 
 BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, void*) {
     if (reason != DLL_PROCESS_ATTACH) return TRUE;
@@ -808,8 +808,8 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, void*) {
     GetModuleFileNameW(inst, path, MAX_PATH);
     g_dir = path;
     g_dir.resize(g_dir.find_last_of(L"\\/"));
-    g_log = _wfsopen((g_dir + L"\\ViceHook.log").c_str(), L"w", _SH_DENYNO);  // readable while the game runs
-    vhLog("ViceHook %d.%d.%d in %ls", kHookVersion >> 16, (kHookVersion >> 8) & 0xFF, kHookVersion & 0xFF, g_dir.c_str());
+    g_log = _wfsopen((g_dir + L"\\LuzHook.log").c_str(), L"w", _SH_DENYNO);  // readable while the game runs
+    vhLog("LuzHook %d.%d.%d in %ls", kHookVersion >> 16, (kHookVersion >> 8) & 0xFF, kHookVersion & 0xFF, g_dir.c_str());
     if (HANDLE t = CreateThread(nullptr, 0, start, nullptr, 0, nullptr)) CloseHandle(t);
     return TRUE;
 }

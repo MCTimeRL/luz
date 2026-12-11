@@ -570,7 +570,7 @@ bool Host::load(Mod& m) {
         uint32_t v = game_.version();
         char have[16];
         snprintf(have, sizeof(have), "%u.%u.%u", v >> 16, (v >> 8) & 0xFF, v & 0xFF);
-        fail(m, "needs ViceHook " + m.minVersion + " or newer (this is " + have + ")");
+        fail(m, "needs LuzHook " + m.minVersion + " or newer (this is " + have + ")");
         return false;
     }
     if (!readAll(m.dir + L"\\main.lua", &text)) {

@@ -1,15 +1,15 @@
-// Input: ViceHook's own view of the keyboard and pads, and keeping them from
+// Input: LuzHook's own view of the keyboard and pads, and keeping them from
 // the game while a plugin asks (blockGameInput).
 //
 // VIctory and darner feed the game's pad from GetAsyncKeyState (keyboard
 // bindings) and XInputGetState (Xbox pads, and whatever DS4Windows or Steam
 // shows as one). larp reads controllers through SDL 3 instead
 // (SDL_GetGamepadButton / SDL_GetGamepadAxis), PlayStation pads included,
-// which XInput never sees. ViceHook reads both and merges them, so a pad the
+// which XInput never sees. LuzHook reads both and merges them, so a pad the
 // game sees reaches plugins whatever the layer. While blocked, those answer
 // "nothing pressed" (all keys; the pad's d-pad, A / cross and B / circle) to
-// every caller but ViceHook, which calls the originals.
-#define VICEHOOK_BUILDING
+// every caller but LuzHook, which calls the originals.
+#define LUZHOOK_BUILDING
 #include <windows.h>
 #include <xinput.h>
 
@@ -76,11 +76,11 @@ bool hook(void* target, void* detour, F* original) {
 
 // ---------------------------------------------------------------------------
 // SDL 3, when the layer has it loaded (larp and its forks, Nerr: bin\SDL3.dll).
-// ViceHook makes no SDL calls of its own. Every SDL gamepad call takes SDL's
+// LuzHook makes no SDL calls of its own. Every SDL gamepad call takes SDL's
 // joystick lock, and the layer's input thread can hold that lock for a long
 // time: under Nerr, while a Bluetooth DualSense dropped ("read failed"), a read
 // from the script thread waited on it, the game's frame waited on the script
-// thread, and the title's watchdog ended the game 20 s later. So ViceHook hooks
+// thread, and the title's watchdog ended the game 20 s later. So LuzHook hooks
 // the two functions the layer reads its pads with, SDL_GetGamepadButton and
 // SDL_GetGamepadAxis, keeps what the layer read, and plugins get each pad as the
 // layer last saw it. A pad the layer stops reading (unplugged, SDL shut down) is

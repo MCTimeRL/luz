@@ -1,8 +1,8 @@
 cmake_minimum_required(VERSION 3.21)
-project(ViceHook CXX C)
+project(LuzHook CXX C)
 
 if(NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
-  message(FATAL_ERROR "ViceHook is x64 only")
+  message(FATAL_ERROR "LuzHook is x64 only")
 endif()
 
 set(CMAKE_CXX_STANDARD 17)
@@ -42,20 +42,20 @@ target_include_directories(lua54 PUBLIC ${lua_SOURCE_DIR}/src)
 # The stock interpreter, source unchanged, to run a mod's offline tests (template-lua/README.md): build/Release/lua.exe
 add_executable(lua ${LUA_SOURCES} ${lua_SOURCE_DIR}/src/lua.c)
 
-# The loader: ViceHook.dll (+ ViceHook.lib, the import library plugins link to)
-add_library(ViceHook SHARED src/core.cpp src/overlay.cpp src/console.cpp src/trace.cpp src/input.cpp src/spawn.cpp src/flow.cpp src/patterns.cpp)
-target_link_libraries(ViceHook PRIVATE minhook psapi)
-target_compile_options(ViceHook PRIVATE /W4 /EHa)
+# The loader: LuzHook.dll (+ LuzHook.lib, the import library plugins link to)
+add_library(LuzHook SHARED src/core.cpp src/overlay.cpp src/console.cpp src/trace.cpp src/input.cpp src/spawn.cpp src/flow.cpp src/patterns.cpp)
+target_link_libraries(LuzHook PRIVATE minhook psapi)
+target_compile_options(LuzHook PRIVATE /W4 /EHa)
 
 # The bundled cheat menu: ViceMenu.asi
 add_library(ViceMenu SHARED menu/menu.cpp menu/luahost.cpp)
-target_link_libraries(ViceMenu PRIVATE ViceHook lua54)
+target_link_libraries(ViceMenu PRIVATE LuzHook lua54)
 set_target_properties(ViceMenu PROPERTIES SUFFIX ".asi")
 target_compile_options(ViceMenu PRIVATE /W4 /bigobj /utf-8)  # /utf-8: the zh-CN strings
 target_compile_definitions(ViceMenu PRIVATE _CRT_SECURE_NO_WARNINGS)
 
 # Release zip layout: bin/ (drop-in files) and SDK/ (headers + import library)
-install(TARGETS ViceHook RUNTIME DESTINATION bin ARCHIVE DESTINATION SDK/lib)
+install(TARGETS LuzHook RUNTIME DESTINATION bin ARCHIVE DESTINATION SDK/lib)
 install(TARGETS ViceMenu RUNTIME DESTINATION bin)
 install(DIRECTORY sdk/inc/ DESTINATION SDK/inc)
 install(FILES README.md CHANGELOG.md LICENSE NOTICE.md docs/lua-api.md DESTINATION .)
@@ -76,7 +76,7 @@ target_compile_options(reloadtest PRIVATE /EHa)
 
 # Spawning experiments in game (docs/SPAWNING.md): copy build/Release/SpawnLab.asi into the mods folder, then reload
 add_library(SpawnLab SHARED tests/spawnlab.cpp)
-target_link_libraries(SpawnLab PRIVATE ViceHook)
+target_link_libraries(SpawnLab PRIVATE LuzHook)
 set_target_properties(SpawnLab PROPERTIES SUFFIX ".asi")
 
 # ViceMenu's ini, key names and search (menu/settings.h): build/Release/settingstest.exe

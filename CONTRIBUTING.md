@@ -1,4 +1,4 @@
-# Contributing to ViceHook
+# Contributing to LuzHook
 
 Thanks for helping. Pull requests and issues are welcome; these notes save a round of review.
 
@@ -19,7 +19,7 @@ python tools/langcheck.py                                         # the zh-CN ta
 ```
 
 CI runs the same on every push and pull request. Anything that needs the game is checked in game with ViceMenu's
-self-test: an empty `ViceMenu.selftest` file beside `ViceMenu.asi` makes it log PASS/FAIL lines to `ViceHook.log`.
+self-test: an empty `ViceMenu.selftest` file beside `ViceMenu.asi` makes it log PASS/FAIL lines to `LuzHook.log`.
 Say in the pull request what you ran in game, on which layer and build.
 
 The installer (`installer/install.ps1`, in the zip with `install.bat`) must run on Windows PowerShell 5.1 as Windows
@@ -68,8 +68,8 @@ ships it. Stage the release (`cmake --install build --config Release --prefix st
 
 ## Issues
 
-Use the bug report template: the ViceHook version, the layer and its version, the game build and the whole
-`ViceHook.log` answer most questions before they are asked.
+Use the bug report template: the LuzHook version, the layer and its version, the game build and the whole
+`LuzHook.log` answer most questions before they are asked.
 
 ## Licence
 

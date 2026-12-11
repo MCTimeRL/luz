@@ -1,7 +1,7 @@
 // The 2D overlay plugins draw with (drawRect / drawText / drawImage) and the
 // notifications (showNotification).
 //
-// GTA VI's scripts have no drawing natives (its UI is data-bound), so ViceHook
+// GTA VI's scripts have no drawing natives (its UI is data-bound), so LuzHook
 // draws on its own: a click-through, layered, topmost window owned by the
 // game window, painted with Direct2D/DirectWrite into a premultiplied DIB and
 // shown with UpdateLayeredWindow. VIctory runs borderless (never exclusive
@@ -13,7 +13,7 @@
 // rectangles and images straight into the DIB, text with GDI. Only the box around
 // what is drawn is painted and shown (the window is moved and sized to it), so
 // a small menu costs a small repaint, not a whole 4K frame.
-#define VICEHOOK_BUILDING
+#define LUZHOOK_BUILDING
 #include <windows.h>
 #include <d2d1.h>
 #include <dwrite.h>
@@ -94,7 +94,7 @@ HWND findGameWindow() {
         if (pid != GetCurrentProcessId() || !IsWindowVisible(h)) return TRUE;
         wchar_t cls[64];
         GetClassNameW(h, cls, 64);
-        if (wcscmp(cls, L"ConsoleWindowClass") == 0 || wcscmp(cls, L"ViceHookOverlay") == 0) return TRUE;
+        if (wcscmp(cls, L"ConsoleWindowClass") == 0 || wcscmp(cls, L"LuzHookOverlay") == 0) return TRUE;
         RECT r;
         GetClientRect(h, &r);
         long area = (r.right - r.left) * (r.bottom - r.top);
@@ -408,7 +408,7 @@ bool dxgiCanMakeD3D10Device() {
 
 std::atomic<bool> g_snapAsked;
 
-// The overlay's own picture, as it goes to the window: ViceOverlay.png beside ViceHook.dll (premultiplied BGRA, the
+// The overlay's own picture, as it goes to the window: ViceOverlay.png beside LuzHook.dll (premultiplied BGRA, the
 // part with something drawn on it, at its place in the game window logged). For pictures of the menu: a capture of
 // the game window doesn't see the overlay, and a capture of the screen would take whatever else is on it.
 void saveSnapshot(IWICImagingFactory* wic, void* bits, int w, int h, POINT at) {
@@ -438,7 +438,7 @@ DWORD WINAPI overlayThread(void*) {
     WNDCLASSW wc{};
     wc.lpfnWndProc = DefWindowProcW;
     wc.hInstance = GetModuleHandleW(nullptr);
-    wc.lpszClassName = L"ViceHookOverlay";
+    wc.lpszClassName = L"LuzHookOverlay";
     RegisterClassW(&wc);
 
     ID2D1Factory* d2d = nullptr;
@@ -493,7 +493,7 @@ DWORD WINAPI overlayThread(void*) {
             if (!owner) continue;
             overlay = CreateWindowExW(WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW |
                                           WS_EX_TOPMOST,
-                                      L"ViceHookOverlay", L"ViceHook", WS_POPUP, 0, 0, 1, 1, owner, nullptr,
+                                      L"LuzHookOverlay", L"LuzHook", WS_POPUP, 0, 0, 1, 1, owner, nullptr,
                                       wc.hInstance, nullptr);
             shown = false;
             vhLog("overlay: on window %p", owner);

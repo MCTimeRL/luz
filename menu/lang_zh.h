@@ -56,7 +56,7 @@ inline const std::pair<const char*, const char*> kZh[] = {
     {"Show cash", "显示现金"},
     {"Cash: $%lld", "现金：$%lld"},
     {"Add cash (story cheat, +$250,000)", "增加现金（剧情秘籍，+$250,000）"},
-    {"The cash cheat did not run (ViceHook.log says why)", "现金秘籍未运行（原因见 ViceHook.log）"},
+    {"The cash cheat did not run (LuzHook.log says why)", "现金秘籍未运行（原因见 LuzHook.log）"},
     {"Cash: $%lld -> $%lld", "现金：$%lld -> $%lld"},
 
     // Weapons
@@ -131,7 +131,7 @@ inline const std::pair<const char*, const char*> kZh[] = {
     // Spawn
     {"Put me in spawned vehicles", "生成载具后自动上车"},
     {"Spawned %s", "已生成 %s"},
-    {"The game refused %s (ViceHook.log says why)", "游戏拒绝生成 %s（原因见 ViceHook.log）"},
+    {"The game refused %s (LuzHook.log says why)", "游戏拒绝生成 %s（原因见 LuzHook.log）"},
     {"Type a name: %s_", "输入名称：%s_"},
     {"Letters, digits and - (for _); Backspace deletes", "可输入字母、数字和 -（即 _）；退格键删除"},
     {"Nothing found", "没有找到"},
@@ -153,7 +153,7 @@ inline const std::pair<const char*, const char*> kZh[] = {
     {"Chapter %d: %s", "第 %d 章：%s"},
     {"Pass: %s (chapter %d)", "完成：%s（第 %d 章）"},
     {"No named mission is on offer", "当前没有已知名称的可接任务"},
-    {"The flow did not answer (ViceHook.log says why)", "剧情流程没有响应（原因见 ViceHook.log）"},
+    {"The flow did not answer (LuzHook.log says why)", "剧情流程没有响应（原因见 LuzHook.log）"},
     {"Open it from the Story page", "请从剧情页面打开"},
 
     // Teleport
@@ -231,10 +231,10 @@ inline const std::pair<const char*, const char*> kZh[] = {
     // Menu frame and messages
     {"ON", "开"},
     {"OFF", "关"},
-    {"ViceHook %d.%d.%d loaded: %s (or RB + d-pad right) opens ViceMenu",
-     "ViceHook %d.%d.%d 已加载：按 %s（或 RB + 十字键右）打开 ViceMenu"},
-    {"ViceHook %d.%d.%d is out (this is %d.%d.%d): github.com/0x000NULL/vicehook/releases",
-     "ViceHook %d.%d.%d 已发布（当前为 %d.%d.%d）：github.com/0x000NULL/vicehook/releases"},
+    {"LuzHook %d.%d.%d loaded: %s (or RB + d-pad right) opens ViceMenu",
+     "LuzHook %d.%d.%d 已加载：按 %s（或 RB + 十字键右）打开 ViceMenu"},
+    {"LuzHook %d.%d.%d is out (this is %d.%d.%d): github.com/acuteflower/luzhook/releases",
+     "LuzHook %d.%d.%d 已发布（当前为 %d.%d.%d）：github.com/acuteflower/luzhook/releases"},
     {"ViceMenu.ini: %d values not understood, left at their defaults", "ViceMenu.ini：有 %d 个值无法识别，已使用默认值"},
     // 0.7.0: keys without a numpad, the Keys page, hotkeys, About, the update question
     {"%s or d-pad: move", "%s 或十字键：移动"},
@@ -276,7 +276,7 @@ inline const std::pair<const char*, const char*> kZh[] = {
     {"NumLock is off: the Num keys act as arrows", "NumLock 已关闭：小键盘按键相当于方向键"},
     {"Turn it on, or use arrows, Enter, Backspace", "请打开它，或使用方向键、Enter、Backspace"},
     {"Copy for bug report", "复制用于错误报告"},
-    {"Copied: paste it into the bug report, with ViceHook.log", "已复制：请粘贴到错误报告中，并附上 ViceHook.log"},
+    {"Copied: paste it into the bug report, with LuzHook.log", "已复制：请粘贴到错误报告中，并附上 LuzHook.log"},
     {"The clipboard could not be opened", "无法打开剪贴板"},
     {"Check for new versions at start?", "启动时检查新版本？"},
     {"Yes", "是"},

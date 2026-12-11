@@ -1,13 +1,13 @@
-// ViceHook SDK: the functions ViceHook.dll exports to plugins (.asi).
+// LuzHook SDK: the functions LuzHook.dll exports to plugins (.asi).
 //
 // The shape follows Script Hook V's SDK on purpose: register a script, loop
-// with WAIT, call natives by their 64-bit id. Link against ViceHook.lib.
+// with WAIT, call natives by their 64-bit id. Link against LuzHook.lib.
 #pragma once
 #include <windows.h>
 #include <cstdint>
 #include "types.h"
 
-#ifdef VICEHOOK_BUILDING
+#ifdef LUZHOOK_BUILDING
 #define VH_API extern "C" __declspec(dllexport)
 #else
 #define VH_API extern "C" __declspec(dllimport)
@@ -37,7 +37,7 @@ VH_API BOOL nativeExists(uint64_t id);
 // has focus. Same signature as Script Hook V's KeyboardHandler. Pad buttons
 // (see getPadState: XInput, and SDL 3 under larp) arrive here too, as VK_GAMEPAD_A ... VK_GAMEPAD_VIEW
 // (winuser.h): A B X Y, the shoulders, the triggers, the d-pad, Menu and View.
-// No keys reach plugins while ViceHook's console is open.
+// No keys reach plugins while LuzHook's console is open.
 typedef void (*KeyboardHandler)(DWORD key, WORD repeats, BYTE scanCode, BOOL isExtended,
                                 BOOL isWithAlt, BOOL wasDownBefore, BOOL isUpNow);
 VH_API void keyboardHandlerRegister(KeyboardHandler handler);
@@ -50,17 +50,17 @@ VH_API void keyboardHandlerUnregister(KeyboardHandler handler);
 #define VH_BLOCK_PAD_NAV 2
 VH_API void blockGameInput(uint32_t what);
 // Keeps one key (a virtual-key code) from the game for this frame; call it every frame, per key, as above. Other keys
-// still reach the game. Since ViceHook 0.7.0 (ViceMenu keeps its own keys from the game with it).
+// still reach the game. Since LuzHook 0.7.0 (ViceMenu keeps its own keys from the game with it).
 VH_API void blockGameKey(int vk);
-// Every pad ViceHook reads, merged: XInput pads (Xbox pads, and anything
+// Every pad LuzHook reads, merged: XInput pads (Xbox pads, and anything
 // DS4Windows or Steam shows as one) and, under a layer that reads controllers
 // through SDL 3 (larp), the pads it sees, PlayStation pads included. Same layout
 // as XINPUT_GAMEPAD: XINPUT_GAMEPAD_* button bits (A is cross, B circle), sticks
 // -32768..32767 with up and right positive, triggers 0..255. Never blocked.
 // FALSE, all zero, without a pad. Script thread only (from a script fiber or a
-// keyboard handler): the merged state is kept without a lock. Since ViceHook
+// keyboard handler): the merged state is kept without a lock. Since LuzHook
 // 0.6.0: a plugin that should also run under older builds looks it up with
-// GetProcAddress(GetModuleHandleW(L"ViceHook.dll"), "getPadState").
+// GetProcAddress(GetModuleHandleW(L"LuzHook.dll"), "getPadState").
 typedef struct VhPad {
     WORD buttons;
     BYTE leftTrigger, rightTrigger;
@@ -69,14 +69,14 @@ typedef struct VhPad {
 VH_API BOOL getPadState(VhPad* out);
 
 // ---- Overlay drawing ------------------------------------------------------
-// GTA VI has no script drawing natives, so ViceHook draws a 2D overlay on top
+// GTA VI has no script drawing natives, so LuzHook draws a 2D overlay on top
 // of the game window. Coordinates are 0..1 of the window, origin top left.
 // Draw every frame you want it shown; the list is cleared each frame.
 // rgba = 0xRRGGBBAA (alpha 0 = skip, anything else is drawn).
 VH_API void drawRect(float x, float y, float w, float h, uint32_t rgba);
 // size: text height as a fraction of window height. align: 0 left, 1 centre, 2 right.
 VH_API void drawText(const char* utf8, float x, float y, float size, uint32_t rgba, int align);
-// A PNG, JPEG, BMP, GIF or TIFF file; a relative path is relative to ViceHook's
+// A PNG, JPEG, BMP, GIF or TIFF file; a relative path is relative to LuzHook's
 // folder. Returns a texture id for drawImage, or -1 when the file isn't there.
 // Load once, draw every frame.
 VH_API int createTexture(const char* utf8Path);
@@ -89,43 +89,43 @@ VH_API void showNotification(const char* utf8);
 // ---- Spawning -------------------------------------------------------------
 // Creates an object, vehicle or ped and waits for it (a few frames): only from a script fiber, as it calls
 // scriptWait. Model keys are the game's 64-bit keys (GET_ENTITY_MODEL in the console shows one), not 32-bit
-// hashes. FALSE when the game refused it or this game build is unknown; ViceHook.log says why.
+// hashes. FALSE when the game refused it or this game build is unknown; LuzHook.log says why.
 VH_API BOOL spawnObject(uint64_t modelKey, Vector3 pos, Object* out);
 VH_API BOOL spawnVehicle(uint64_t modelKey, Vector3 pos, float heading, Vehicle* out);
 VH_API BOOL spawnPed(uint64_t modelKey, Vector3 pos, float heading, Ped* out);
 // Gives a ped one weapon, as the game's own weapon cheats do, and waits for it (a few frames): only from a script
 // fiber. weaponKey is the 32-bit joaat of the uppercase WEAPONSPEC_* name (WEAPONSPEC_PISTOL_SERVICE_DEFAULT,
 // 0x63701876, is the Duke 1922), the key HAS_PED_GOT_WEAPON and SET_CURRENT_PED_WEAPON take too. FALSE when the
-// game refused it or this build is unknown; ViceHook.log says why. Since ViceHook 0.6.0.
+// game refused it or this build is unknown; LuzHook.log says why. Since LuzHook 0.6.0.
 VH_API BOOL giveWeapon(Ped ped, uint32_t weaponKey);
 
 // ---- Story ----------------------------------------------------------------
 // Runs the story cheat "playercash" (+$250,000; the carried cash stops at its cap). From a script fiber. FALSE when
-// it did not run (unknown game build, no cheat object yet); ViceHook.log says why. Newer than ViceHook 0.4.0: a
+// it did not run (unknown game build, no cheat object yet); LuzHook.log says why. Newer than LuzHook 0.4.0: a
 // plugin that should also run under older builds looks it up with GetProcAddress.
 VH_API BOOL addStoryCash();
 // The console's `flow` command (README: "Native console"): LINE is what follows "flow" ("" for the status,
 // "active 300", "pass 0x1234ABCD", "arm 0x1234ABCD"). Its output lines go into OUT, separated by '\n' and cut to
 // CAP bytes. Returns 1 when no output line is an error. Build 1.0.2.1 only; script thread only (from a script
-// fiber). Since ViceHook 0.6.0: look it up with GetProcAddress to also run under older builds.
+// fiber). Since LuzHook 0.6.0: look it up with GetProcAddress to also run under older builds.
 VH_API int flowRun(const char* line, char* out, int cap);
 
 // ---- Misc -----------------------------------------------------------------
 // The game executable's PE timestamp (1794606036 = Xbox Series 1.0.2.1).
 VH_API uint32_t getGameVersion();
-// ViceHook's own version, 0xMMmmpp.
+// LuzHook's own version, 0xMMmmpp.
 VH_API uint32_t getHookVersion();
-// Writes a line to ViceHook.log.
+// Writes a line to LuzHook.log.
 VH_API void logLine(const char* utf8);
 // Address of the mapped game image (for advanced plugins).
 VH_API void* getGameBase();
-// For a bug report, since ViceHook 0.7.0: the natives bound in this game; the layer ("larp (larp.exe; game image
-// larp-image-....dll)"); ViceHook.log's full path. The texts are UTF-8 into OUT, cut to CAP bytes; they return the
+// For a bug report, since LuzHook 0.7.0: the natives bound in this game; the layer ("larp (larp.exe; game image
+// larp-image-....dll)"); LuzHook.log's full path. The texts are UTF-8 into OUT, cut to CAP bytes; they return the
 // whole length.
 VH_API int getNativeCount();
 VH_API int getLayerName(char* out, int cap);
 VH_API int getLogPath(char* out, int cap);
-// Since ViceHook 0.7.0: which engine functions found by byte pattern (pin, unpin, script_call, newobj, the GC heap
+// Since LuzHook 0.7.0: which engine functions found by byte pattern (pin, unpin, script_call, newobj, the GC heap
 // globals) resolved in this game: "6 of 6 engine patterns resolved", or "...; not found: NAME, ...". UTF-8 into
 // OUT, cut to CAP bytes; returns the whole length.
 VH_API int getPatterns(char* out, int cap);

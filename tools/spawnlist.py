@@ -5,7 +5,7 @@
 
 INDEX.tsv is a vicerpf archive index (%LOCALAPPDATA%/vicerpf/index/*.tsv), NAMES.txt vicerpf's name list
 (%LOCALAPPDATA%/vicerpf/names.txt), VEHPARTS.json the save editor's vehparts.json. The header is committed,
-so building ViceHook does not need any of them. LOOKNAMES.tsv (slot, option, recipe_id, name, evidence, confidence)
+so building LuzHook does not need any of them. LOOKNAMES.tsv (slot, option, recipe_id, name, evidence, confidence)
 names more Looks options, where VEHPARTS.json has no name: the window tint, neon and rim names are the game's own shop
 item names (the story item catalogue links each item to its part id). Its Wheels rows are skipped: those options are
 sets of wheel positions, and the names there are descriptions, not the game's. Its Rims rows are also that slot's
