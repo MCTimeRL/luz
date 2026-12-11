@@ -1,0 +1,244 @@
+// Renders Luz's screen with its real drawing code, off screen, into PNGs: no game, no window.
+//   uishot.exe <background.png> <out-prefix>
+// walks through Luz (safe start, the mods, ViceMenu's settings, a key conflict, profiles, Luz's settings, the profile
+// toast) and writes a picture of each, <out-prefix>-safe.png and so on, at 2560x1440 over the background, from a mods
+// folder of its own in %TEMP%. LANG: de (the default) or en.
+#include <windows.h>
+
+#include <d3d11.h>
+#include <wincodec.h>
+#include <wrl/client.h>
+
+#include <cstdio>
+#include <string>
+
+#include "ui/screen.h"
+
+using Microsoft::WRL::ComPtr;
+
+namespace {
+
+constexpr UINT W = 2560, H = 1440;
+
+void touch(const std::wstring& path) {
+    HANDLE h = CreateFileW(path.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    CloseHandle(h);
+}
+
+bool save(ID2D1DeviceContext* dc, ID2D1Bitmap1* target, IWICImagingFactory* wic, const std::wstring& path) {
+    D2D1_BITMAP_PROPERTIES1 props = D2D1::BitmapProperties1(
+        D2D1_BITMAP_OPTIONS_CPU_READ | D2D1_BITMAP_OPTIONS_CANNOT_DRAW,
+        D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED), 96, 96);
+    ComPtr<ID2D1Bitmap1> cpu;
+    if (FAILED(dc->CreateBitmap(D2D1::SizeU(W, H), nullptr, 0, &props, &cpu)) ||
+        FAILED(cpu->CopyFromBitmap(nullptr, target, nullptr)))
+        return false;
+    D2D1_MAPPED_RECT map;
+    if (FAILED(cpu->Map(D2D1_MAP_OPTIONS_READ, &map))) return false;
+    ComPtr<IWICStream> stream;
+    ComPtr<IWICBitmapEncoder> enc;
+    ComPtr<IWICBitmapFrameEncode> frame;
+    bool ok = SUCCEEDED(wic->CreateStream(&stream)) &&
+              SUCCEEDED(stream->InitializeFromFilename(path.c_str(), GENERIC_WRITE)) &&
+              SUCCEEDED(wic->CreateEncoder(GUID_ContainerFormatPng, nullptr, &enc)) &&
+              SUCCEEDED(enc->Initialize(stream.Get(), WICBitmapEncoderNoCache)) &&
+              SUCCEEDED(enc->CreateNewFrame(&frame, nullptr)) && SUCCEEDED(frame->Initialize(nullptr)) &&
+              SUCCEEDED(frame->SetSize(W, H));
+    WICPixelFormatGUID fmt = GUID_WICPixelFormat32bppBGRA;
+    ok = ok && SUCCEEDED(frame->SetPixelFormat(&fmt)) &&
+         SUCCEEDED(frame->WritePixels(H, map.pitch, map.pitch * H, map.bits)) && SUCCEEDED(frame->Commit()) &&
+         SUCCEEDED(enc->Commit());
+    cpu->Unmap();
+    return ok;
+}
+
+}  // namespace
+
+int wmain(int argc, wchar_t** argv) {
+    if (argc < 3) {
+        fwprintf(stderr, L"uishot <background.png> <out-prefix> [en|de]\n");
+        return 2;
+    }
+    const std::wstring lang = argc > 3 ? argv[3] : L"de";
+    FILE* o_ = nullptr;
+    CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+
+    wchar_t temp[MAX_PATH];
+    GetTempPathW(MAX_PATH, temp);
+    std::wstring dir = std::wstring(temp) + L"luz-uishot";
+    CreateDirectoryW(dir.c_str(), nullptr);
+    WIN32_FIND_DATAW fd;
+    HANDLE f = FindFirstFileW((dir + L"\\*").c_str(), &fd);
+    if (f != INVALID_HANDLE_VALUE) {
+        do DeleteFileW((dir + L"\\" + fd.cFileName).c_str());
+        while (FindNextFileW(f, &fd));
+        FindClose(f);
+    }
+    CreateDirectoryW((dir + L"\\Luz").c_str(), nullptr);
+    f = FindFirstFileW((dir + L"\\Luz\\*").c_str(), &fd);
+    if (f != INVALID_HANDLE_VALUE) {
+        do DeleteFileW((dir + L"\\Luz\\" + fd.cFileName).c_str());
+        while (FindNextFileW(f, &fd));
+        FindClose(f);
+    }
+    for (const wchar_t* n : {L"ViceHook.dll", L"Luz.asi", L"ViceMenu.asi", L"NightCruise.asi", L"worldsmith.dll",
+                             L"Trainer.asi.off"})
+        touch(dir + L"\\" + n);
+    std::wstring exe(MAX_PATH, L'\0');
+    exe.resize(GetModuleFileNameW(nullptr, exe.data(), MAX_PATH));
+    std::wstring root = exe.substr(0, exe.find(L"\\build\\"));
+    CopyFileW((root + L"\\manifests\\ViceMenu.luz.json").c_str(), (dir + L"\\ViceMenu.luz.json").c_str(), FALSE);
+    // worldsmith's manifest, with its settings file here instead of the real one in %LOCALAPPDATA%.
+    {
+        std::string body;
+        FILE* in = nullptr;
+        if (_wfopen_s(&in, (root + L"\\manifests\\worldsmith.luz.json").c_str(), L"rb") == 0 && in) {
+            char b[4096];
+            for (size_t n; (n = fread(b, 1, sizeof(b), in)) > 0;) body.append(b, n);
+            fclose(in);
+        }
+        const std::string from = "%LOCALAPPDATA%\\\\worldsmith\\\\settings.txt";
+        size_t at = body.find(from);
+        if (at != std::string::npos) body.replace(at, from.size(), "worldsmith-settings.txt");
+        FILE* o = nullptr;
+        if (_wfopen_s(&o, (dir + L"\\worldsmith.luz.json").c_str(), L"wb") == 0 && o) {
+            fwrite(body.data(), 1, body.size(), o);
+            fclose(o);
+        }
+        if (_wfopen_s(&o, (dir + L"\\worldsmith-settings.txt").c_str(), L"wb") == 0 && o) {
+            fputs("god=0\r\nkey_open=77\r\nkey_act=75\r\nlang=en\r\n", o);
+            fclose(o);
+        }
+    }
+    WritePrivateProfileStringW(L"menu", L"god", L"1", (dir + L"\\ViceMenu.ini").c_str());
+    WritePrivateProfileStringW(L"menu", L"traffic", L"4", (dir + L"\\ViceMenu.ini").c_str());
+    WritePrivateProfileStringW(L"keys", L"open", L"F8", (dir + L"\\ViceMenu.ini").c_str());  // as worldsmith's
+    WritePrivateProfileStringW(L"luz", L"language", lang.c_str(), (dir + L"\\Luz\\Luz.ini").c_str());
+    // The last game ended without closing: NightCruise had been switched on, God mode too.
+    if (_wfopen_s(&o_, (dir + L"\\Luz\\session.txt").c_str(), L"wb") == 0 && o_) {
+        fputs("pid=4294967290\r\nrunning=1\r\nchange=NightCruise.asi||0|1\r\nchange=ViceMenu.asi|menu.god|0|1\r\n", o_);
+        fclose(o_);
+    }
+
+    ComPtr<ID3D11Device> d3d;
+    if (FAILED(D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, D3D11_CREATE_DEVICE_BGRA_SUPPORT, nullptr,
+                                 0, D3D11_SDK_VERSION, &d3d, nullptr, nullptr)))
+        return 3;
+    ComPtr<IDXGIDevice> dxgi;
+    d3d.As(&dxgi);
+    ComPtr<ID2D1Factory1> d2d;
+    D2D1_FACTORY_OPTIONS opts{};
+    D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, __uuidof(ID2D1Factory1), &opts,
+                      reinterpret_cast<void**>(d2d.GetAddressOf()));
+    ComPtr<ID2D1Device> dev;
+    ComPtr<ID2D1DeviceContext> dc;
+    if (FAILED(d2d->CreateDevice(dxgi.Get(), &dev)) ||
+        FAILED(dev->CreateDeviceContext(D2D1_DEVICE_CONTEXT_OPTIONS_NONE, &dc)))
+        return 4;
+    dc->SetDpi(96, 96);
+    ComPtr<IDWriteFactory1> dw;
+    DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED, __uuidof(IDWriteFactory1),
+                        reinterpret_cast<IUnknown**>(dw.GetAddressOf()));
+    ComPtr<IWICImagingFactory> wic;
+    CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&wic));
+
+    ComPtr<IWICBitmapDecoder> dec;
+    ComPtr<IWICBitmapFrameDecode> fr;
+    ComPtr<IWICFormatConverter> conv;
+    ComPtr<ID2D1Bitmap1> bg;
+    if (FAILED(wic->CreateDecoderFromFilename(argv[1], nullptr, GENERIC_READ, WICDecodeMetadataCacheOnDemand, &dec)) ||
+        FAILED(dec->GetFrame(0, &fr)) || FAILED(wic->CreateFormatConverter(&conv)) ||
+        FAILED(conv->Initialize(fr.Get(), GUID_WICPixelFormat32bppPBGRA, WICBitmapDitherTypeNone, nullptr, 0,
+                                WICBitmapPaletteTypeMedianCut)) ||
+        FAILED(dc->CreateBitmapFromWicBitmap(conv.Get(), nullptr, &bg)))
+        return 5;
+
+    D2D1_BITMAP_PROPERTIES1 props = D2D1::BitmapProperties1(
+        D2D1_BITMAP_OPTIONS_TARGET, D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED), 96,
+        96);
+    ComPtr<ID2D1Bitmap1> target;
+    dc->CreateBitmap(D2D1::SizeU(W, H), nullptr, 0, &props, &target);
+
+    luz::ui::Screen screen(dir, L"ViceHook.dll", L"Luz.asi", L"ViceHook", L"0.6.0");
+    luz::ui::Gfx g{d2d.Get(), dc.Get(), dw.Get()};
+    double t = 10;
+    auto frame = [&] {
+        dc->SetTarget(target.Get());
+        dc->BeginDraw();
+        dc->SetTransform(D2D1::Matrix3x2F::Identity());
+        dc->DrawBitmap(bg.Get(), D2D1::RectF(0, 0, static_cast<float>(W), static_cast<float>(H)));
+        screen.tick(t);
+        screen.paint(g, static_cast<float>(W), static_cast<float>(H), t);
+        HRESULT hr = dc->EndDraw();
+        if (FAILED(hr)) fwprintf(stderr, L"EndDraw: 0x%08lx\n", hr);
+        t += 1 / 60.0;
+    };
+    auto run = [&](double seconds) {
+        for (double end = t + seconds; t < end;) frame();
+    };
+    const std::wstring out = argv[2];
+    int failed = 0;
+    auto shot = [&](const wchar_t* name) { failed += !save(dc.Get(), target.Get(), wic.Get(), out + name); };
+    auto press = [&](luz::ui::Key k, int n = 1) {
+        for (int i = 0; i < n; i++) screen.key(k);
+    };
+    auto check = [&](bool ok, const wchar_t* what) {
+        wprintf(L"%s: %s\n", ok ? L"pass" : L"FAIL", what);
+        failed += !ok;
+    };
+    using luz::ui::Key;
+    const std::wstring ini = dir + L"\\ViceMenu.ini";
+    auto iniVal = [&](const wchar_t* sec, const wchar_t* key) {
+        wchar_t v[32];
+        GetPrivateProfileStringW(sec, key, L"", v, 32, ini.c_str());
+        return std::wstring(v);
+    };
+    auto exists = [&](const wchar_t* n) { return GetFileAttributesW((dir + L"\\" + n).c_str()) != INVALID_FILE_ATTRIBUTES; };
+
+    // Safe start: Luz opens by itself and offers to undo the last game's changes.
+    check(screen.open(), L"safe start: Luz opens by itself after a game that did not close");
+    run(0.12);
+    shot(L"-open.png");
+    run(1.4);
+    shot(L"-safe.png");
+    press(Key::Switch);  // Undo these changes
+    run(0.6);
+    check(exists(L"NightCruise.asi.off") && iniVal(L"menu", L"god") == L"0",
+          L"safe start: undone (NightCruise off again, God mode back to 0)");
+    run(1.0);
+    shot(L"-lit.png");
+
+    press(Key::Switch);  // the first: NightCruise, on
+    run(0.6);
+    shot(L"-switched.png");
+    check(exists(L"NightCruise.asi"), L"switched NightCruise on by renaming it");
+    press(Key::Down, 2);  // ViceMenu
+    press(Key::Right);
+    run(0.6);
+    shot(L"-settings.png");
+    press(Key::Down, 17);  // World: Traffic
+    press(Key::Right, 2);
+    run(0.6);
+    shot(L"-slider.png");
+    check(iniVal(L"menu", L"traffic") == L"6", L"Traffic written to ViceMenu.ini as 6");
+    press(Key::Down, 7);  // Keys: Open ViceMenu, F8 like worldsmith's
+    run(0.6);
+    shot(L"-conflict.png");
+    press(Key::TabNext);  // Profiles
+    run(0.4);
+    press(Key::Switch);  // save the mods that are on now
+    run(0.8);
+    shot(L"-profiles.png");
+    check(GetFileAttributesW((dir + L"\\Luz\\profiles.txt").c_str()) != INVALID_FILE_ATTRIBUTES, L"a profile saved");
+    press(Key::TabNext);  // Luz
+    run(0.8);
+    shot(L"-luz.png");
+    press(Key::Back);  // close
+    run(0.5);
+    press(Key::TabPrev);  // ignored while closed
+    screen.key(Key::NextProfile);
+    run(0.9);
+    shot(L"-toast.png");
+    wprintf(L"%s: pictures written\n", failed ? L"FAIL" : L"pass");
+    return failed ? 1 : 0;
+}

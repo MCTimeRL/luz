@@ -1,0 +1,298 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/acuteflower/luz/manifests/luz.schema.json",
+  "title": "Luz manifest",
+  "description": "Describes a mod to Luz, the in-game mod manager: what it is, its hotkeys, and the settings Luz shows for it. The file is <mod>.luz.json beside the mod (ViceMenu.asi -> ViceMenu.luz.json). Draft: phase 2 reads it.",
+  "type": "object",
+  "required": [
+    "luz",
+    "name"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "luz": {
+      "const": 1,
+      "description": "The manifest format's version."
+    },
+    "name": {
+      "type": "string",
+      "description": "As shown in Luz."
+    },
+    "author": {
+      "type": "string"
+    },
+    "version": {
+      "type": "string"
+    },
+    "description": {
+      "type": "string",
+      "description": "One or two sentences, shown on the mod's page."
+    },
+    "url": {
+      "type": "string",
+      "format": "uri"
+    },
+    "liveUnload": {
+      "type": "boolean",
+      "default": false,
+      "description": "True when the mod can be unloaded and loaded again while the game runs (it ends its threads and removes its hooks in DLL_PROCESS_DETACH). False: Luz switches it at the next start."
+    },
+    "settingsFile": {
+      "type": "string",
+      "description": "The mod's settings file, relative to the mod's folder or absolute; %VARIABLES% such as %LOCALAPPDATA% are expanded."
+    },
+    "applies": {
+      "enum": [
+        "live",
+        "reload",
+        "restart"
+      ],
+      "default": "restart",
+      "description": "When a changed setting takes effect. live: the mod reads its file again by itself. reload: when the plugins are reloaded (Luz does that at once unless its 'Apply at once' is off). restart: at the next game start."
+    },
+    "hotkeys": {
+      "type": "array",
+      "description": "The keys the mod reacts to, for Luz's conflict check. A hotkey with a setting follows its value.",
+      "items": {
+        "type": "object",
+        "required": [
+          "key",
+          "what"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "A key name as ViceHook writes it: F4, NUMPAD5, MULTIPLY, ..."
+          },
+          "what": {
+            "type": "string"
+          },
+          "setting": {
+            "type": "string",
+            "description": "The \"section.key\" that holds this hotkey, when the user can change it."
+          }
+        }
+      }
+    },
+    "pages": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "title",
+          "items"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/item"
+            }
+          }
+        }
+      }
+    },
+    "settingsFormat": {
+      "enum": [
+        "ini",
+        "keyvalue"
+      ],
+      "default": "ini",
+      "description": "ini: settings are \"section.key\" in an INI file. keyvalue: key=value lines with no sections; settings are the bare key."
+    },
+    "keyFormat": {
+      "enum": [
+        "name",
+        "vk",
+        "hex"
+      ],
+      "default": "name",
+      "description": "How key settings are written: name (\"F4\", \"NUMPAD8\"), vk (decimal virtual-key code, \"119\") or hex (\"77\")."
+    },
+    "i18n": {
+      "type": "object",
+      "description": "Translations of the manifest's own texts: language code (\"de\") to an object of English text to translated text. Names, descriptions, page titles, labels, help and option labels are looked up.",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": {
+          "type": "string"
+        }
+      }
+    }
+  },
+  "$defs": {
+    "item": {
+      "type": "object",
+      "required": [
+        "type"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "toggle",
+            "choice",
+            "slider",
+            "key",
+            "info"
+          ]
+        },
+        "label": {
+          "type": "string"
+        },
+        "setting": {
+          "type": "string",
+          "pattern": "^[^.]+\\.[^.]+$",
+          "description": "\"section.key\" in settingsFile."
+        },
+        "help": {
+          "type": "string"
+        },
+        "default": {
+          "type": "string",
+          "description": "The value when the settings file has none yet."
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "toggle"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "label",
+              "setting"
+            ],
+            "properties": {
+              "on": {
+                "type": "string",
+                "default": "1"
+              },
+              "off": {
+                "type": "string",
+                "default": "0"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "choice"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "label",
+              "setting",
+              "options"
+            ],
+            "properties": {
+              "options": {
+                "type": "array",
+                "minItems": 2,
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "value",
+                    "label"
+                  ],
+                  "properties": {
+                    "value": {
+                      "type": "string"
+                    },
+                    "label": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "slider"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "label",
+              "setting",
+              "min",
+              "max"
+            ],
+            "properties": {
+              "min": {
+                "type": "number"
+              },
+              "max": {
+                "type": "number"
+              },
+              "step": {
+                "type": "number",
+                "default": 1
+              },
+              "format": {
+                "type": "string",
+                "description": "printf format for the value shown, \"x%.2f\""
+              },
+              "labels": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "A name for each step from min, shown instead of the number."
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "key"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "label",
+              "setting"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "info"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "label"
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

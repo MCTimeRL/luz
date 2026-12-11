@@ -1,0 +1,155 @@
+{
+  "$schema": "luz.schema.json",
+  "luz": 1,
+  "name": "ViceMenu",
+  "author": "0x000NULL",
+  "version": "0.6.0",
+  "description": "ViceHook's trainer: player, weapons, vehicles, spawning, teleports, time, weather and the story flow.",
+  "url": "https://github.com/0x000NULL/vicehook",
+  "liveUnload": true,
+  "settingsFile": "ViceMenu.ini",
+  "applies": "live",
+  "hotkeys": [
+    { "key": "F4", "what": "Open ViceMenu", "setting": "keys.open" },
+    { "key": "NUMPAD8", "what": "Menu: up", "setting": "keys.up" },
+    { "key": "NUMPAD2", "what": "Menu: down", "setting": "keys.down" },
+    { "key": "NUMPAD4", "what": "Menu: change left", "setting": "keys.left" },
+    { "key": "NUMPAD6", "what": "Menu: change right", "setting": "keys.right" },
+    { "key": "NUMPAD5", "what": "Menu: select", "setting": "keys.select" },
+    { "key": "NUMPAD0", "what": "Menu: back", "setting": "keys.back" },
+    { "key": "MULTIPLY", "what": "Spawn lists: favourite", "setting": "keys.favourite" }
+  ],
+  "pages": [
+    {
+      "title": "General",
+      "items": [
+        {
+          "type": "choice", "label": "Language", "setting": "menu.language",
+          "help": "The menu's language. Automatic follows Windows.",
+          "options": [
+            { "value": "auto", "label": "Automatic" },
+            { "value": "en", "label": "English" },
+            { "value": "zh-CN", "label": "中文 (简体)" },
+            { "value": "de", "label": "Deutsch" }
+          ]
+        },
+        { "type": "toggle", "label": "Check for updates", "setting": "menu.checkUpdates", "help": "Look for a new ViceMenu on GitHub when the game starts." }
+      ]
+    },
+    {
+      "title": "Player",
+      "items": [
+        { "type": "toggle", "label": "God mode", "setting": "menu.god", "help": "Nothing hurts you." },
+        { "type": "toggle", "label": "Never wanted", "setting": "menu.neverWanted", "help": "The police never come after you." },
+        { "type": "toggle", "label": "Police ignore you", "setting": "menu.policeIgnore" },
+        { "type": "toggle", "label": "No ragdoll", "setting": "menu.noRagdoll", "help": "You don't fall over when hit." },
+        { "type": "toggle", "label": "Unlimited stamina", "setting": "menu.stamina" },
+        { "type": "toggle", "label": "Fast run", "setting": "menu.fastRun" },
+        {
+          "type": "choice", "label": "Run speed", "setting": "menu.runRate", "help": "How fast Fast run is.",
+          "options": [
+            { "value": "0", "label": "x1.25" }, { "value": "1", "label": "x1.5" }, { "value": "2", "label": "x2" },
+            { "value": "3", "label": "x2.5" }, { "value": "4", "label": "x3" }
+          ]
+        },
+        { "type": "toggle", "label": "Super jump", "setting": "menu.superJump" },
+        { "type": "toggle", "label": "Unlimited ammo", "setting": "menu.infAmmo" },
+        { "type": "toggle", "label": "Explosive ammo", "setting": "menu.explosiveAmmo" },
+        { "type": "toggle", "label": "One-shot kills", "setting": "menu.oneShot" }
+      ]
+    },
+    {
+      "title": "Vehicles",
+      "items": [
+        { "type": "toggle", "label": "Unbreakable vehicle", "setting": "menu.vehGod" },
+        { "type": "toggle", "label": "Repairs itself", "setting": "menu.vehAutoRepair" },
+        { "type": "toggle", "label": "Seatbelt", "setting": "menu.seatbelt", "help": "You stay in the seat in a crash." },
+        { "type": "toggle", "label": "Get into spawned vehicles", "setting": "menu.enterSpawned" }
+      ]
+    },
+    {
+      "title": "World",
+      "items": [
+        { "type": "slider", "label": "Traffic", "setting": "menu.traffic", "min": 0, "max": 6, "labels": ["None", "x0.25", "x0.5", "x0.75", "Normal", "x1.5", "x2"], "help": "How many cars are on the roads, from none to double." },
+        { "type": "slider", "label": "Pedestrians", "setting": "menu.peds", "min": 0, "max": 6, "labels": ["None", "x0.25", "x0.5", "x0.75", "Normal", "x1.5", "x2"], "help": "How many people are on the streets, from none to double." },
+        { "type": "toggle", "label": "No police", "setting": "menu.noCops" },
+        { "type": "toggle", "label": "No trains", "setting": "menu.noTrains" },
+        { "type": "toggle", "label": "No boats", "setting": "menu.noBoats" },
+        { "type": "toggle", "label": "Show coordinates", "setting": "menu.showCoords" },
+        { "type": "toggle", "label": "Show speed", "setting": "menu.showSpeed" }
+      ]
+    },
+    {
+      "title": "Keys",
+      "items": [
+        { "type": "key", "label": "Open ViceMenu", "setting": "keys.open", "default": "F4" },
+        { "type": "key", "label": "Up", "setting": "keys.up", "default": "NUMPAD8" },
+        { "type": "key", "label": "Down", "setting": "keys.down", "default": "NUMPAD2" },
+        { "type": "key", "label": "Left", "setting": "keys.left", "default": "NUMPAD4" },
+        { "type": "key", "label": "Right", "setting": "keys.right", "default": "NUMPAD6" },
+        { "type": "key", "label": "Select", "setting": "keys.select", "default": "NUMPAD5" },
+        { "type": "key", "label": "Back", "setting": "keys.back", "default": "NUMPAD0" }
+      ]
+    }
+  ],
+  "i18n": {
+    "de": {
+      "ViceHook's trainer: player, weapons, vehicles, spawning, teleports, time, weather and the story flow.": "Der Trainer von ViceHook: Spieler, Waffen, Fahrzeuge, Spawnen, Teleports, Zeit, Wetter und der Story-Ablauf.",
+      "General": "Allgemein",
+      "Player": "Spieler",
+      "Vehicles": "Fahrzeuge",
+      "World": "Welt",
+      "Keys": "Tasten",
+      "Language": "Sprache",
+      "The menu's language. Automatic follows Windows.": "Die Sprache des Menüs. Automatisch folgt Windows.",
+      "Automatic": "Automatisch",
+      "Check for updates": "Nach Updates suchen",
+      "Look for a new ViceMenu on GitHub when the game starts.": "Beim Spielstart auf GitHub nach einem neuen ViceMenu suchen.",
+      "God mode": "Unverwundbar",
+      "Nothing hurts you.": "Nichts kann dir schaden.",
+      "Never wanted": "Nie gesucht",
+      "The police never come after you.": "Die Polizei ist nie hinter dir her.",
+      "Police ignore you": "Polizei ignoriert dich",
+      "No ragdoll": "Kein Umfallen",
+      "You don't fall over when hit.": "Du fällst bei Treffern nicht um.",
+      "Unlimited stamina": "Unendlich Ausdauer",
+      "Fast run": "Schnell rennen",
+      "Run speed": "Renntempo",
+      "How fast Fast run is.": "Wie schnell „Schnell rennen“ ist.",
+      "Super jump": "Supersprung",
+      "Unlimited ammo": "Unendlich Munition",
+      "Explosive ammo": "Explosive Munition",
+      "One-shot kills": "Ein Schuss reicht",
+      "Unbreakable vehicle": "Unzerstörbares Fahrzeug",
+      "Repairs itself": "Repariert sich selbst",
+      "Seatbelt": "Sicherheitsgurt",
+      "You stay in the seat in a crash.": "Bei einem Unfall bleibst du im Sitz.",
+      "Get into spawned vehicles": "In Gespawntes einsteigen",
+      "Traffic": "Verkehr",
+      "How many cars are on the roads, from none to double.": "Wie viele Autos auf den Straßen sind, von keinem bis doppelt so viele.",
+      "Pedestrians": "Passanten",
+      "How many people are on the streets, from none to double.": "Wie viele Menschen auf den Straßen sind, von keinem bis doppelt so viele.",
+      "None": "Keine",
+      "Normal": "Normal",
+      "No police": "Keine Polizei",
+      "No trains": "Keine Züge",
+      "No boats": "Keine Boote",
+      "Show coordinates": "Koordinaten zeigen",
+      "Show speed": "Tempo zeigen",
+      "Open ViceMenu": "ViceMenu öffnen",
+      "Up": "Hoch",
+      "Down": "Runter",
+      "Left": "Links",
+      "Right": "Rechts",
+      "Select": "Auswählen",
+      "Back": "Zurück",
+      "Menu: up": "Menü: hoch",
+      "Menu: down": "Menü: runter",
+      "Menu: change left": "Menü: nach links ändern",
+      "Menu: change right": "Menü: nach rechts ändern",
+      "Menu: select": "Menü: auswählen",
+      "Menu: back": "Menü: zurück",
+      "Spawn lists: favourite": "Spawn-Listen: Favorit"
+    }
+  }
+}

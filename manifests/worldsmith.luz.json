@@ -1,0 +1,101 @@
+{
+  "$schema": "luz.schema.json",
+  "luz": 1,
+  "name": "worldsmith",
+  "author": "worldsmithh and the worldsmith contributors",
+  "description": "A trainer and world builder: spawn props, vehicles and people, dress them, fly the camera, change the time and weather. Its own menu opens with F8.",
+  "url": "https://git.gtahub.st/WorldSmith/WorldSmithTrainerVI",
+  "settingsFile": "%LOCALAPPDATA%\\worldsmith\\settings.txt",
+  "settingsFormat": "keyvalue",
+  "keyFormat": "hex",
+  "applies": "restart",
+  "pages": [
+    {
+      "title": "Player",
+      "items": [
+        {
+          "type": "toggle",
+          "label": "Invincible",
+          "setting": "god"
+        },
+        {
+          "type": "toggle",
+          "label": "Never wanted",
+          "setting": "never_wanted"
+        },
+        {
+          "type": "toggle",
+          "label": "Unlimited ammo",
+          "setting": "ammo"
+        },
+        {
+          "type": "toggle",
+          "label": "Unlimited stamina",
+          "setting": "stamina"
+        }
+      ]
+    },
+    {
+      "title": "Menu",
+      "items": [
+        {
+          "type": "toggle",
+          "label": "Vignette",
+          "setting": "vignette",
+          "help": "The dark edge around the picture while its menu is open."
+        }
+      ]
+    },
+    {
+      "title": "Keys",
+      "items": [
+        {
+          "type": "key",
+          "label": "Open worldsmith",
+          "setting": "key_open",
+          "default": "77"
+        },
+        {
+          "type": "key",
+          "label": "Act on its prompt",
+          "setting": "key_act",
+          "default": "75"
+        },
+        {
+          "type": "key",
+          "label": "First person",
+          "setting": "key_fp",
+          "default": "74"
+        }
+      ]
+    },
+    {
+      "title": "About",
+      "items": [
+        {
+          "type": "info",
+          "label": "worldsmith reads these when the game starts; its own menu has many more."
+        }
+      ]
+    }
+  ],
+  "i18n": {
+    "de": {
+      "A trainer and world builder: spawn props, vehicles and people, dress them, fly the camera, change the time and weather. Its own menu opens with F8.": "Trainer und Weltenbauer: Objekte, Fahrzeuge und Menschen spawnen, einkleiden, mit der Kamera fliegen, Zeit und Wetter ändern. Sein eigenes Menü öffnet F8.",
+      "Player": "Spieler",
+      "Menu": "Menü",
+      "Keys": "Tasten",
+      "About": "Hinweis",
+      "Invincible": "Unverwundbar",
+      "Never wanted": "Nie gesucht",
+      "Unlimited ammo": "Unendlich Munition",
+      "Unlimited stamina": "Unendlich Ausdauer",
+      "Vignette": "Vignette",
+      "The dark edge around the picture while its menu is open.": "Der dunkle Rand ums Bild, solange sein Menü offen ist.",
+      "Open worldsmith": "worldsmith öffnen",
+      "Act on its prompt": "Auf seinen Hinweis reagieren",
+      "First person": "Ego-Perspektive",
+      "worldsmith reads these when the game starts; its own menu has many more.": "worldsmith liest sie beim Spielstart; sein eigenes Menü hat viele mehr."
+    }
+  }
+}
