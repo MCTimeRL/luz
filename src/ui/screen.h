@@ -14,6 +14,7 @@
 #include "core/manifest.h"
 #include "core/mods.h"
 #include "core/state.h"
+#include "ui/kit.h"
 #include "ui/neon.h"
 #include "ui/overlay.h"
 
@@ -98,19 +99,8 @@ private:
     std::string keyValue(const Manifest& m, int vk) const;
     ModRow* currentMod();
 
-    void prepare(Gfx& g, float h);
     void drop();
-    IDWriteTextLayout* layout(Gfx& g, const std::wstring& s, const Font& f);
-    D2D1_SIZE_F size(Gfx& g, const std::wstring& s, const Font& f);
-    void text(Gfx& g, const std::wstring& s, const Font& f, float x, float y, D2D1_COLOR_F c, int align = 0);
-    void textMid(Gfx& g, const std::wstring& s, const Font& f, float x, float cy, D2D1_COLOR_F c, int align = 0);
-    ID2D1SolidColorBrush* solid(D2D1_COLOR_F c);
-    void toggle(Gfx& g, float right, float cy, float knob, bool onLight, float s);
-    // STYLE: 0 on the card, 1 on the highlight, 2 waiting for a key, 3 white (hints), 4 in conflict,
-    // 5 in conflict on the highlight.
-    float chip(Gfx& g, const std::wstring& label, float right, float cy, int style, float s, double t);
     void paintCard(Gfx& g, float w, float h, double t, double dt);
-    void paintToast(Gfx& g, float w, double t);
 
     // Fixed at start.
     std::wstring dir_, host_, self_, hostName_, hostVersion_, luzDir_;
@@ -147,19 +137,14 @@ private:
     float amount_ = 0;
     double openedAt_ = 0, last_ = 0, pageAt_ = -10;
     int pageDir_ = 1;
-    float scroll_ = 0, hlY_ = -1, hlH_ = 0;
+    ListMotion list_;
     double reloadAt_ = -1, insertDownAt_ = -1, reloadSentAt_ = -1;
     bool safeStart_ = true, resumeToast_ = false;
     std::map<std::wstring, bool> resumeStarted_;  // layer mods switched in this game, carried over a reload
     std::wstring toastTitle_, toastSub_;
     double toastAt_ = -10;
 
-    float s_ = 0, shadowH_ = 0;
-    Sign logo_, shadow_, chipGlow_[5], switchGlow_;
-    Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush_;
-    Microsoft::WRL::ComPtr<ID2D1LinearGradientBrush> card_, highlight_, underline_, fadeTop_, fadeBottom_;
-    Microsoft::WRL::ComPtr<ID2D1RadialGradientBrush> glow_;
-    std::unordered_map<std::wstring, Microsoft::WRL::ComPtr<IDWriteTextLayout>> layouts_;
+    Kit kit_;
 };
 
 }  // namespace luz::ui

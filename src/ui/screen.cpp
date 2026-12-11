@@ -15,87 +15,10 @@ using Microsoft::WRL::ComPtr;
 namespace luz::ui {
 namespace {
 
-constexpr Rgb kPink{255, 64, 160}, kAqua{40, 210, 220}, kAmber{255, 170, 60}, kViolet{160, 100, 255},
-    kCoral{255, 104, 84};
-constexpr Rgb kPalette[5] = {kPink, kAqua, kAmber, kViolet, kCoral};
 constexpr const wchar_t* kLuzVersion = L"0.3";
-constexpr const wchar_t* kUi = L"Segoe UI Variable Text";
-constexpr const wchar_t* kUiDisplay = L"Segoe UI Variable Display";
-
-// Layout at 1440p; everything is times s = height / 1440.
-constexpr float kCardW = 780, kMargin = 48, kRadius = 26, kPad = 40;
-constexpr float kTitleY = 178, kListY = 214, kDetailH = 236, kFootH = 92;
-constexpr float kModRowH = 88, kSetRowH = 70, kHeadRowH = 64;
 
 // How long after the last change Luz has the plugins reloaded, so a run of changes is one reload.
 constexpr double kReloadDelay = 0.9;
-
-D2D1_COLOR_F rgba(float r, float g, float b, float a = 1) { return D2D1::ColorF(r / 255.f, g / 255.f, b / 255.f, a); }
-D2D1_COLOR_F white(float a = 1) { return D2D1::ColorF(1, 1, 1, a); }
-D2D1_COLOR_F ink(float a = 1) { return rgba(28, 24, 48, a); }
-D2D1_COLOR_F withA(D2D1_COLOR_F c, float a) { return D2D1::ColorF(c.r, c.g, c.b, c.a * a); }
-D2D1_COLOR_F amber(float a = 1) { return rgba(255, 196, 120, a); }
-D2D1_COLOR_F red(float a = 1) { return rgba(255, 120, 110, a); }
-D2D1_COLOR_F green(float a = 1) { return rgba(120, 230, 170, a); }
-
-std::wstring upper(const std::wstring& s) {
-    if (s.empty()) return s;
-    std::wstring out(s.size() + 8, L'\0');
-    int n = LCMapStringEx(LOCALE_NAME_INVARIANT, LCMAP_UPPERCASE, s.c_str(), static_cast<int>(s.size()), out.data(),
-                          static_cast<int>(out.size()), nullptr, nullptr, 0);
-    out.resize(n > 0 ? n : 0);
-    return out;
-}
-
-std::wstring wide(const std::string& s) {
-    if (s.empty()) return {};
-    int n = MultiByteToWideChar(CP_UTF8, 0, s.data(), static_cast<int>(s.size()), nullptr, 0);
-    std::wstring w(n, L'\0');
-    MultiByteToWideChar(CP_UTF8, 0, s.data(), static_cast<int>(s.size()), w.data(), n);
-    return w;
-}
-
-std::string utf8(const std::wstring& w) {
-    if (w.empty()) return {};
-    int n = WideCharToMultiByte(CP_UTF8, 0, w.data(), static_cast<int>(w.size()), nullptr, 0, nullptr, nullptr);
-    std::string s(n, '\0');
-    WideCharToMultiByte(CP_UTF8, 0, w.data(), static_cast<int>(w.size()), s.data(), n, nullptr, nullptr);
-    return s;
-}
-
-float clamp01(double v) { return static_cast<float>(v < 0 ? 0 : v > 1 ? 1 : v); }
-float easeOut(float v) { return 1 - (1 - v) * (1 - v) * (1 - v); }
-float approach(float v, float to, double dt, double rate) {
-    return v + (to - v) * (1 - static_cast<float>(std::exp(-dt * rate)));
-}
-
-// A neon tube starting: it stutters, then holds.
-float ignite(double dt) {
-    static const struct {
-        float t, v;
-    } keys[] = {{0, 0}, {0.04f, 0.8f}, {0.07f, 0.1f}, {0.12f, 1}, {0.15f, 0.3f}, {0.22f, 1}};
-    float v = 0;
-    for (const auto& k : keys)
-        if (dt >= k.t) v = k.v;
-    return v;
-}
-
-Font font(const wchar_t* family, float size, DWRITE_FONT_WEIGHT w = DWRITE_FONT_WEIGHT_NORMAL,
-          DWRITE_FONT_STRETCH st = DWRITE_FONT_STRETCH_NORMAL, float spacing = 0, float maxWidth = 0, bool wrap = false) {
-    Font f;
-    f.family = family;
-    f.size = size;
-    f.weight = w;
-    f.stretch = st;
-    f.spacing = spacing;
-    f.maxWidth = maxWidth;
-    f.wrap = wrap;
-    return f;
-}
-
-Font heading(float size, float s) {
-    return font(L"Bahnschrift", size * s, DWRITE_FONT_WEIGHT_SEMI_BOLD, DWRITE_FONT_STRETCH_CONDENSED, 0.5f * s);
-}
 
 std::string sliderValue(const Setting& it, double v) {
     char b[64];
@@ -385,19 +308,7 @@ void Screen::onStop() {
     }
 }
 
-void Screen::drop() {
-    s_ = shadowH_ = 0;
-    logo_ = shadow_ = switchGlow_ = Sign{};
-    for (auto& c : chipGlow_) c = Sign{};
-    brush_.Reset();
-    card_.Reset();
-    highlight_.Reset();
-    underline_.Reset();
-    fadeTop_.Reset();
-    fadeBottom_.Reset();
-    glow_.Reset();
-    layouts_.clear();
-}
+void Screen::drop() { kit_.drop(); }
 
 // ---- State ------------------------------------------------------------------------------------------------------
 
@@ -604,8 +515,7 @@ void Screen::showView(View v, double t, int dir) {
     pageAt_ = t;
     pageDir_ = dir;
     capturing_ = false;
-    scroll_ = 0;
-    hlY_ = -1;
+    list_.reset();
     status_.clear();
     deleteArmed_ = -1;
     setSel_ = 0;
@@ -800,8 +710,7 @@ void Screen::openNow(double t) {
     openedAt_ = t;
     pageAt_ = -10;
     capturing_ = false;
-    scroll_ = 0;
-    hlY_ = -1;
+    list_.reset();
     status_.clear();
     view_ = View::Mods;
     profiles_ = loadProfiles(luzDir_ + L"\\profiles.txt");
@@ -1016,261 +925,51 @@ void Screen::tick(double t) {
     }
 }
 
-// ---- Drawing helpers --------------------------------------------------------------------------------------------
-
-IDWriteTextLayout* Screen::layout(Gfx& g, const std::wstring& s, const Font& f) {
-    wchar_t k[160];
-    swprintf_s(k, L"\x1F%s/%d/%d/%.2f/%.2f/%.2f/%d", f.family, f.weight, f.stretch, f.size, f.spacing, f.maxWidth,
-               f.wrap ? 1 : 0);
-    std::wstring key = s + k;
-    auto it = layouts_.find(key);
-    if (it != layouts_.end()) return it->second.Get();
-    if (layouts_.size() > 800) layouts_.clear();
-    ComPtr<IDWriteTextLayout> l = layoutText(g, s, f);
-    IDWriteTextLayout* raw = l.Get();
-    layouts_[key] = std::move(l);
-    return raw;
-}
-
-D2D1_SIZE_F Screen::size(Gfx& g, const std::wstring& s, const Font& f) {
-    IDWriteTextLayout* l = layout(g, s, f);
-    DWRITE_TEXT_METRICS m{};
-    if (!l || FAILED(l->GetMetrics(&m))) return {0, 0};
-    return {std::max(0.f, m.widthIncludingTrailingWhitespace - f.spacing), m.height};
-}
-
-ID2D1SolidColorBrush* Screen::solid(D2D1_COLOR_F c) {
-    brush_->SetColor(c);
-    return brush_.Get();
-}
-
-void Screen::text(Gfx& g, const std::wstring& s, const Font& f, float x, float y, D2D1_COLOR_F c, int align) {
-    if (s.empty() || c.a <= 0.003f) return;
-    IDWriteTextLayout* l = layout(g, s, f);
-    if (!l) return;
-    if (align) {
-        float w = size(g, s, f).width;
-        x -= align == 2 ? w : w / 2;
-    }
-    g.dc->DrawTextLayout(D2D1::Point2F(x, y), l, solid(c), D2D1_DRAW_TEXT_OPTIONS_NONE);
-}
-
-void Screen::textMid(Gfx& g, const std::wstring& s, const Font& f, float x, float cy, D2D1_COLOR_F c, int align) {
-    text(g, s, f, x, cy - size(g, s, f).height / 2, c, align);
-}
-
-void Screen::toggle(Gfx& g, float right, float cy, float knob, bool onLight, float s) {
-    ID2D1DeviceContext* dc = g.dc;
-    const float w = 64 * s, h = 36 * s, x = right - w, y = cy - h / 2;
-    switchGlow_.draw(dc, x, y, knob * (onLight ? 0.55f : 0.9f), 0);
-    const D2D1_ROUNDED_RECT track = D2D1::RoundedRect(D2D1::RectF(x, y, x + w, y + h), h / 2, h / 2);
-    dc->FillRoundedRectangle(track, solid(onLight ? ink(0.16f) : white(0.16f)));
-    if (knob > 0.003f) dc->FillRoundedRectangle(track, solid(rgba(kPink.r, kPink.g, kPink.b, knob)));
-    const float r = 14 * s, kx = x + h / 2 + knob * (w - h);
-    dc->FillEllipse(D2D1::Ellipse(D2D1::Point2F(kx, cy + 1.5f * s), r + 0.5f * s, r + 0.5f * s),
-                    solid(D2D1::ColorF(0, 0, 0, 0.22f)));
-    dc->FillEllipse(D2D1::Ellipse(D2D1::Point2F(kx, cy), r, r), solid(white()));
-}
-
-float Screen::chip(Gfx& g, const std::wstring& label, float right, float cy, int style, float s, double t) {
-    const Font f = font(L"Bahnschrift", 19 * s, DWRITE_FONT_WEIGHT_SEMI_BOLD, DWRITE_FONT_STRETCH_NORMAL, 0.5f * s);
-    const float tw = size(g, label, f).width;
-    const float h = (style == 3 ? 34 : 40) * s, w = std::max(h, tw + 2 * (style == 3 ? 10 : 14) * s);
-    const D2D1_ROUNDED_RECT r = D2D1::RoundedRect(D2D1::RectF(right - w, cy - h / 2, right, cy + h / 2), 8 * s, 8 * s);
-    D2D1_COLOR_F fill, line, txt;
-    switch (style) {
-    case 1: fill = ink(0.06f); line = ink(0.25f); txt = ink(); break;
-    case 2: {
-        float pulse = 0.75f + 0.25f * static_cast<float>(std::sin(t * 6));
-        fill = rgba(kPink.r, kPink.g, kPink.b, pulse);
-        line = rgba(255, 160, 210, 1);
-        txt = white();
-        break;
-    }
-    case 3: fill = white(); line = white(0); txt = ink(); break;
-    case 4: fill = amber(0.16f); line = amber(0.9f); txt = amber(); break;
-    case 5: fill = rgba(255, 170, 60, 0.22f); line = rgba(205, 120, 0); txt = rgba(150, 82, 0); break;
-    default: fill = white(0.10f); line = white(0.28f); txt = white(); break;
-    }
-    g.dc->FillRoundedRectangle(r, solid(fill));
-    if (line.a > 0) g.dc->DrawRoundedRectangle(r, solid(line), std::max(1.f, 1.2f * s));
-    textMid(g, label, f, right - w / 2, cy, txt, 1);
-    return w;
-}
-
-void Screen::prepare(Gfx& g, float h) {
-    const float s = h / 1440.f;
-    const float cardH = h - 2 * kMargin * s;
-    if (std::fabs(s - s_) < 0.0005f && brush_ && std::fabs(cardH - shadowH_) < 1) return;
-    drop();
-    s_ = s;
-    shadowH_ = cardH;
-    ID2D1DeviceContext* dc = g.dc;
-    dc->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
-    dc->CreateSolidColorBrush(white(), &brush_);
-
-    auto linear = [&](std::initializer_list<D2D1_GRADIENT_STOP> stops, ComPtr<ID2D1LinearGradientBrush>& out) {
-        ComPtr<ID2D1GradientStopCollection> c;
-        dc->CreateGradientStopCollection(stops.begin(), static_cast<UINT32>(stops.size()), &c);
-        dc->CreateLinearGradientBrush(D2D1::LinearGradientBrushProperties({0, 0}, {1, 0}), c.Get(), &out);
-    };
-    // The card: night blue, a little lighter at the top.
-    linear({{0, rgba(44, 39, 72, 0.95f)}, {1, rgba(26, 23, 44, 0.965f)}}, card_);
-    // The chosen row: white that fades towards the right.
-    linear({{0, white(1)}, {0.55f, white(0.97f)}, {1, white(0.66f)}}, highlight_);
-    linear({{0, rgba(kPink.r, kPink.g, kPink.b, 1)}, {0.6f, rgba(kPink.r, kPink.g, kPink.b, 0.35f)},
-            {1, rgba(kPink.r, kPink.g, kPink.b, 0)}},
-           underline_);
-    // Where the list runs on past its edges, it fades into the card.
-    linear({{0, rgba(40, 35, 65, 0.97f)}, {1, rgba(40, 35, 65, 0)}}, fadeTop_);
-    linear({{0, rgba(29, 26, 48, 0)}, {1, rgba(29, 26, 48, 0.97f)}}, fadeBottom_);
-    {
-        // The neon sign's light on the card, from the top left.
-        D2D1_GRADIENT_STOP stops[] = {{0, rgba(kPink.r, kPink.g, kPink.b, 0.20f)},
-                                      {0.5f, rgba(kPink.r, kPink.g, kPink.b, 0.06f)},
-                                      {1, rgba(kPink.r, kPink.g, kPink.b, 0)}};
-        ComPtr<ID2D1GradientStopCollection> c;
-        dc->CreateGradientStopCollection(stops, 3, &c);
-        dc->CreateRadialGradientBrush(D2D1::RadialGradientBrushProperties({0, 0}, {0, 0}, 1, 1), c.Get(), &glow_);
-    }
-
-    Font logo = font(L"Segoe Script", 92 * s, DWRITE_FONT_WEIGHT_BOLD);
-    bakeText(g, L"luz", logo, Glow{kPink, 0.9f, s}, logo_, 1, -14 * s);
-    bakeBeam(g, kCardW * s, cardH, 36 * s, Rgb{0, 0, 0}, 0.55f, shadow_);
-    for (int i = 0; i < 5; i++) bakeBeam(g, 46 * s, 46 * s, 11 * s, kPalette[i], 0.95f, chipGlow_[i]);
-    bakeBeam(g, 64 * s, 36 * s, 9 * s, kPink, 0.75f, switchGlow_);
-}
-
 // ---- Paint ------------------------------------------------------------------------------------------------------
 
 void Screen::paint(Gfx& g, float w, float h, double t) {
     const double dt = std::min(0.1, std::max(0.0, t - last_));
     last_ = t;
     amount_ = clamp01(amount_ + (want_ ? dt / 0.28 : -dt / 0.2));
-    prepare(g, h);
+    kit_.prepare(g, h);
     if (amount_ > 0) paintCard(g, w, h, t, dt);
-    paintToast(g, w, t);
-}
-
-void Screen::paintToast(Gfx& g, float w, double t) {
-    const double age = t - toastAt_;
-    if (age < 0 || age > 3.2 || toastTitle_.empty()) return;
-    const float a = clamp01(age / 0.2) * clamp01((3.2 - age) / 0.5) * (1 - amount_);
-    if (a <= 0.003f) return;
-    ID2D1DeviceContext* dc = g.dc;
-    const float s = s_;
-    const Font titleF = heading(26, s), subF = font(kUi, 20 * s);
-    const float tw = std::max(size(g, toastTitle_, titleF).width, size(g, toastSub_, subF).width);
-    const float bw = tw + 96 * s, bh = toastSub_.empty() ? 68 * s : 92 * s;
-    const float x = w - kMargin * s - bw + (1 - easeOut(clamp01(age / 0.3))) * 40 * s, y = kMargin * s;
-    dc->PushLayer(D2D1::LayerParameters1(D2D1::InfiniteRect(), nullptr, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE,
-                                         D2D1::IdentityMatrix(), a),
-                  nullptr);
-    const D2D1_ROUNDED_RECT box = D2D1::RoundedRect(D2D1::RectF(x, y, x + bw, y + bh), 20 * s, 20 * s);
-    card_->SetStartPoint({0, y});
-    card_->SetEndPoint({0, y + bh});
-    dc->FillRoundedRectangle(box, card_.Get());
-    dc->DrawRoundedRectangle(box, solid(white(0.10f)), 1.5f * s);
-    // Luz's light: a pink dot that glows.
-    const float dx = x + 34 * s, dy = y + bh / 2;
-    chipGlow_[0].draw(dc, dx - 23 * s, dy - 23 * s, 0.8f, 0);
-    dc->FillEllipse(D2D1::Ellipse({dx, dy}, 7 * s, 7 * s), solid(rgba(kPink.r, kPink.g, kPink.b)));
-    if (toastSub_.empty()) {
-        textMid(g, toastTitle_, titleF, x + 62 * s, dy, white());
-    } else {
-        textMid(g, toastTitle_, titleF, x + 62 * s, y + 32 * s, white());
-        textMid(g, toastSub_, subF, x + 62 * s, y + 63 * s, white(0.7f));
-    }
-    dc->PopLayer();
+    kit_.toast(g, w, t - toastAt_, toastTitle_, toastSub_, amount_);
 }
 
 void Screen::paintCard(Gfx& g, float w, float h, double t, double dt) {
-    ID2D1DeviceContext* dc = g.dc;
-    const float s = s_;
-    const float e = easeOut(amount_);
-    const float pad = kPad * s;
-    const float cardX = w - (kMargin + kCardW) * s + (1 - e) * 70 * s, cardY = kMargin * s;
-    const float cardR = cardX + kCardW * s, cardB = h - kMargin * s;
-    const float x0 = cardX + pad, x1 = cardR - pad;
-    const double since = t - openedAt_;
+    const Card c = kit_.beginCard(g, w, h, amount_, t - openedAt_);
+    const float s = c.s, x0 = c.x0, x1 = c.x1;
+    const double since = c.since;
 
-    D2D1_MATRIX_3X2_F base;
-    dc->GetTransform(&base);
-    dc->PushLayer(D2D1::LayerParameters1(D2D1::InfiniteRect(), nullptr, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE,
-                                         D2D1::IdentityMatrix(), e),
-                  nullptr);
-
-    // The card.
-    shadow_.draw(dc, cardX, cardY + 18 * s, 1, 0);
-    const D2D1_ROUNDED_RECT card = D2D1::RoundedRect(D2D1::RectF(cardX, cardY, cardR, cardB), kRadius * s, kRadius * s);
-    card_->SetStartPoint({0, cardY});
-    card_->SetEndPoint({0, cardB});
-    dc->FillRoundedRectangle(card, card_.Get());
-    glow_->SetCenter({cardX + 150 * s, cardY + 70 * s});
-    glow_->SetRadiusX(560 * s);
-    glow_->SetRadiusY(420 * s);
-    dc->FillRoundedRectangle(card, glow_.Get());
-    dc->DrawRoundedRectangle(
-        D2D1::RoundedRect(D2D1::RectF(cardX + 0.75f * s, cardY + 0.75f * s, cardR - 0.75f * s, cardB - 0.75f * s),
-                          kRadius * s, kRadius * s),
-        solid(white(0.08f)), 1.5f * s);
-
-    // The sign, and how many mods are lit.
-    logo_.draw(dc, cardX + 28 * s, cardY + 6 * s, ignite(since - 0.08), 1);
+    // How many mods are lit.
     int lit = static_cast<int>(locked_.size()), total = static_cast<int>(mods_.size() + locked_.size());
     for (const auto& m : mods_) lit += m.mod.enabled;
     const Font countF = font(L"Bahnschrift", 21 * s, DWRITE_FONT_WEIGHT_SEMI_LIGHT, DWRITE_FONT_STRETCH_NORMAL, 3 * s);
-    textMid(g, std::to_wstring(lit) + tr(L" OF ") + std::to_wstring(total) + tr(L" ON"), countF, x1, cardY + 84 * s,
-            white(0.55f), 2);
+    kit_.textMid(g, std::to_wstring(lit) + tr(L" OF ") + std::to_wstring(total) + tr(L" ON"), countF, x1,
+                 c.y + 84 * s, white(0.55f), 2);
 
     // The page: it slides in from the side it was entered from.
-    const float pe = easeOut(clamp01((t - pageAt_) / 0.24));
-    dc->SetTransform(D2D1::Matrix3x2F::Translation((1 - pe) * 40 * s * pageDir_, 0) * base);
-    dc->PushLayer(D2D1::LayerParameters1(D2D1::InfiniteRect(), nullptr, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE,
-                                         D2D1::IdentityMatrix(), pe),
-                  nullptr);
+    kit_.beginPage(g, c, t - pageAt_, pageDir_);
 
     const bool mods = view_ == View::Mods;
     ModRow* cur = currentMod();
-    const float titleCy = cardY + kTitleY * s;
+    const float titleCy = c.y + kTitleY * s;
     if (view_ == View::ModSettings && cur) {
-        ID2D1SolidColorBrush* b = solid(white(0.6f));
-        const float cx = x0 + 5 * s;
-        dc->DrawLine({cx + 7 * s, titleCy - 11 * s}, {cx, titleCy}, b, 3 * s);
-        dc->DrawLine({cx, titleCy}, {cx + 7 * s, titleCy + 11 * s}, b, 3 * s);
-        textMid(g, upper(cur->name), heading(34, s), x0 + 28 * s, titleCy, white());
+        std::wstring file;
         if (!cur->manifest.settingsFile.empty()) {
-            std::wstring file = wide(cur->manifest.settingsFile);
+            file = wide(cur->manifest.settingsFile);
             file = file.substr(file.find_last_of(L"\\/") == std::wstring::npos ? 0 : file.find_last_of(L"\\/") + 1);
-            textMid(g, file, font(kUi, 20 * s), x1, titleCy, white(0.45f), 2);
         }
+        kit_.backTitle(g, c, upper(cur->name), file);
     } else if (view_ == View::Safe) {
-        textMid(g, tr(L"SAFE START"), heading(34, s), x0, titleCy, amber());
+        kit_.textMid(g, tr(L"SAFE START"), heading(34, s), x0, titleCy, amber());
     } else {
-        // The tabs.
-        const wchar_t* names[] = {L"MODS", L"PROFILES", L"LUZ"};
         const int active = view_ == View::Profiles ? 1 : view_ == View::Luz ? 2 : 0;
-        float tx = x0;
-        for (int i = 0; i < 3; i++) {
-            const std::wstring n = tr(names[i]);
-            const Font f = heading(34, s);
-            const float tw = size(g, n, f).width;
-            textMid(g, n, f, tx, titleCy, i == active ? white() : white(0.32f));
-            if (i == active) {
-                underline_->SetStartPoint({tx, 0});
-                underline_->SetEndPoint({tx + tw * 1.6f, 0});
-                dc->FillRoundedRectangle(
-                    D2D1::RoundedRect(D2D1::RectF(tx, titleCy + 22 * s, tx + tw, titleCy + 25.5f * s), 2 * s, 2 * s),
-                    underline_.Get());
-            }
-            tx += tw + 30 * s;
-        }
-        const float cw = chip(g, L"9", x1, titleCy, 0, s, t);
-        chip(g, L"7", x1 - cw - 8 * s, titleCy, 0, s, t);
+        kit_.tabs(g, c, {tr(L"MODS"), tr(L"PROFILES"), tr(L"LUZ")}, active, t);
     }
 
     // The list.
-    const float top = cardY + kListY * s, bottom = cardB - (kFootH + kDetailH) * s;
+    const float top = kit_.listTop(c), bottom = kit_.listBottom(c);
     struct Geo {
         float y, h;
     };
@@ -1292,74 +991,43 @@ void Screen::paintCard(Gfx& g, float w, float h, double t, double dt) {
         selIdx = setSel_ < static_cast<int>(rows_.size()) && selectable(rows_[setSel_]) ? setSel_ : -1;
     }
     const float view = bottom - top;
-    float want = 0;
-    if (selIdx >= 0 && total_h > view) {
-        const Geo& sg = geo[selIdx];
-        // Keep the chosen row in view, with the header above it when it is the first of a section.
-        float above = !mods && selIdx > 0 && rows_[selIdx - 1].header ? geo[selIdx - 1].h : 0;
-        want = std::clamp(scroll_, sg.y + sg.h + 0.6f * kSetRowH * s - view, sg.y - above - 0.6f * kSetRowH * s);
-        want = std::clamp(want, 0.f, total_h - view);
-    }
-    scroll_ = approach(scroll_, want, dt, 16);
-
-    dc->PushAxisAlignedClip(D2D1::RectF(cardX, top - 4 * s, cardR, bottom), D2D1_ANTIALIAS_MODE_ALIASED);
     if (selIdx >= 0) {
-        const float ty = top + geo[selIdx].y - scroll_, th = geo[selIdx].h;
-        if (hlY_ < 0) hlY_ = ty, hlH_ = th;
-        hlY_ = approach(hlY_, ty, dt, 22);
-        hlH_ = approach(hlH_, th, dt, 22);
-        highlight_->SetStartPoint({cardX + 18 * s, 0});
-        highlight_->SetEndPoint({cardR - 18 * s, 0});
-        dc->FillRoundedRectangle(
-            D2D1::RoundedRect(D2D1::RectF(cardX + 18 * s, hlY_ + 3 * s, cardR - 18 * s, hlY_ + hlH_ - 3 * s), 13 * s,
-                              13 * s),
-            highlight_.Get());
+        const float above = !mods && selIdx > 0 && rows_[selIdx - 1].header ? geo[selIdx - 1].h : 0;
+        kit_.scrollTo(list_, geo[selIdx].y, geo[selIdx].h, above, total_h, view, dt);
+    } else {
+        kit_.scrollTo(list_, -1, 0, 0, total_h, view, dt);
     }
-    auto onLightAt = [&](float y, float rh) { return selIdx >= 0 && std::fabs(hlY_ - y) < rh * 0.5f; };
+    const float scroll = list_.scroll;
+    kit_.beginList(g, c, list_, selIdx >= 0 ? top + geo[selIdx].y - scroll : 0, selIdx >= 0 ? geo[selIdx].h : 0, dt);
+    auto onLightAt = [&](float y, float rh) { return kit_.onLight(list_, selIdx >= 0, y, rh); };
 
     const Font nameF = font(kUiDisplay, 28 * s, DWRITE_FONT_WEIGHT_SEMI_BOLD, DWRITE_FONT_STRETCH_NORMAL, 0, 420 * s);
     const Font subF = font(kUi, 20 * s, DWRITE_FONT_WEIGHT_NORMAL, DWRITE_FONT_STRETCH_NORMAL, 0, 470 * s);
-    const Font letterF = font(L"Bahnschrift", 24 * s, DWRITE_FONT_WEIGHT_SEMI_BOLD);
-    // A row's coloured chip with a letter, lit by K (0..1).
-    auto letterChip = [&](float cx, float cy, int color, float k, bool hl, const std::wstring& letter, double delay) {
-        const float cs = 46 * s, ctop = cy - cs / 2;
-        const Rgb c = kPalette[color];
-        chipGlow_[color].draw(dc, cx, ctop, k * (hl ? 0.6f : 1.f) * ignite(since - delay), 0);
-        const D2D1_COLOR_F chipC = rgba(c.r * k + 88 * (1 - k), c.g * k + 82 * (1 - k), c.b * k + 118 * (1 - k));
-        dc->FillRoundedRectangle(D2D1::RoundedRect(D2D1::RectF(cx, ctop, cx + cs, ctop + cs), 13 * s, 13 * s),
-                                 solid(chipC));
-        textMid(g, letter, letterF, cx + cs / 2, cy, white(0.95f), 1);
-        return cs;
-    };
 
     if (mods) {
-        if (mods_.empty()) textMid(g, tr(L"No mods beside Luz.asi yet"), font(kUi, 26 * s), x0, top + 40 * s, white(0.55f));
+        if (mods_.empty())
+            kit_.textMid(g, tr(L"No mods beside Luz.asi yet"), font(kUi, 26 * s), x0, top + 40 * s, white(0.55f));
         for (size_t i = 0; i < mods_.size(); i++) {
             ModRow& r = mods_[i];
             r.knob = approach(r.knob, r.mod.enabled ? 1.f : 0.f, dt, 18);
-            const float y = top + geo[i].y - scroll_, rh = geo[i].h, cy = y + rh / 2;
+            const float y = top + geo[i].y - scroll, rh = geo[i].h, cy = y + rh / 2;
             if (y > bottom || y + rh < top) continue;
             const bool hl = onLightAt(y, rh);
-            const float cs = letterChip(x0, cy, r.color, r.knob, hl, upper(r.name.substr(0, 1)), 0.15 + 0.05 * i);
+            const float cs = kit_.letterChip(g, x0, cy, r.color, r.knob, hl, upper(r.name.substr(0, 1)),
+                                             ignite(since - (0.15 + 0.05 * i)));
             const float tx = x0 + cs + 20 * s;
-            textMid(g, r.name, nameF, tx, cy - 13 * s, hl ? ink() : white());
+            kit_.textMid(g, r.name, nameF, tx, cy - 13 * s, hl ? ink() : white());
             const auto* clash = r.mod.enabled ? conflictOf(r.mod.name, "") : nullptr;
             if (clash) {
                 std::wstring k = wide(vkLabel(clash->first.vk));
-                textMid(g, tr(L"Key conflict: ") + k + L"  ·  " + clash->second.owner, subF, tx, cy + 16 * s,
-                        hl ? rgba(190, 110, 0) : amber());
+                kit_.textMid(g, tr(L"Key conflict: ") + k + L"  ·  " + clash->second.owner, subF, tx, cy + 16 * s,
+                             hl ? rgba(190, 110, 0) : amber());
             } else {
-                textMid(g, r.sub, subF, tx, cy + 16 * s, hl ? ink(0.6f) : white(0.5f));
+                kit_.textMid(g, r.sub, subF, tx, cy + 16 * s, hl ? ink(0.6f) : white(0.5f));
             }
-            toggle(g, x1, cy, r.knob, hl, s);
-            if (!r.manifest.pages.empty()) {
-                ID2D1SolidColorBrush* b = solid(hl ? ink(0.45f) : white(0.4f));
-                const float ax = x1 - 64 * s - 26 * s;
-                dc->DrawLine({ax, cy - 8 * s}, {ax + 7 * s, cy}, b, 2.5f * s);
-                dc->DrawLine({ax + 7 * s, cy}, {ax, cy + 8 * s}, b, 2.5f * s);
-            }
-            if (i + 1 < mods_.size() && !hl && !onLightAt(y + rh, rh))
-                dc->DrawLine({x0, y + rh}, {x1, y + rh}, solid(white(0.07f)), std::max(1.f, s));
+            kit_.toggle(g, x1, cy, r.knob, hl);
+            if (!r.manifest.pages.empty()) kit_.chevron(g, x1 - 64 * s - 26 * s, cy, hl ? ink(0.45f) : white(0.4f));
+            if (i + 1 < mods_.size() && !hl && !onLightAt(y + rh, rh)) kit_.separator(g, x0, x1, y + rh);
         }
     } else {
         const Font labelF = font(kUi, 27 * s, DWRITE_FONT_WEIGHT_NORMAL, DWRITE_FONT_STRETCH_NORMAL, 0, 380 * s);
@@ -1371,10 +1039,10 @@ void Screen::paintCard(Gfx& g, float w, float h, double t, double dt) {
             if (m.mod.enabled) have.insert(m.mod.name);
         for (size_t i = 0; i < rows_.size(); i++) {
             SetRow& r = rows_[i];
-            const float y = top + geo[i].y - scroll_, rh = geo[i].h, cy = y + rh / 2;
+            const float y = top + geo[i].y - scroll, rh = geo[i].h, cy = y + rh / 2;
             if (y > bottom || y + rh < top) continue;
             if (r.header) {
-                text(g, r.title, heading(27, s), x0, y + rh - 40 * s, view_ == View::Safe ? amber() : white(0.92f));
+                kit_.text(g, r.title, heading(27, s), x0, y + rh - 40 * s, view_ == View::Safe ? amber() : white(0.92f));
                 continue;
             }
             const bool hl = onLightAt(y, rh);
@@ -1395,64 +1063,43 @@ void Screen::paintCard(Gfx& g, float w, float h, double t, double dt) {
                     letter = r.index == 0 ? L"←" : L"✓";
                     k = 1;
                 }
-                const float cs = letterChip(x0, cy, color, k, hl, letter, 0.1);
+                const float cs = kit_.letterChip(g, x0, cy, color, k, hl, letter, ignite(since - 0.1));
                 const float tx = x0 + cs + 20 * s;
                 Font wideName = nameF;
                 wideName.maxWidth = x1 - tx - (isActive ? 110 : 0) * s;
-                textMid(g, r.title, wideName, tx, cy - 13 * s, fg);
-                textMid(g, r.sub, subF, tx, cy + 16 * s, hl ? ink(0.6f) : white(0.5f));
-                if (isActive) chip(g, tr(L"ACTIVE"), x1, cy, hl ? 1 : 0, s, t);
+                kit_.textMid(g, r.title, wideName, tx, cy - 13 * s, fg);
+                kit_.textMid(g, r.sub, subF, tx, cy + 16 * s, hl ? ink(0.6f) : white(0.5f));
+                if (isActive) kit_.chip(g, tr(L"ACTIVE"), x1, cy, hl ? kChipLight : kChipCard, t);
                 continue;
             }
             if (!r.item) {  // a line of text (safe start: what was changed)
-                textMid(g, r.title, dimF, x0, cy, white(0.75f));
+                kit_.textMid(g, r.title, dimF, x0, cy, white(0.75f));
                 continue;
             }
             const Setting& it = *r.item;
             const Manifest& m = *rowsManifest_;
             if (it.type == SettingType::Info) {
-                textMid(g, trm(m, it.label), dimF, x0, cy, white(0.5f));
+                kit_.textMid(g, trm(m, it.label), dimF, x0, cy, white(0.5f));
                 continue;
             }
-            textMid(g, trm(m, it.label), labelF, x0 + 4 * s, cy, fg);
+            kit_.textMid(g, trm(m, it.label), labelF, x0 + 4 * s, cy, fg);
             switch (it.type) {
             case SettingType::Toggle: {
                 r.knob = approach(r.knob, r.value == it.on ? 1.f : 0.f, dt, 18);
-                toggle(g, x1, cy, r.knob, hl, s);
-                textMid(g, tr(r.value == it.on ? L"On" : L"Off"), valueF, x1 - 64 * s - 18 * s, cy, dim, 2);
+                kit_.toggle(g, x1, cy, r.knob, hl);
+                kit_.textMid(g, tr(r.value == it.on ? L"On" : L"Off"), valueF, x1 - 64 * s - 18 * s, cy, dim, 2);
                 break;
             }
             case SettingType::Choice: {
                 const int n = static_cast<int>(it.options.size());
                 const int ci = choiceIndex(it, r.value);
-                ID2D1SolidColorBrush* b = solid(withA(fg, 0.8f));
-                const float ar = x1 - 4 * s, al = x1 - 40 * s;
-                dc->DrawLine({ar - 7 * s, cy - 10 * s}, {ar, cy}, b, 2.5f * s);
-                dc->DrawLine({ar, cy}, {ar - 7 * s, cy + 10 * s}, b, 2.5f * s);
-                dc->DrawLine({al, cy - 10 * s}, {al - 7 * s, cy}, b, 2.5f * s);
-                dc->DrawLine({al - 7 * s, cy}, {al, cy + 10 * s}, b, 2.5f * s);
-                std::wstring count = std::to_wstring(ci + 1) + L" / " + std::to_wstring(n);
-                const float countR = x1 - 64 * s;
-                const Font smallF = font(kUi, 22 * s);
-                textMid(g, ci >= 0 ? count : L"?", smallF, countR, cy, dim, 2);
-                const float vw = size(g, count, smallF).width;
-                textMid(g, ci >= 0 ? trm(m, it.options[ci].label) : wide(r.value), valueF, countR - vw - 18 * s, cy, fg, 2);
+                const std::wstring count = std::to_wstring(ci + 1) + L" / " + std::to_wstring(n);
+                kit_.choice(g, x1, cy, fg, dim, count, ci >= 0 ? trm(m, it.options[ci].label) : wide(r.value), ci >= 0);
                 break;
             }
             case SettingType::Slider: {
                 const double v = atof(r.value.c_str());
                 r.shown = approach(r.shown, clamp01((v - it.min) / (it.max - it.min)), dt, 20);
-                const float tr_ = x1 - 104 * s, tw = 210 * s, tl = tr_ - tw, th = 6 * s;
-                dc->FillRoundedRectangle(D2D1::RoundedRect(D2D1::RectF(tl, cy - th / 2, tr_, cy + th / 2), th / 2, th / 2),
-                                         solid(hl ? ink(0.15f) : white(0.2f)));
-                const float fx = tl + tw * r.shown;
-                dc->FillRoundedRectangle(D2D1::RoundedRect(D2D1::RectF(tl, cy - th / 2, fx, cy + th / 2), th / 2, th / 2),
-                                         solid(rgba(kPink.r, kPink.g, kPink.b)));
-                const float kr = 12 * s;
-                dc->FillEllipse(D2D1::Ellipse({fx, cy + 1.5f * s}, kr + 0.5f * s, kr + 0.5f * s),
-                                solid(D2D1::ColorF(0, 0, 0, 0.22f)));
-                dc->FillEllipse(D2D1::Ellipse({fx, cy}, kr, kr), solid(white()));
-                if (hl) dc->DrawEllipse(D2D1::Ellipse({fx, cy}, kr, kr), solid(ink(0.18f)), std::max(1.f, s));
                 long idx = std::lround((v - it.min) / it.step);
                 std::wstring label;
                 if (idx >= 0 && idx < static_cast<long>(it.labels.size())) {
@@ -1462,7 +1109,7 @@ void Screen::paintCard(Gfx& g, float w, float h, double t, double dt) {
                     snprintf(b2, sizeof(b2), it.format.empty() ? "%g" : it.format.c_str(), v);
                     label = wide(b2);
                 }
-                textMid(g, label, valueF, x1, cy, fg, 2);
+                kit_.slider(g, x1, cy, r.shown, hl, label, fg);
                 break;
             }
             case SettingType::Key: {
@@ -1470,34 +1117,24 @@ void Screen::paintCard(Gfx& g, float w, float h, double t, double dt) {
                 const int vk = keyVk(m, r.value);
                 std::wstring label = hot ? tr(L"PRESS A KEY") : vk ? wide(vkLabel(vk)) : tr(L"NONE");
                 const bool clash = !hot && conflictOf(rowsMod_, it.setting) != nullptr;
-                chip(g, label, x1, cy, hot ? 2 : clash ? (hl ? 5 : 4) : hl ? 1 : 0, s, t);
+                kit_.chip(g, label, x1, cy,
+                          hot ? kChipWaiting : clash ? (hl ? kChipClashLight : kChipClash) : hl ? kChipLight : kChipCard,
+                          t);
                 break;
             }
             default: break;
             }
             if (i + 1 < rows_.size() && !rows_[i + 1].header && !hl && !onLightAt(y + rh, rh))
-                dc->DrawLine({x0, y + rh}, {x1, y + rh}, solid(white(0.07f)), std::max(1.f, s));
+                kit_.separator(g, x0, x1, y + rh);
         }
     }
-    if (scroll_ > 1) {
-        fadeTop_->SetStartPoint({0, top - 4 * s});
-        fadeTop_->SetEndPoint({0, top + 34 * s});
-        dc->FillRectangle(D2D1::RectF(cardX + 1, top - 4 * s, cardR - 1, top + 34 * s), fadeTop_.Get());
-    }
-    if (total_h - scroll_ > view + 1) {
-        fadeBottom_->SetStartPoint({0, bottom - 48 * s});
-        fadeBottom_->SetEndPoint({0, bottom});
-        dc->FillRectangle(D2D1::RectF(cardX + 1, bottom - 48 * s, cardR - 1, bottom), fadeBottom_.Get());
-    }
-    dc->PopAxisAlignedClip();
+    kit_.endList(g, c, list_, total_h);
 
     // What the chosen row is.
-    const float dy = bottom;
-    dc->DrawLine({x0, dy}, {x1, dy}, solid(white(0.08f)), std::max(1.f, s));
     std::wstring title, meta, body, status = status_;
     D2D1_COLOR_F statusC = statusColor_;
-    auto clashText = [&](const std::pair<KeyUse, KeyUse>& c) {
-        return wide(vkLabel(c.first.vk)) + tr(L" is also: ") + c.second.owner + L"  ·  " + c.second.what;
+    auto clashText = [&](const std::pair<KeyUse, KeyUse>& p) {
+        return wide(vkLabel(p.first.vk)) + tr(L" is also: ") + p.second.owner + L"  ·  " + p.second.what;
     };
     if (mods && cur) {
         title = upper(cur->name);
@@ -1515,8 +1152,8 @@ void Screen::paintCard(Gfx& g, float w, float h, double t, double dt) {
                                : tr(on ? L"Switched on: press Insert to load it" : L"Switched off: press Insert to unload it");
             else
                 status = tr(on ? L"Loads at the next game start" : L"Unloads at the next game start");
-        } else if (const auto* c = cur->mod.enabled ? conflictOf(cur->mod.name, "") : nullptr) {
-            status = clashText(*c);
+        } else if (const auto* cl = cur->mod.enabled ? conflictOf(cur->mod.name, "") : nullptr) {
+            status = clashText(*cl);
             statusC = amber();
         }
     } else if ((view_ == View::ModSettings || view_ == View::Luz) && rowsManifest_ && selIdx >= 0 && rows_[selIdx].item) {
@@ -1531,8 +1168,8 @@ void Screen::paintCard(Gfx& g, float w, float h, double t, double dt) {
             status = tr(L"Press the key to use. Esc keeps the one it has.");
             statusC = white(0.7f);
         } else if (status.empty() && it.type == SettingType::Key) {
-            if (const auto* c = conflictOf(rowsMod_, it.setting)) {
-                status = clashText(*c);
+            if (const auto* cl = conflictOf(rowsMod_, it.setting)) {
+                status = clashText(*cl);
                 statusC = amber();
             }
         }
@@ -1561,28 +1198,11 @@ void Screen::paintCard(Gfx& g, float w, float h, double t, double dt) {
         meta = L"Luz\\session.txt";
         body = tr(L"Changed in Luz during the last game, which then crashed. If one of them caused it, undo them.");
     }
-    if (!title.empty()) {
-        text(g, title, heading(28, s), x0, dy + 24 * s, white());
-        underline_->SetStartPoint({x0, 0});
-        underline_->SetEndPoint({x1, 0});
-        dc->FillRectangle(D2D1::RectF(x0, dy + 66 * s, x1, dy + 68 * s), underline_.Get());
-        text(g, meta, font(kUi, 19 * s, DWRITE_FONT_WEIGHT_NORMAL, DWRITE_FONT_STRETCH_NORMAL, 0, x1 - x0), x0,
-             dy + 80 * s, white(0.45f));
-        dc->PushAxisAlignedClip(D2D1::RectF(x0, dy + 110 * s, x1, dy + kDetailH * s - 44 * s), D2D1_ANTIALIAS_MODE_ALIASED);
-        text(g, body, font(kUi, 23 * s, DWRITE_FONT_WEIGHT_NORMAL, DWRITE_FONT_STRETCH_NORMAL, 0, x1 - x0, true), x0,
-             dy + 110 * s, white(0.8f));
-        dc->PopAxisAlignedClip();
-        text(g, status, font(kUi, 21 * s, DWRITE_FONT_WEIGHT_SEMI_BOLD, DWRITE_FONT_STRETCH_NORMAL, 0, x1 - x0), x0,
-             dy + kDetailH * s - 40 * s, statusC);
-    }
+    kit_.detail(g, c, title, meta, body, status, statusC);
 
-    dc->PopLayer();
-    dc->SetTransform(base);
+    kit_.endPage(g);
 
     // The keys, at the bottom right.
-    struct Hint {
-        std::wstring what, key;
-    };
     std::vector<Hint> hints;
     const std::wstring openKey = wide(vkLabel(openVk_));
     if (capturing_) {
@@ -1602,22 +1222,12 @@ void Screen::paintCard(Gfx& g, float w, float h, double t, double dt) {
         hints.push_back({tr(L"CHANGE"), L"4  6"});
         hints.push_back({view_ == View::Luz ? tr(L"CLOSE") : tr(L"BACK"), view_ == View::Luz ? openKey : L"0"});
     }
-    const Font hintF = heading(25, s);
-    const float fy = cardB - kFootH * s / 2;
-    float hx = x1;
-    for (auto it = hints.rbegin(); it != hints.rend(); ++it) {
-        float cw = chip(g, it->key, hx, fy, 3, s, t);
-        float lw = size(g, it->what, hintF).width;
-        textMid(g, it->what, hintF, hx - cw - 10 * s, fy, white(), 2);
-        hx -= cw + 10 * s + lw + 28 * s;
-    }
-    // The hook and Luz, always on; left out when the hints need the room.
+    // The hook and Luz, always on.
     std::wstring always = hostName_ + (hostVersion_.empty() ? L"" : L" " + hostVersion_);
     always += L"  ·  Luz " + std::wstring(kLuzVersion);
-    const Font alwaysF = font(kUi, 19 * s);
-    if (x0 + size(g, always, alwaysF).width + 16 * s < hx) textMid(g, always, alwaysF, x0, fy, white(0.4f));
+    kit_.footer(g, c, hints, always, t);
 
-    dc->PopLayer();
+    kit_.endCard(g);
 }
 
 }  // namespace luz::ui
