@@ -46,9 +46,17 @@ foreach ($dir in $Mods) {
         $script:moved += (Split-Path -Leaf $path)
     }
     # Settings of Luz 0.3 (mods\Luz\*.txt|ini) and LuzMenu 0.1 (mods\LuzMenu\LuzMenu.ini) into mods\Luz\settings.
-    foreach ($f in 'Luz.ini', 'profiles.txt', 'session.txt') {
+    foreach ($f in 'Luz.ini', 'profiles.txt') {
         $old = Join-Path $home_ $f
         if ((Test-Path $old) -and -not (Test-Path (Join-Path $settings $f))) { Move-Item $old $settings }
+    }
+    # An old session names mods of the old layout (ViceMenu ...): closed, so the safe start offers nothing stale.
+    $oldSession = Join-Path $home_ 'session.txt'
+    if (Test-Path $oldSession) {
+        Remove-Item $oldSession
+        if (-not (Test-Path (Join-Path $settings 'session.txt'))) {
+            Set-Content (Join-Path $settings 'session.txt') "pid=0`r`nrunning=0" -Encoding ascii -NoNewline
+        }
     }
     Remove-Item (Join-Path $home_ 'resume.txt') -ErrorAction SilentlyContinue
     $oldMenu = Join-Path $dir 'LuzMenu\LuzMenu.ini'
