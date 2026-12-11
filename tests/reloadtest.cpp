@@ -17,11 +17,16 @@ int wmain(int argc, wchar_t** argv) {
     if (argc < 2) { fprintf(stderr, "usage: reloadtest <testplugin.asi>\n"); return 2; }
     wchar_t tmp[MAX_PATH];
     GetTempPathW(MAX_PATH, tmp);
-    g_dir = std::wstring(tmp) + L"vh-reloadtest-mods";
-    g_shadowRoot = std::wstring(tmp) + L"vh-reloadtest-copies";
-    std::wstring original = g_dir + L"\\testplugin.asi";
+    g_dir = std::wstring(tmp) + L"lh-reloadtest-mods";
+    g_home = g_dir + L"\\Luz";
+    g_shadowRoot = std::wstring(tmp) + L"lh-reloadtest-copies";
+    std::wstring original = g_home + L"\\testplugin.asi";
     CreateDirectoryW(g_dir.c_str(), nullptr);
-    expect(CopyFileW(argv[1], original.c_str(), FALSE) != 0, "plugin placed in the mods folder");
+    CreateDirectoryW(g_home.c_str(), nullptr);
+    expect(CopyFileW(argv[1], original.c_str(), FALSE) != 0, "plugin placed in mods\\Luz");
+    // An .asi in mods\ itself is the layer's business: LuzHook leaves it alone.
+    const std::wstring stray = g_dir + L"\\stray.asi";
+    expect(CopyFileW(argv[1], stray.c_str(), FALSE) != 0, "a stray .asi in mods");
     expect(MH_Initialize() == MH_OK, "MinHook");
     hookModuleNames();
     expect(!g_shadowRoot.empty(), "GetModuleFileName hooked");
@@ -29,7 +34,7 @@ int wmain(int argc, wchar_t** argv) {
 
     // A file that is no DLL: listed, with the error, and the real plugin still loads.
     {
-        HANDLE bad = CreateFileW((g_dir + L"\\broken.asi").c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, 0, nullptr);
+        HANDLE bad = CreateFileW((g_home + L"\\broken.asi").c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, 0, nullptr);
         DWORD n0 = 0;
         WriteFile(bad, "not a dll", 9, &n0, nullptr);
         CloseHandle(bad);
@@ -43,7 +48,7 @@ int wmain(int argc, wchar_t** argv) {
         std::string first(name);
         int b = getPluginInfo(1, name, sizeof(name), &err2);
         std::string second(name);
-        expect(count == 2, "getPluginCount: both .asi files");
+        expect(count == 2, "getPluginCount: both .asi files in mods\\Luz, not the one in mods");
         bool brokenFirst = first == "broken.asi";
         expect(a > 0 && b > 0 && (brokenFirst ? second == "testplugin.asi" : first == "testplugin.asi" && second == "broken.asi"),
                "getPluginInfo: their names");
@@ -53,7 +58,7 @@ int wmain(int argc, wchar_t** argv) {
         expect(getPluginInfo(brokenFirst ? 1 : 0, tiny, sizeof(tiny), nullptr) == 14 && strlen(tiny) == 4,
                "getPluginInfo: a short buffer is cut, the whole length returned");
     }
-    DeleteFileW((g_dir + L"\\broken.asi").c_str());
+    DeleteFileW((g_home + L"\\broken.asi").c_str());
     HMODULE first = g_plugins.empty() ? nullptr : g_plugins[0].module;
     if (!first) return 1;
     wchar_t raw[MAX_PATH];
@@ -96,6 +101,8 @@ int wmain(int argc, wchar_t** argv) {
     expect(h == INVALID_HANDLE_VALUE, "copies swept once unloaded");
     if (h != INVALID_HANDLE_VALUE) FindClose(h);
     DeleteFileW(original.c_str());
+    RemoveDirectoryW(g_home.c_str());
+    DeleteFileW(stray.c_str());
     RemoveDirectoryW(g_dir.c_str());
     RemoveDirectoryW(g_shadowRoot.c_str());
     printf(g_failed ? "FAIL (%d)\n" : "PASS\n", g_failed);

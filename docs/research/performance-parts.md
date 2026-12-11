@@ -25,7 +25,7 @@ for example rims is `joaat("rims")` = `5fbd8e4d` (`tools/spawnlist.py` line 80, 
 | turbo, armour, armor, nitrous, nos, gearbox, engine_upgrade, brakediscs | - | no | - | - |
 
 So engine, transmission, brakes and suspension are slots in the same catalogue as the Looks slots. `tools/perflist.py`
-writes them to `menu/perflist.h` (`kPerf`, line 9) in catalogue order.
+writes them to `data/lists/perflist.h` (`kPerf`, line 9) in catalogue order.
 
 ## What is still unknown
 

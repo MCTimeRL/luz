@@ -6,7 +6,7 @@
   "version": "0.1",
   "description": "The Luz family's trainer: the same card as Luz, with the game's features. F2 opens it.",
   "liveUnload": true,
-  "settingsFile": "LuzMenu\\LuzMenu.ini",
+  "settingsFile": "settings\\LuzMenu.ini",
   "applies": "live",
   "hotkeys": [
     { "key": "F2", "what": "Open LuzMenu", "setting": "keys.open" }

@@ -47,7 +47,7 @@ BOOL CALLBACK findOne(HWND w, LPARAM p) {
     GetWindowThreadProcessId(w, &pid);
     if (pid != f->pid || w == f->self || !IsWindowVisible(w)) return TRUE;
     LONG_PTR ex = GetWindowLongPtrW(w, GWL_EXSTYLE);
-    if (ex & (WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW)) return TRUE;  // overlays (ViceHook's, ours), tool windows
+    if (ex & (WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW)) return TRUE;  // overlays (LuzHook's, ours), tool windows
     RECT r;
     GetClientRect(w, &r);
     LONG area = (r.right - r.left) * (r.bottom - r.top);

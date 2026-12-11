@@ -50,7 +50,8 @@ struct Manifest {
 // Reads the manifest at PATH. Items it doesn't know are left out; ERR says why the whole file was refused.
 bool readManifest(const std::wstring& path, Manifest& out, std::string* err);
 
-// The settings file of a mod in DIR: settingsFile with %VARIABLES% expanded, relative to DIR. "" when it has none.
+// The settings file of a manifest in DIR (mods\Luz, where the manifests are): settingsFile with %VARIABLES% expanded,
+// relative to DIR ("settings\\LuzMenu.ini") or absolute. "" when it has none.
 std::wstring settingsPath(const Manifest& m, const std::wstring& dir);
 // A setting's value in the mod's settings file, in the manifest's format; FALLBACK when it isn't there.
 std::string settingGet(const Manifest& m, const std::wstring& file, const std::string& key, const std::string& fallback);

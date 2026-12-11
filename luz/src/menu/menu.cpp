@@ -94,14 +94,14 @@ const std::map<std::wstring, std::wstring>& german() {
         {L"Action", L"Aktion"},
         {L"Live from the game", L"Live aus dem Spiel"},
         {L"Waits until you are in the game", L"Wartet, bis du im Spiel bist"},
-        {L"This ViceHook gives LuzMenu no natives", L"Dieser ViceHook gibt LuzMenu keine Natives"},
+        {L"This LuzHook gives LuzMenu no natives", L"Dieser LuzHook gibt LuzMenu keine Natives"},
         {L"NO NATIVES", L"KEINE NATIVES"},
         {L"WAITING FOR THE GAME", L"WARTET AUF DAS SPIEL"},
         {L"Healed", L"Geheilt"},
         {L"Cash added", L"Bargeld hinzugefügt"},
         {L"The cash cheat ran, the cash did not change", L"Der Geld-Cheat lief, das Bargeld blieb gleich"},
-        {L"The cash cheat did not run (ViceHook.log says why)", L"Der Geld-Cheat lief nicht (ViceHook.log sagt warum)"},
-        {L"This ViceHook has no cash cheat", L"Dieser ViceHook hat keinen Geld-Cheat"},
+        {L"The cash cheat did not run (LuzHook.log says why)", L"Der Geld-Cheat lief nicht (LuzHook.log sagt warum)"},
+        {L"This LuzHook has no cash cheat", L"Dieser LuzHook hat keinen Geld-Cheat"},
         {L"The other character is not available", L"Der andere Charakter ist nicht da"},
         {L"Brought the other character", L"Anderen Charakter hergeholt"},
         {L"Everything on this tab is off", L"Alles in diesem Tab ist aus"},
@@ -125,8 +125,8 @@ const char* kLangValues[] = {"auto", "en", "de"};
 
 MenuScreen::MenuScreen(std::wstring dir, std::wstring hostName, std::wstring hostVersion, Shared* shared)
     : dir_(std::move(dir)), hostName_(std::move(hostName)), hostVersion_(std::move(hostVersion)), shared_(shared) {
-    CreateDirectoryW((dir_ + L"\\LuzMenu").c_str(), nullptr);
-    ini_ = dir_ + L"\\LuzMenu\\LuzMenu.ini";
+    CreateDirectoryW((dir_ + L"\\settings").c_str(), nullptr);
+    ini_ = dir_ + L"\\settings\\LuzMenu.ini";
     buildTabs();
     loadIni(true);
     noteOwnWrite();
@@ -725,8 +725,8 @@ void MenuScreen::paintCard(Gfx& g, float w, float h, double t, double dt) {
     if (sel >= 0) {
         const Row& r = rows[sel];
         title = upper(tr(r.label));
-        if (r.feature >= 0) meta = L"LuzMenu.ini  ·  player." + wide(kFeatureKeys[r.feature]);
-        else if (!r.setting.empty()) meta = L"LuzMenu.ini  ·  " + wide(r.setting);
+        if (r.feature >= 0) meta = L"settings\\LuzMenu.ini  ·  player." + wide(kFeatureKeys[r.feature]);
+        else if (!r.setting.empty()) meta = L"settings\\LuzMenu.ini  ·  " + wide(r.setting);
         else if (r.kind == Kind::Value || r.kind == Kind::Stars) meta = tr(L"Live from the game");
         else meta = tr(L"Action");
         body = tr(r.help);
@@ -735,7 +735,7 @@ void MenuScreen::paintCard(Gfx& g, float w, float h, double t, double dt) {
             status = tr(L"Press the key to use. Esc keeps the one it has.");
             statusC = white(0.7f);
         } else if (status.empty() && game && !snap_.hasNatives) {
-            status = tr(L"This ViceHook gives LuzMenu no natives");
+            status = tr(L"This LuzHook gives LuzMenu no natives");
             statusC = red();
         } else if (status.empty() && game && !snap_.inWorld) {
             status = tr(L"Waits until you are in the game");

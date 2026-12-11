@@ -77,9 +77,9 @@ __declspec(noinline) void fakeNative(NativeContext* c) { c->ret[0] = c->args[0] 
 void tracerTests() {
     wchar_t tmp[MAX_PATH];
     GetTempPathW(MAX_PATH, tmp);
-    g_dir = std::wstring(tmp) + L"vh-tracetest";
-    CreateDirectoryW(g_dir.c_str(), nullptr);
-    std::wstring log = g_dir + L"\\LuzTrace.log";
+    g_home = std::wstring(tmp) + L"lh-tracetest";
+    CreateDirectoryW(g_home.c_str(), nullptr);
+    std::wstring log = lhDevDir() + L"\\LuzTrace.log";
     DeleteFileW(log.c_str());
     MH_Initialize();
     g_natives[0x1111] = reinterpret_cast<void*>(&fakeNative);

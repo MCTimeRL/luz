@@ -44,22 +44,6 @@ std::string fallbackOf(const Setting& it) {
     }
 }
 
-void sendKey(WORD vk, bool up) {
-    INPUT in{};
-    in.type = INPUT_KEYBOARD;
-    in.ki.wVk = vk;
-    in.ki.wScan = static_cast<WORD>(MapVirtualKeyW(vk, MAPVK_VK_TO_VSC));
-    in.ki.dwFlags = KEYEVENTF_EXTENDEDKEY | (up ? KEYEVENTF_KEYUP : 0);
-    SendInput(1, &in, sizeof(in));
-}
-
-bool gameInFront() {
-    DWORD pid = 0;
-    HWND fg = GetForegroundWindow();
-    if (fg) GetWindowThreadProcessId(fg, &pid);
-    return fg && pid == GetCurrentProcessId();
-}
-
 // Luz's own words in German. Anything not here stays English.
 const std::map<std::wstring, std::wstring>& german() {
     static const std::map<std::wstring, std::wstring> t = {
@@ -71,15 +55,16 @@ const std::map<std::wstring, std::wstring>& german() {
         {L" ON", L" AN"},
         {L"Plugin", L"Plugin"},
         {L"Layer mod", L"Layer-Mod"},
+        {L"Hook  ·  always on", L"Hook  ·  immer an"},
         {L"Settings", L"Einstellungen"},
         {L"by ", L"von "},
         {L"On", L"An"},
         {L"Off", L"Aus"},
         {L"NONE", L"KEINE"},
         {L"PRESS A KEY", L"TASTE DRÜCKEN"},
-        {L"No mods beside Luz.asi yet", L"Noch keine Mods neben Luz.asi"},
-        {L"No description yet: a .luz.json manifest beside it can describe it and its settings.",
-         L"Noch keine Beschreibung: Ein .luz.json-Manifest daneben kann sie und ihre Einstellungen beschreiben."},
+        {L"No mods in mods\\Luz yet", L"Noch keine Mods in mods\\Luz"},
+        {L"No description yet: a .luz.json manifest in mods\\Luz can describe it and its settings.",
+         L"Noch keine Beschreibung: Ein .luz.json-Manifest in mods\\Luz kann sie und ihre Einstellungen beschreiben."},
         {L"Switching on now…", L"Wird jetzt eingeschaltet …"},
         {L"Switching off now…", L"Wird jetzt ausgeschaltet …"},
         {L"Switched on: press Insert to load it", L"Eingeschaltet: Einfg lädt es"},
@@ -130,6 +115,7 @@ const std::map<std::wstring, std::wstring>& german() {
         {L"CHANGES APPLIED", L"ÄNDERUNGEN ÜBERNOMMEN"},
         {L"The plugins were reloaded", L"Die Plugins wurden neu geladen"},
         {L"Could not reload the plugins: press Insert", L"Plugins nicht neu geladen: Einfg drücken"},
+        {L"LuzHook always stays on: it loads the plugins", L"LuzHook bleibt immer an: Es lädt die Plugins"},
         {L"The last game did not close normally", L"Das letzte Spiel wurde nicht normal beendet"},
         {L"Undo these changes", L"Rückgängig machen"},
         {L"switches the mods back, writes the old settings", L"schaltet die Mods zurück, schreibt die alten Werte"},
@@ -153,13 +139,17 @@ Screen::Screen(std::wstring dir, std::wstring host, std::wstring self, std::wstr
                std::wstring hostVersion)
     : dir_(std::move(dir)), host_(std::move(host)), self_(std::move(self)), hostName_(std::move(hostName)),
       hostVersion_(std::move(hostVersion)) {
-    luzDir_ = dir_ + L"\\Luz";
+    modsDir_ = dir_.substr(0, dir_.find_last_of(L'\\'));
+    luzDir_ = dir_ + L"\\settings";
     CreateDirectoryW(luzDir_.c_str(), nullptr);
+    using DevFn = BOOL (*)();
+    HMODULE hook = GetModuleHandleW(host_.c_str());
+    if (auto dev = hook ? reinterpret_cast<DevFn>(GetProcAddress(hook, "isDevMode")) : nullptr) devMode_ = dev() != 0;
 
     // Luz's own settings, as a manifest, so they are shown and kept like any mod's.
     Manifest& m = luzManifest_;
     m.info.name = "Luz";
-    m.settingsFile = "Luz.ini";
+    m.settingsFile = "settings\\Luz.ini";
     m.applies = "live";
     auto make = [](SettingType type, const char* label, const char* key, const char* help, const char* def = "") {
         Setting s;
@@ -177,7 +167,7 @@ Screen::Screen(std::wstring dir, std::wstring host, std::wstring self, std::wstr
     general.items.push_back(lang);
     general.items.push_back(make(SettingType::Toggle, "Apply at once", "luz.live",
                                  "Plugins switched, and settings that apply when a plugin loads, take effect at once: "
-                                 "Luz has ViceHook reload the plugins (Luz comes back where it was). Off: they wait "
+                                 "Luz has LuzHook reload the plugins (Luz comes back where it was). Off: they wait "
                                  "until you press Insert.",
                                  "1"));
     general.items.push_back(make(SettingType::Toggle, "Safe start", "luz.safeStart",
@@ -196,9 +186,9 @@ Screen::Screen(std::wstring dir, std::wstring host, std::wstring self, std::wstr
         {"The language of Luz. Automatic follows Windows.", "Die Sprache von Luz. Automatisch folgt Windows."},
         {"Automatic", "Automatisch"},
         {"Apply at once", "Sofort anwenden"},
-        {"Plugins switched, and settings that apply when a plugin loads, take effect at once: Luz has ViceHook reload "
+        {"Plugins switched, and settings that apply when a plugin loads, take effect at once: Luz has LuzHook reload "
          "the plugins (Luz comes back where it was). Off: they wait until you press Insert.",
-         "Geschaltete Plugins und Einstellungen, die beim Laden eines Plugins wirken, gelten sofort: Luz lässt ViceHook "
+         "Geschaltete Plugins und Einstellungen, die beim Laden eines Plugins wirken, gelten sofort: Luz lässt LuzHook "
          "die Plugins neu laden (Luz kommt dahin zurück, wo es war). Aus: Sie warten, bis du Einfg drückst."},
         {"Safe start", "Sicherer Start"},
         {"When a game ends without closing normally (a crash) after you changed mods or settings in Luz, Luz opens at "
@@ -213,7 +203,7 @@ Screen::Screen(std::wstring dir, std::wstring host, std::wstring self, std::wstr
     };
     loadLuzSettings();
 
-    for (const ModFile& f : scanFolder(dir_, host_, self_)) startedOn_[f.name] = f.enabled;
+    for (const ModFile& f : scanMods(dir_, modsDir_, host_, self_)) startedOn_[f.name] = f.enabled;
     profiles_ = loadProfiles(luzDir_ + L"\\profiles.txt");
 
     // Back from a plugin reload that Luz asked for: open again where it was.
@@ -301,12 +291,7 @@ void Screen::onGameClosed() {
 
 void Screen::processExit() { onGameClosed(); }
 
-void Screen::onStop() {
-    if (insertDownAt_ >= 0) {
-        sendKey(VK_INSERT, true);
-        insertDownAt_ = -1;
-    }
-}
+void Screen::onStop() {}
 
 void Screen::drop() { kit_.drop(); }
 
@@ -316,18 +301,19 @@ void Screen::rescan() {
     std::wstring selName = sel_ < static_cast<int>(mods_.size()) ? mods_[sel_].mod.name : L"";
     mods_.clear();
     locked_.clear();
-    for (ModFile& m : scanFolder(dir_, host_, self_)) {
-        if (m.locked) {
+    for (ModFile& m : scanMods(dir_, modsDir_, host_, self_)) {
+        ModRow r;
+        r.mod = m;
+        std::wstring mp = manifestPath(m, dir_);
+        r.hasManifest = !mp.empty() && readManifest(mp, r.manifest, nullptr);
+        // Luz itself, and LuzHook unless it has settings to show (LuzHook.luz.json): counted, not listed.
+        if (m.locked && !(r.hasManifest && !r.manifest.pages.empty() && m.name != self_)) {
             locked_.push_back(m);
             continue;
         }
-        ModRow r;
-        r.mod = m;
-        std::wstring mp = manifestPath(m);
-        r.hasManifest = !mp.empty() && readManifest(mp, r.manifest, nullptr);
         const ManifestInfo& info = r.manifest.info;
         r.name = r.hasManifest && !info.name.empty() ? wide(info.name) : m.stem();
-        r.sub = m.kind == ModKind::HookPlugin ? tr(L"Plugin") : tr(L"Layer mod");
+        r.sub = m.locked ? tr(L"Hook  ·  always on") : m.kind == ModKind::HookPlugin ? tr(L"Plugin") : tr(L"Layer mod");
         if (r.hasManifest && !info.version.empty()) r.sub += L"  ·  " + wide(info.version);
         if (r.hasManifest && !r.manifest.pages.empty()) r.sub += L"  ·  " + tr(L"Settings");
         r.meta = m.name;
@@ -363,18 +349,18 @@ std::string Screen::keyValue(const Manifest& m, int vk) const {
     return vkName(vk);
 }
 
-// Every key a mod, ViceHook or Luz uses, and the pairs of them that clash.
+// Every key a mod, LuzHook or Luz uses, and the pairs of them that clash.
 void Screen::findConflicts() {
     keyUses_.clear();
     conflicts_.clear();
     keyUses_.push_back({VK_INSERT, hostName_, host_, L"Reload plugins", ""});
-    keyUses_.push_back({VK_OEM_3, hostName_, host_, L"Console", ""});
+    if (devMode_) keyUses_.push_back({VK_OEM_3, hostName_, host_, L"Console", ""});
     keyUses_.push_back({openVk_, L"Luz", self_, trm(luzManifest_, "Open Luz"), "keys.open"});
     if (profileVk_) keyUses_.push_back({profileVk_, L"Luz", self_, trm(luzManifest_, "Next profile"), "keys.profile"});
     for (const ModRow& r : mods_) {
         if (!r.mod.enabled || !r.hasManifest) continue;
         const Manifest& m = r.manifest;
-        const std::wstring file = settingsPath(m, r.mod.dir);
+        const std::wstring file = settingsPath(m, dir_);
         std::set<std::string> held;
         for (const luz::Page& p : m.pages)
             for (const Setting& it : p.items) {
@@ -394,7 +380,7 @@ void Screen::findConflicts() {
             if (i == j || keyUses_[i].vk != keyUses_[j].vk) continue;
             const KeyUse &a = keyUses_[i], &b = keyUses_[j];
             if (a.ownerFile == b.ownerFile && a.setting == b.setting && a.what == b.what) continue;
-            // ViceHook's own keys win over everyone's; it is the other side that has to move.
+            // LuzHook's own keys win over everyone's; it is the other side that has to move.
             if (a.ownerFile == host_) continue;
             conflicts_[a.ownerFile].emplace_back(a, b);
         }
@@ -572,17 +558,18 @@ void Screen::saveResume() {
     }
 }
 
-// Has ViceHook reload every plugin: its own export when it has one, else its reload key, Insert.
+// Has LuzHook reload every plugin (Luz too: it comes back where it was, from resume.txt).
 void Screen::reloadNow(double t) {
-    saveResume();
     using ReloadFn = void (*)();
     HMODULE hook = GetModuleHandleW(host_.c_str());
-    if (auto fn = hook ? reinterpret_cast<ReloadFn>(GetProcAddress(hook, "pluginsReload")) : nullptr) {
-        fn();
-    } else {
-        sendKey(VK_INSERT, false);
-        insertDownAt_ = t;
+    auto fn = hook ? reinterpret_cast<ReloadFn>(GetProcAddress(hook, "pluginsReload")) : nullptr;
+    if (!fn) {
+        status_ = tr(L"Could not reload the plugins: press Insert");
+        statusColor_ = red();
+        return;
     }
+    saveResume();
+    fn();
     reloadSentAt_ = t;
 }
 
@@ -656,6 +643,10 @@ void Screen::change(SetRow& r, int dir, double t) {
 
 void Screen::switchMod(ModRow& r, bool on, double t) {
     if (r.mod.enabled == on) return;
+    if (r.mod.locked) {  // LuzHook: it loads every plugin, Luz included
+        r.error = tr(L"LuzHook always stays on: it loads the plugins");
+        return;
+    }
     std::wstring err;
     if (!setEnabled(r.mod, on, &err)) {
         r.error = err.empty() ? tr(L"Could not rename the file") : err;
@@ -671,6 +662,7 @@ void Screen::applyProfile(int i, double t) {
     const Profile& p = profiles_[i];
     int on = 0, off = 0;
     for (ModRow& r : mods_) {
+        if (r.mod.locked) continue;
         const bool want = std::find(p.on.begin(), p.on.end(), r.mod.name) != p.on.end();
         if (r.mod.enabled == want) continue;
         switchMod(r, want, t);
@@ -694,7 +686,7 @@ void Screen::undoCrashed(double t) {
                 std::wstring err;
                 if (setEnabled(r.mod, c.before == "1", &err) && r.mod.kind == ModKind::HookPlugin) scheduleReload(t);
             } else if (r.hasManifest) {
-                const std::wstring file = settingsPath(r.manifest, r.mod.dir);
+                const std::wstring file = settingsPath(r.manifest, dir_);
                 if (!file.empty()) settingSet(r.manifest, file, c.setting, c.before);
                 if (r.manifest.applies == "reload") scheduleReload(t);
             }
@@ -727,7 +719,7 @@ void Screen::openNow(double t) {
     const View v = static_cast<View>(resumeView_);
     if (v == View::ModSettings && sel_ < static_cast<int>(mods_.size()) && mods_[sel_].hasManifest) {
         ModRow& r = mods_[sel_];
-        buildSettings(r.manifest, settingsPath(r.manifest, r.mod.dir), r.mod.name);
+        buildSettings(r.manifest, settingsPath(r.manifest, dir_), r.mod.name);
         view_ = v;
         if (resumeRow_ >= 0 && resumeRow_ < static_cast<int>(rows_.size()) && selectable(rows_[resumeRow_]))
             setSel_ = resumeRow_;
@@ -755,7 +747,7 @@ void Screen::onKey(Key k, int vk, double t) {
         for (int i = 0; i < static_cast<int>(profiles_.size()) && active < 0; i++) {
             std::set<std::wstring> want(profiles_[i].on.begin(), profiles_[i].on.end()), have;
             for (const ModRow& r : mods_)
-                if (r.mod.enabled) have.insert(r.mod.name);
+                if (r.mod.enabled && !r.mod.locked) have.insert(r.mod.name);
             if (want == have) active = i;
         }
         applyProfile((active + 1) % static_cast<int>(profiles_.size()), t);
@@ -780,7 +772,7 @@ void Screen::onKey(Key k, int vk, double t) {
         case Key::Right:
             if (r && r->hasManifest && !r->manifest.pages.empty()) {
                 showView(View::ModSettings, t, 1);
-                buildSettings(r->manifest, settingsPath(r->manifest, r->mod.dir), r->mod.name);
+                buildSettings(r->manifest, settingsPath(r->manifest, dir_), r->mod.name);
                 setSel_ = 0;
                 while (setSel_ < static_cast<int>(rows_.size()) && !selectable(rows_[setSel_])) setSel_++;
             }
@@ -844,7 +836,7 @@ void Screen::onKey(Key k, int vk, double t) {
             Profile p;
             p.name = name;
             for (const ModRow& m : mods_)
-                if (m.mod.enabled) p.on.push_back(m.mod.name);
+                if (m.mod.enabled && !m.mod.locked) p.on.push_back(m.mod.name);
             profiles_.push_back(p);
             const bool ok = saveProfiles(luzDir_ + L"\\profiles.txt", profiles_);
             buildProfiles();
@@ -911,15 +903,11 @@ void Screen::tick(double t) {
         for (auto& [k, vk] : keys) onKey(k, vk, t);
     }
     // Apply: a plugin switched, or a setting a plugin reads when it loads.
-    if (reloadAt_ >= 0 && t >= reloadAt_ && !capturing_ && gameInFront()) {
+    if (reloadAt_ >= 0 && t >= reloadAt_ && !capturing_) {
         reloadAt_ = -1;
         reloadNow(t);
     }
-    if (insertDownAt_ >= 0 && t - insertDownAt_ > 0.15) {
-        sendKey(VK_INSERT, true);
-        insertDownAt_ = -1;
-    }
-    // Still here a while after asking: ViceHook did not reload (no focus, or an older one).
+    // Still here a while after asking: LuzHook did not reload (the game's script thread is not ticking).
     if (reloadSentAt_ >= 0 && t - reloadSentAt_ > 3) {
         reloadSentAt_ = -1;
         DeleteFileW((luzDir_ + L"\\resume.txt").c_str());
@@ -1010,7 +998,7 @@ void Screen::paintCard(Gfx& g, float w, float h, double t, double dt) {
 
     if (mods) {
         if (mods_.empty())
-            kit_.textMid(g, tr(L"No mods beside Luz.asi yet"), font(kUi, 26 * s), x0, top + 40 * s, white(0.55f));
+            kit_.textMid(g, tr(L"No mods in mods\\Luz yet"), font(kUi, 26 * s), x0, top + 40 * s, white(0.55f));
         for (size_t i = 0; i < mods_.size(); i++) {
             ModRow& r = mods_[i];
             r.knob = approach(r.knob, r.mod.enabled ? 1.f : 0.f, dt, 18);
@@ -1040,7 +1028,7 @@ void Screen::paintCard(Gfx& g, float w, float h, double t, double dt) {
         // The profile that matches the mods that are on now.
         std::set<std::wstring> have;
         for (const ModRow& m : mods_)
-            if (m.mod.enabled) have.insert(m.mod.name);
+            if (m.mod.enabled && !m.mod.locked) have.insert(m.mod.name);
         for (size_t i = 0; i < rows_.size(); i++) {
             SetRow& r = rows_[i];
             const float y = top + geo[i].y - scroll, rh = geo[i].h, cy = y + rh / 2;
@@ -1144,7 +1132,7 @@ void Screen::paintCard(Gfx& g, float w, float h, double t, double dt) {
         title = upper(cur->name);
         meta = cur->meta;
         body = !cur->desc.empty() ? cur->desc
-                                  : tr(L"No description yet: a .luz.json manifest beside it can describe it and its settings.");
+                                  : tr(L"No description yet: a .luz.json manifest in mods\\Luz can describe it and its settings.");
         if (!cur->error.empty()) {
             status = cur->error;
             statusC = red();

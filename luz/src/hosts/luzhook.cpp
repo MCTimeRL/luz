@@ -1,14 +1,14 @@
-#include "hosts/vicehook.h"
+#include "hosts/luzhook.h"
 
 #include <type_traits>
 
-namespace luz::vh {
+namespace luz::hook {
 
 const Api* bind(const char** missing) {
     static Api api;
     HMODULE m = GetModuleHandleW(kHostFile);
     if (!m) {
-        if (missing) *missing = "ViceHook.dll";
+        if (missing) *missing = "LuzHook.dll";
         return nullptr;
     }
     bool ok = true;
@@ -30,15 +30,14 @@ const Api* bind(const char** missing) {
     get(api.showNotification, "showNotification");
     get(api.logLine, "logLine");
     get(api.getHookVersion, "getHookVersion");
-    auto optional = [&](auto& fn, const char* name) {
-        fn = reinterpret_cast<std::remove_reference_t<decltype(fn)>>(GetProcAddress(m, name));
-    };
-    optional(api.nativeInit, "nativeInit");
-    optional(api.nativePush64, "nativePush64");
-    optional(api.nativeCall, "nativeCall");
-    optional(api.addStoryCash, "addStoryCash");
-    optional(api.blockGameKey, "blockGameKey");
+    get(api.nativeInit, "nativeInit");
+    get(api.nativePush64, "nativePush64");
+    get(api.nativeCall, "nativeCall");
+    get(api.addStoryCash, "addStoryCash");
+    get(api.blockGameKey, "blockGameKey");
+    get(api.pluginsReload, "pluginsReload");
+    get(api.isDevMode, "isDevMode");
     return ok ? &api : nullptr;
 }
 
-}  // namespace luz::vh
+}  // namespace luz::hook

@@ -13,10 +13,12 @@ void lhLog(const char* fmt, ...) {
     printf("\n");
 }
 
-const std::wstring& lhDir() {
+const std::wstring& lhHome() {
     static std::wstring d = L".";
     return d;
 }
+const std::wstring& lhDevDir() { return lhHome(); }
+bool lhDev() { return true; }
 
 int wmain(int argc, wchar_t** argv) {
     if (argc < 3) { fprintf(stderr, "usage: overlaytest <image> <out.png>\n"); return 2; }

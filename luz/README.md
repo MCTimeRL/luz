@@ -1,22 +1,13 @@
-# Luz: an in-game mod manager for GTA VI
+# Luz and LuzMenu: the Luz family's plugins
 
-Luz is a mod manager that runs inside the game: **F3** opens a list of your mods, switches them on and off, and shows
-their settings, without leaving the game. *Luz* is Spanish for light: a mod is a switch, on or off.
+Two LuzHook plugins in `mods\Luz`, on one look (luzui: a card of night-blue glass on the right of the screen, Luz's
+pink, the neon "luz"). Only one card is open at a time; opening one closes the other. *Luz* is Spanish for light.
 
-It runs as a plugin of [ViceHook](https://github.com/0x000NULL/vicehook) (the script hook for GTA VI story mode),
-and is built so that other hooks can be added later. Offline story mode only.
+![Luz: the mods and their settings, drawn by Luz's own renderer (tests/uishot.cpp)](docs/luz-ingame-render.png)
 
-> **Status: phase 4.** F3 opens Luz: the mods in the folder (ViceHook plugins and the layer's DLLs), each with its
-> switch, and their settings from manifests, applied at once; profiles; key conflicts; a safe start after a crash; in
-> English and German. See the roadmap.
+## Luz: the mod manager (F3)
 
-![Luz: the mods and ViceMenu's settings, drawn by Luz's own renderer (tests/uishot.cpp)](docs/luz-ingame-render.png)
-
-## The look
-
-A card of night-blue glass on the right of the screen, with Luz's pink: the neon "luz" over it stutters on as it
-opens, and a mod that is on has its colour lit. The chosen row is a band of white; settings are switches, choices
-(‹ value 2 / 3 ›), sliders and key caps; under the list, what the chosen row is and when a change applies.
+F3 opens a list of your mods: switch them on and off, and change their settings, without leaving the game.
 
 Three tabs: **Mods**, **Profiles** and **Luz** (its own settings: language, keys, apply at once, safe start).
 
@@ -31,65 +22,49 @@ Three tabs: **Mods**, **Profiles** and **Luz** (its own settings: language, keys
 | F3 (Luz tab) | open and close | open and close | open and close |
 | F7 (Luz tab) | the next profile, from anywhere in the game, with Luz closed | | |
 
-Luz draws this itself (Direct2D on a DirectComposition swap chain, in a click-through window over the game, on a
-thread of its own), so it needs nothing from the hook's overlay.
+### The mods it knows
 
-## Install
-
-1. Have ViceHook working in your layer's mods folder (VODKA: `<vodka.exe folder>\mods`; larp, VIctory: see
-   ViceHook's README, "Other layers").
-2. Copy `Luz.asi` into that same folder.
-3. In game, press **F3**.
-
-To uninstall, delete `Luz.asi`.
-
-## How it works
-
-Luz knows two kinds of mods in the folder:
-
-| Kind | Files | Switched |
+| Kind | Where | Switched |
 |---|---|---|
-| Plugin | `.asi`, loaded by ViceHook | at once: Luz has ViceHook reload the plugins (Luz comes back where it was) |
-| Layer DLL | `.dll`, loaded by the layer before the game starts | at the next start |
+| Plugin | `.asi` in `mods\Luz`, loaded by LuzHook | at once: Luz has LuzHook reload the plugins (Luz comes back where it was) |
+| Layer DLL | `.dll` in `mods`, loaded by the layer before the game starts | at the next start |
+| LuzHook | `mods\LuzHook.dll` | always on; its settings (dev mode) are in its row |
 
-A mod is switched off by renaming it to `.off` (`ViceMenu.asi` -> `ViceMenu.asi.off`): hooks and layers only load
-`.asi` and `.dll`, so nothing else about the mod changes, and switching it back on is renaming it back. `ViceHook.dll`
-and `Luz.asi` are never switched off from Luz.
+A mod is switched off by renaming it to `.off` (`LuzMenu.asi` -> `LuzMenu.asi.off`): hooks and layers only load `.asi`
+and `.dll`, so nothing else about the mod changes, and switching it back on is renaming it back.
 
 ### Applying at once
 
 A plugin switched on or off, or a setting with `"applies": "reload"`, is applied about a second after the last change:
-Luz has ViceHook reload every plugin, through a `pluginsReload` export when ViceHook has one (proposed upstream,
-[docs/vicehook-issue-plugin-api.md](docs/vicehook-issue-plugin-api.md)), else by pressing its reload key, Insert, for
-it. Luz is reloaded too and opens again where it was. A mod that reads its settings file again by itself declares
-`"applies": "live"` (ViceMenu does, from the build that watches `ViceMenu.ini`). Layer DLLs and `"restart"` settings
-wait for the next game start, and Luz says so. "Apply at once" in the Luz tab turns the reloading off.
+Luz asks LuzHook to reload every plugin (`pluginsReload`), and is reloaded too, opening again where it was. A mod that
+reads its settings file again by itself declares `"applies": "live"` (LuzMenu does). Layer DLLs and `"restart"`
+settings wait for the next game start, and Luz says so. "Apply at once" in the Luz tab turns the reloading off; Insert
+then applies.
 
 ### Key conflicts
 
-Luz knows every key in use: ViceHook's (Insert, \`), its own, and those in each manifest (key settings with their
-current value, and fixed hotkeys). Two mods that are on with the same key are marked in the list, at the key in the
-settings, and under it in the details.
+Luz knows every key in use: LuzHook's (Insert, and \` in dev mode), its own, and those in each manifest (key settings
+with their current value, and fixed hotkeys). Two mods that are on with the same key are marked in the list, at the
+key in the settings, and under it in the details.
 
 ### Profiles and safe start
 
-A profile is which mods are on (`Luz\profiles.txt`, one line each: `Story=ViceMenu.asi,worldsmith.dll`). Every change
-made in Luz is noted in `Luz\session.txt` until the game closes normally; after a game that did not (a crash, or
-ended from outside), Luz opens at the next start and offers to undo those changes.
+A profile is which mods are on (`settings\profiles.txt`, one line each: `Story=LuzMenu.asi,worldsmith.dll`). Every
+change made in Luz is noted in `settings\session.txt` until the game closes normally; after a game that did not (a
+crash, or ended from outside), Luz opens at the next start and offers to undo those changes.
 
 ### Manifests
 
-A mod can come with `<mod>.luz.json` beside it: its name, author, version, hotkeys, and the settings Luz shows for
+A mod can come with `<mod>.luz.json` in `mods\Luz`: its name, author, version, hotkeys, and the settings Luz shows for
 it, each one bound to a key in the settings file the mod already reads (an INI file, or key=value lines), and
-translations of its texts. A mod needs no code for it, and a manifest can be written for a mod by anyone. The format is
-[manifests/luz.schema.json](manifests/luz.schema.json) (draft), with [ViceMenu](manifests/ViceMenu.luz.json) and
-[worldsmith](manifests/worldsmith.luz.json) as examples.
+translations of its texts. A mod needs no code for it, and anyone can write a manifest for a mod. The format is
+[manifests/luz.schema.json](manifests/luz.schema.json); [LuzHook](manifests/LuzHook.luz.json),
+[LuzMenu](manifests/LuzMenu.luz.json) and [worldsmith](manifests/worldsmith.luz.json) are examples.
 
-## LuzMenu: the trainer
+## LuzMenu: the trainer (F2)
 
-`LuzMenu.asi` is the Luz family's trainer, a plugin of its own beside Luz: **F2** opens the same card with the game's
-features instead of mods. Only one card is open at a time; opening one closes the other. LuzMenu runs without Luz, and
-beside ViceMenu.
+The same card with the game's features instead of mods. It replaces ViceHook's ViceMenu, tab by tab
+([docs/luzmenu-konzept.md](docs/luzmenu-konzept.md)).
 
 - **Live status** at the top: who you play, health, wanted stars, cash.
 - **Player** tab: Protection (Invincible, Heal, Stay on your feet, Invisible), Police (Never wanted, the wanted level as
@@ -98,43 +73,20 @@ beside ViceMenu.
   Under the list, what the chosen row does, with a preview (the stars, the run speed, the cash before and after); a
   pink dot marks what is on, an amber one a side effect.
 - **Settings** tab: language, restore at start, the key.
-- Settings and switches live in `LuzMenu\LuzMenu.ini`, read again when it changes, so Luz can show and change them
-  ([manifests/LuzMenu.luz.json](manifests/LuzMenu.luz.json)).
+- Settings and switches live in `settings\LuzMenu.ini`, read again when it changes, so Luz can show and change them.
 
-It uses the natives ViceMenu uses (tested there under VIctory, larp and VODKA); LuzMenu itself has not been run in game
-yet. Its script fiber is the only place that calls the game; the card only sets what it wants and reads a snapshot.
-The plan and what is still open: [docs/luzmenu-konzept.md](docs/luzmenu-konzept.md).
+It uses the natives ViceHook's ViceMenu used (tested there under VIctory, larp and VODKA). Its script fiber is the only
+place that calls the game; the card only sets what it wants and reads a snapshot.
 
-## Roadmap
+## Code
 
-| Phase | What |
+| Folder | What |
 |---|---|
-| 0 | Project, core (mods folder, on/off by rename), F3 list (read only), manifest draft, proposal to ViceHook |
-| 1 | Switching mods on and off from the list |
-| 2 | Settings from manifests, written to the mod's settings file; manifests for common mods |
-| 3 | Applying at once (plugin reload); one plugin at a time once ViceHook has the exports for it (proposed upstream) |
-| 4 | Profiles, key conflicts, a safe start after a crash, German; next: an SDK header for live settings |
-| 5 | More hooks, releases |
+| `src/core` | luzcore: mods, manifests, settings files, profiles, safe start. No game, no window; `tests/coretest.cpp` |
+| `src/ui` | luzui: the renderer (Direct2D on a DirectComposition swap chain, in a click-through window over the game, on a thread of its own), the neon, the card's kit; Luz's screen |
+| `src/menu` | LuzMenu's card and its game side (`game.cpp`, on the script fiber) |
+| `src/hosts` | LuzHook's exports, bound at run time |
+| `src/plugin` | `Luz.asi` and `LuzMenu.asi` |
+| `tests` | `coretest`, and `uishot` / `menushot`: each card drawn off screen into PNGs |
 
-## Building
-
-Visual Studio 2022 (Desktop C++) and CMake 3.21 or newer:
-
-```
-cmake -S . -B build -G "Visual Studio 17 2022" -A x64
-cmake --build build --config Release
-build\Release\coretest.exe
-build\Release\uishot.exe <background.png> build\shot
-build\Release\menushot.exe <background.png> build\menu
-```
-
-`uishot` draws the screen with its real code, off screen, into PNGs: just opened, lit, and after switching a mod.
-`menushot` does the same for LuzMenu over a made-up game, and checks what its keys do.
-
-The card is `luzui` (`src/ui`: renderer, neon signs, style, `Kit`), shared by both plugins. `Luz.asi` and
-`LuzMenu.asi` look ViceHook's exports up at run time, so building needs no ViceHook SDK; LuzMenu's natives come from
-ViceHook's `natives.h` (`third_party/vicehook-sdk`).
-
-## Licence
-
-MIT, see [LICENSE](LICENSE). Not affiliated with Rockstar Games, Take-Two, ViceHook or any layer.
+Built with LuzHook (see its README); `tools\test.ps1` runs every test.

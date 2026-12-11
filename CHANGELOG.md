@@ -1,128 +1,39 @@
 # Changelog
 
-## 0.9.0 (unreleased)
+## LuzHook 0.1.0 (2026-12-12)
 
-Lua mods, a mod template, and Garage, the first mod made from it.
+The Luz family in one repository and one build: LuzHook, Luz 0.4 and LuzMenu 0.1. Not run in game yet as a whole.
 
-- **Lua mods.** ViceMenu runs Lua 5.4 mods: each `scripts\<mod>\main.lua` beside ViceMenu.asi, loaded at start.
-  - **Menu:** ViceMenu > Lua mods lists them and opens their pages. **Reload Lua mods** (an item, and so a hotkey)
-    loads them all again without a restart.
-  - **What a mod can do:** call natives by their natives.h name (only those), add pages and items, bind hotkeys, run
-    code each frame, read and write files in its own folder, spawn vehicles, peds and objects, look up models, and
-    read or put vehicle parts.
-  - **The full API** is in `docs/lua-api.md`.
-- **Sandbox.**
-  - A mod has no `io`, no `os.execute`, `package`, `require` or `debug`, and no bytecode `load`.
-  - Its files must be plain names in its own folder.
-  - A mod that errors, loops endlessly (50 million instructions per call) or passes 64 MB is turned off alone. The
-    log gets the file, the line and a traceback.
-  - A manifest's `min_vicehook` keeps a mod from an older ViceHook.
-- **Lua 5.4.7 rather than LuaJIT:** model keys are 64-bit, and LuaJIT's numbers can't hold them.
-  - It is built from source into ViceMenu.asi, and there is nothing to install.
-  - The build also makes a stock `lua.exe`, for testing mods offline.
-- **`template-lua/`:** a mod to start from, ready to be its own repo. It has:
-  - a manifest;
-  - one page, one hotkey and one saved value;
-  - `tools/fake-game.lua`, the whole API without the game, for tests with stock Lua;
-  - a test runner;
-  - `tools/package.ps1`, which makes a zip the installer takes.
-- **`examples/garage/`: Garage 1.0.0**, made from the template with only the public API.
-  - Save the vehicle you are in by name (its model and parts), with no limit.
-  - The Garage page spawns, renames, deletes and marks a favourite. F9 spawns the favourite.
-  - **Keep my last car:** the vehicle you last got out of comes back where you left it after a restart.
-  - A missing model is skipped with a message and kept.
-  - The save file has a version, and older formats load.
-  - What it can't save (colours it didn't set, extras, liveries) is in `docs/research/garage.md`, with the reason.
-- **Installer:** `install.bat -Mod <zip>` installs a Lua mod zip into every mods folder. Files the mod saved are kept.
-- **ViceMenu:** parts put on through the Performance page are now remembered for the vehicle, as Looks are. This is
-  what `vh.vehicle_parts` returns.
-- **ViceMenu.ini:** unchanged. 0.6 to 0.8 files work as they are.
-- **Tests:**
-  - `luatest` covers the plugin without the game: load, reload, a failing mod turned off alone, the sandbox and the
-    limits.
-  - The template's and Garage's own tests run in CI with the built `lua.exe`.
+**LuzHook**, from ViceHook 0.9.0 (Ethan Aldrich, MIT), with only what the Luz family needs:
 
-## 0.8.0 (unreleased)
+- **Kept:** finding the game under every layer, native binding by id, plugin scripts on the game's script thread,
+  keyboard and pads (XInput and the layer's SDL 3 pads), input blocking, the overlay, spawning, giving weapons, the
+  story cash cheat, the story flow, the engine patterns, hot reload, the NativeDB and LuzMenu's lists (`data/lists`).
+- **New:**
+  - Plugins live in `mods\Luz`, settings in `mods\Luz\settings`, the log in `mods\Luz`. The layer loads only what is in
+    `mods` itself, so a plugin never loads twice.
+  - `pluginsReload`, `getPluginCount` and `getPluginInfo`: a plugin (Luz) reloads the plugins and sees which loaded and
+    why one did not.
+  - `getHomePath` and `isDevMode`.
+  - **Dev mode** (`settings\LuzHook.ini` `dev=1`, or Luz > LuzHook): the native console (\`) and the native tracer, their
+    files in `mods\Luz\dev`. Off for players.
+  - LuzHook steps aside when `ViceHook.dll` is loaded too (both would hook the same tick), and says so in the log.
+  - SDK names of its own: `LH_API`, `LH_BLOCK_*`, `LhPad`, `lh::invoke`. `nativecaller.h` also serves plugins that bind
+    the exports at run time (`LUZHOOK_RUNTIME`, `lh::g_native`).
+  - `tools/install.ps1`: installs into a layer's mods folder and moves ViceHook, ViceMenu and the files of Luz from
+    before `mods\Luz` aside; `tools/test.ps1`: every offline check, as CI runs them.
+- **Left out:** the Lua mod loader, its template and Garage; ViceMenu (LuzMenu takes its place) and its zh-CN texts and
+  update check; ViceHook's installer, release tooling and branding.
 
-Teleport lists, a prop editor, performance parts.
+**Luz 0.4** (the mod manager, F3):
 
-- **Saved positions.** Teleport → Saved positions: as many as you like, each with a name you type (or saved at once as
-  "Position N"); go to one or forget it. They are kept in `ViceMenu.ini` under `[teleports]` (`N=x y z heading name`)
-  and read at start. A 0.7 ini's three `[positions]` slots become "Position 1".."Position 3", and hotkeys on the old
-  slot items follow them.
-- **Landmarks.** Teleport → Landmarks: 149 places by name, the start points of the story's missions, read from the
-  game's script data (build 1.0.2.1; `tools/landmarks.py` writes `menu/landmarks.h`). They are reached the way the
-  waypoint is: held above, then lowered onto the ground once it loads.
-- **Prop editor.** Spawn → Prop editor lists the props spawned through ViceMenu. Pick one and move it along the map's
-  axes or turn, tilt and roll it in steps you choose; it is frozen where you put it. Level it, delete it, or delete
-  them all. Save every prop as a named set (`ViceMenu props\<name>.txt`, `0xMODEL x y z pitch roll yaw` per line) and
-  load a set back; only props in the spawn list are loaded.
-- **Performance parts.** Vehicle → Performance parts: engine, transmission, brakes and suspension, the slots of the
-  game's part catalogue that hold them (`tools/perflist.py` writes `menu/perflist.h`), numbered. What each part does
-  has not been tried in game yet: `docs/research/performance-parts.md`.
-- **Player model: research only.** `SET_PLAYER_MODEL` is the native for it, and its handler takes a full 64-bit
-  model key, but it has not been called in game, so there is no Change model page yet:
-  `docs/research/player-model.md` lists what is still unknown and how to confirm it.
-- Menu steppers: an item that Left / Right acts on (shown `< >`).
-- **ViceMenu.ini read live.** Changed by something else while the game runs (a mod manager, or by hand), it is read
-  again within half a second and what changed acts as if set in the menu; ViceMenu's own writes are skipped.
-- **Fixed: the story flow, Story page and cash were off under VIctory** with 0.7.0's byte patterns: VIctory rewrites
-  the `mov rcx, gs:[0x58]` in `script_call`'s first bytes, so that pattern found nothing. Those 9 bytes are wildcards
-  now; all 6 patterns resolve under VIctory and larp (seen in game 2026-12-11).
-- The rotation natives take radians: the prop editor turns in degrees on screen and in set files, and converts.
-- For plugins: `pluginsReload()` reloads every plugin as Insert does, from any thread; `getPluginCount()` and
-  `getPluginInfo()` list the `.asi` files of the last load, each with 0 or the Windows error that kept it from
-  loading.
-- Run in game 2026-12-11 under VIctory and larp: the self-test's 0.8 steps all pass.
-- Tests: `settingstest` checks the `[teleports]` and prop set formats (written and read back, damaged lines, a 0.7
-  ini's positions, 500 positions, names). The in-game self-test saves and goes to a position, teleports to a landmark,
-  and moves, saves, deletes and reloads a prop.
-- `settingstest` reports its clipboard check as skipped, not failed, when Windows refuses the clipboard (a locked
-  desktop does this); it still runs everywhere else.
+- Lists the plugins in `mods\Luz` and the layer DLLs in `mods`, with every manifest in `mods\Luz`.
+- LuzHook has a row of its own: always on, its settings (dev mode) from `LuzHook.luz.json`.
+- Applies at once through `pluginsReload`; no Insert key press any more.
+- Its files in `mods\Luz\settings` (Luz.ini, profiles.txt, session.txt).
 
-## 0.7.0 (unreleased)
+**LuzMenu 0.1** (the trainer, F2): Player and Settings tabs, `settings\LuzMenu.ini` read live; natives through
+LuzHook's `natives.h`.
 
-Easier to use: no numpad needed, an installer, hotkeys, and a page for bug reports.
-
-- **No numpad needed.** Every menu key now has a second key: the arrows move and change values, Enter selects,
-  Backspace goes back, End adds a favourite, Home sets a hotkey. The numpad keys work as before. While the menu is
-  open its keys are kept from the game (the numpad keys, the arrows, Enter, Backspace, End, Home: through
-  ViceHook's new `blockGameKey`); every other key still reaches the game, and once the menu is closed the game gets
-  them all again.
-- **Keys page.** Change any menu key in game: select it, press the new key. Keys already in use are refused with the
-  reason. The change is written to `ViceMenu.ini`.
-- **NumLock reminder.** While NumLock is off and a numpad key is a menu key, the menu says so (with NumLock off the
-  numpad sends the arrows, and Num 0 sends Insert, ViceHook's plugin reload).
-- **Hotkeys.** Give any toggle or action a key that works while the menu is closed (Num / or Home on the item, then
-  the key): god mode on F5, Repair and clean on F6, a spawn on F7. Kept in `ViceMenu.ini` under `[hotkeys]`; a key
-  that is a menu key or another hotkey is refused. Keys → Hotkeys lists and removes them.
-- **install.bat** in the release zip. It finds the mods folder of each installed layer (VIctory, darner, larp,
-  VODKA), copies `ViceHook.dll` and `ViceMenu.asi` there over an older ViceHook, keeps `ViceMenu.ini` and other mods,
-  skips layers that aren't installed, and lists the folders it changed. `-DryRun` only says what it would do.
-- **Update check asked once.** With no `checkUpdates` line in `ViceMenu.ini`, opening the menu asks "Check for new
-  versions at start?" (Yes / No) once; the answer is kept. Checks stay off until you say yes. A 0.6 ini's
-  `checkUpdates=0` counts as an answer, so it isn't asked.
-- **About page.** The ViceHook version, game build, the layer found, natives bound and the log's path, and **Copy for
-  bug report**, which puts them on the clipboard as plain text.
-- For plugins: `blockGameKey(vk)`, `getNativeCount()`, `getLayerName()`, `getLogPath()`.
-- Old `ViceMenu.ini` files work unchanged: the 0.6 keys stay as they were and the new second keys take their defaults.
-- About's long lines (the layer, the log's path) wrap to the menu's panel.
-- **No fixed addresses.** The engine functions and globals that aren't natives (pin, unpin, script_call, newobj and
-  the GC heap pointers, used by spawning, console pin, the flow commands and story cash) are found by byte pattern
-  when the game is found, instead of at addresses of build 1.0.2.1. A pattern that doesn't match exactly once turns
-  its features off with the reason in `ViceHook.log`; About shows how many resolved. Each was checked against the
-  1.0.2.1 exe: one match, at the old address. The flow commands still need build 1.0.2.1 for the script programs'
-  layout. For plugins: `getPatterns()`.
-
-Tested: run in game on 2026-12-11 under VIctory and larp dd35cab, installed by `install.ps1`; ViceMenu's self-test
-passed in full under both (Keys page to the ini, F5 hotkey with the menu closed, update question once, About, Copy
-for bug report to the clipboard, the keys kept from the game). Not run with real key presses: a key held while the
-menu is open, and a real NumLock change.
-
-## Earlier versions
-
-- 0.6.1 (2026-12-11): 475 named rims; give a whole weapon category or every weapon. [Notes](docs/release-notes/0.6.1.md)
-- 0.6.0 (2026-12-10): saved settings, spawn search, favourites, garage, Story page, single weapons, zh-CN, the
-  update check, SDL pads under larp, and the waypoint crash under larp (#9) fixed. [Notes](docs/release-notes/0.6.0.md)
-- Before 0.6.0: [GitHub releases](https://github.com/0x000NULL/vicehook/releases) and the
-  [project page's changelog](https://projects.ethanaldrich.net/vicehook/).
+ViceHook's own history up to 0.9.0 is in this repository's git history and at
+[github.com/0x000NULL/vicehook](https://github.com/0x000NULL/vicehook/blob/main/CHANGELOG.md).

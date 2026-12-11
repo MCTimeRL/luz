@@ -1,4 +1,4 @@
-// Key names as ViceHook's plugins write them in their INI files ("F4", "NUMPAD8", "MULTIPLY"; ViceMenu's
+// Key names as LuzHook's plugins write them in their INI files ("F4", "NUMPAD8", "MULTIPLY"; ViceMenu's
 // menu/settings.h), and as Luz shows them ("Num 8").
 #pragma once
 #include <windows.h>

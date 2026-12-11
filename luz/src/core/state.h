@@ -6,7 +6,7 @@
 
 namespace luz {
 
-// ---- Profiles: profiles.txt, one line per profile: name=ViceMenu.asi,worldsmith.dll -----------------------------
+// ---- Profiles: profiles.txt, one line per profile: name=LuzMenu.asi,worldsmith.dll -----------------------------
 
 struct Profile {
     std::wstring name;

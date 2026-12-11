@@ -1,0 +1,34 @@
+{
+  "$schema": "luz.schema.json",
+  "luz": 1,
+  "name": "LuzHook",
+  "author": "acuteflower",
+  "version": "0.1",
+  "description": "The hook under the Luz family: runs the plugins in mods\\Luz on the game's script thread. Always on.",
+  "settingsFile": "settings\\LuzHook.ini",
+  "settingsFormat": "keyvalue",
+  "applies": "restart",
+  "hotkeys": [
+    { "key": "INSERT", "what": "Reload plugins" }
+  ],
+  "pages": [
+    {
+      "title": "Developer",
+      "items": [
+        {
+          "type": "toggle", "label": "Dev mode", "setting": "dev", "default": "0",
+          "help": "The native console (` opens it) and the native tracer, for finding new features. Their files go to mods\\Luz\\dev. Takes effect at the next game start."
+        }
+      ]
+    }
+  ],
+  "i18n": {
+    "de": {
+      "The hook under the Luz family: runs the plugins in mods\\Luz on the game's script thread. Always on.": "Der Hook unter der Luz-Familie: führt die Plugins in mods\\Luz im Skript-Thread des Spiels aus. Immer an.",
+      "Reload plugins": "Plugins neu laden",
+      "Developer": "Entwickler",
+      "Dev mode": "Entwicklermodus",
+      "The native console (` opens it) and the native tracer, for finding new features. Their files go to mods\\Luz\\dev. Takes effect at the next game start.": "Die Native-Konsole (` öffnet sie) und der Native-Tracer, um neue Funktionen zu finden. Ihre Dateien landen in mods\\Luz\\dev. Gilt ab dem nächsten Spielstart."
+    }
+  }
+}

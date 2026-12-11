@@ -59,8 +59,8 @@ int wmain(int argc, wchar_t** argv) {
     GetTempPathW(MAX_PATH, temp);
     const std::wstring dir = std::wstring(temp) + L"luz-menushot";
     CreateDirectoryW(dir.c_str(), nullptr);
-    CreateDirectoryW((dir + L"\\LuzMenu").c_str(), nullptr);
-    const std::wstring ini = dir + L"\\LuzMenu\\LuzMenu.ini";
+    CreateDirectoryW((dir + L"\\settings").c_str(), nullptr);
+    const std::wstring ini = dir + L"\\settings\\LuzMenu.ini";
     DeleteFileW(ini.c_str());
     luz::iniSet(ini, "luzmenu.language", lang);
     luz::iniSet(ini, "player.stamina", "1");  // restored at start
@@ -117,7 +117,7 @@ int wmain(int argc, wchar_t** argv) {
         wprintf(L"%s: %s\n", ok ? L"pass" : L"FAIL", what);
         failed += !ok;
     };
-    luz::menu::MenuScreen screen(dir, L"ViceHook", L"0.7.0", &shared);
+    luz::menu::MenuScreen screen(dir, L"LuzHook", L"0.1.0", &shared);
     check(shared.want[luz::menu::kStamina] == 1 && shared.want[luz::menu::kFreeze] == 0,
           L"start: stamina restored from LuzMenu.ini, hold in place never");
     luz::ui::Gfx g{d2d.Get(), dc.Get(), dw.Get()};

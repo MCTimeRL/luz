@@ -39,7 +39,7 @@ change (searched: `*PLAYER_MODEL*`, `*PED_MODEL*`, `CHANGE_PLAYER*`, `*SWAP*`, `
 ## The ped list
 
 The spawn list's peds come from vicerpf's name list (`tools/spawnlist.py`, `PED_GROUPS`). They include the two leads,
-`player_story000_00` and `player_story000_01` (`menu/spawnlist.h:15303-15304`, group "Leads"), and 1,030 other peds
+`player_story000_00` and `player_story000_01` (`data/lists/spawnlist.h:15303-15304`, group "Leads"), and 1,030 other peds
 (ambient, service, gangs, story characters). A "Change model" page would offer these with `SET_PLAYER_MODEL(index, key,
 flag)`.
 

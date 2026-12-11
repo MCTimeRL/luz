@@ -21,7 +21,7 @@ enum class Key { Open, Up, Down, Left, Right, Select, Back, Capture, TabPrev, Ta
 
 class MenuScreen final : public ui::Painter {
 public:
-    // DIR: the mods folder (LuzMenu keeps LuzMenu\LuzMenu.ini there). HOST_VERSION: "0.7.0" or "".
+    // DIR: mods\Luz (LuzMenu keeps settings\LuzMenu.ini there). HOST_VERSION: "0.1.0" or "".
     MenuScreen(std::wstring dir, std::wstring hostName, std::wstring hostVersion, Shared* shared);
 
     // From the keyboard handler: any thread.

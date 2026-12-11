@@ -1,7 +1,7 @@
-// Luz.asi: the in-game mod manager, as a ViceHook plugin.
+// Luz.asi: the in-game mod manager, a LuzHook plugin (mods\Luz\Luz.asi).
 //
 // F3 opens Luz (src/ui/screen.h): the mods beside Luz.asi, Num 5 switches one, Num 6 opens its settings (from its
-// manifest, written to its settings file); Num 7 / 9 switch to profiles and Luz's own settings. Luz draws in a window and on a thread of its own (src/ui/overlay.h); from ViceHook it takes only
+// manifest, written to its settings file); Num 7 / 9 switch to profiles and Luz's own settings. Luz draws in a window and on a thread of its own (src/ui/overlay.h); from LuzHook it takes only
 // the keys, the blocking of the game's input while open, and its script, whose end tells Luz it is being unloaded.
 #include <windows.h>
 
@@ -9,13 +9,13 @@
 #include <memory>
 #include <string>
 
-#include "hosts/vicehook.h"
+#include "hosts/luzhook.h"
 #include "ui/overlay.h"
 #include "ui/screen.h"
 
 namespace {
 
-const luz::vh::Api* vh;
+const luz::hook::Api* vh;
 HMODULE g_module;
 std::unique_ptr<luz::ui::Screen> g_screen;
 DWORD g_fls = FLS_OUT_OF_INDEXES;
@@ -26,7 +26,7 @@ std::wstring modulePath() {
     return std::wstring(p, n);
 }
 
-// ViceHook deletes a plugin's script fibers before it frees the plugin (src/core.cpp, reloadPlugins): the fiber's
+// LuzHook deletes a plugin's script fibers before it frees the plugin (src/core.cpp, reloadPlugins): the fiber's
 // FLS value going away is Luz's sign to end its render thread, which then lets go of the module itself.
 void WINAPI onScriptGone(void* value) {
     if (value) luz::ui::requestStop();
@@ -37,7 +37,7 @@ void scriptMain() {
     if (!luz::ui::start(g_screen.get(), 0.45f)) vh->logLine("Luz: could not start its renderer");
     vh->logLine("Luz: ready");
     for (;;) {
-        if (g_screen->open()) vh->blockGameInput(luz::vh::kBlockPadNav);
+        if (g_screen->open()) vh->blockGameInput(luz::hook::kBlockPadNav);
         vh->scriptWait(0);
     }
 }
@@ -109,13 +109,13 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID reserved) {
         g_module = module;
         DisableThreadLibraryCalls(module);
         const char* missing = nullptr;
-        vh = luz::vh::bind(&missing);
+        vh = luz::hook::bind(&missing);
         if (!vh) {
-            // Not under ViceHook (or one without a basic export): stay loaded and do nothing.
-            OutputDebugStringA((std::string("Luz: no ViceHook export ") + (missing ? missing : "?") + "; off\n").c_str());
+            // Not under LuzHook (or one without an export Luz needs): stay loaded and do nothing.
+            OutputDebugStringA((std::string("Luz: no LuzHook export ") + (missing ? missing : "?") + "; off\n").c_str());
             return TRUE;
         }
-        // ViceHook answers GetModuleFileName with the mods folder, not the copy in %TEMP% it loaded.
+        // LuzHook answers GetModuleFileName with mods\Luz, not the copy in %TEMP% it loaded.
         std::wstring path = modulePath();
         size_t cut = path.find_last_of(L'\\');
         wchar_t version[32] = L"";
@@ -123,8 +123,8 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID reserved) {
             uint32_t v = vh->getHookVersion();
             swprintf_s(version, L"%u.%u.%u", (v >> 16) & 0xFF, (v >> 8) & 0xFF, v & 0xFF);
         }
-        g_screen = std::make_unique<luz::ui::Screen>(path.substr(0, cut), luz::vh::kHostFile, path.substr(cut + 1),
-                                                     L"ViceHook", version);
+        g_screen = std::make_unique<luz::ui::Screen>(path.substr(0, cut), luz::hook::kHostFile, path.substr(cut + 1),
+                                                     luz::hook::kHostName, version);
         g_fls = FlsAlloc(onScriptGone);
         vh->scriptRegister(module, scriptMain);
         vh->keyboardHandlerRegister(onKey);

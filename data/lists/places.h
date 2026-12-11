@@ -1,5 +1,6 @@
-// ViceMenu's saved positions ([teleports] in ViceMenu.ini) and prop sets (files in "ViceMenu props"), and the names the
-// user types for them: kept apart from menu.cpp so tests/settingstest.cpp can check the formats without the game.
+// Saved positions and prop sets, and the names the user types for them, as ViceHook's ViceMenu kept them ([teleports] in
+// ViceMenu.ini, files in "ViceMenu props"). Taken over for LuzMenu's Teleport tab, which will give them its own files;
+// until then nothing builds this.
 #pragma once
 #include <windows.h>
 

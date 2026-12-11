@@ -23,73 +23,45 @@ add_library(minhook STATIC
   ${minhook_SOURCE_DIR}/src/hde/hde64.c)
 target_include_directories(minhook PUBLIC ${minhook_SOURCE_DIR}/include)
 
-# Lua 5.4 for ViceMenu's Lua mods (docs/lua-api.md). Source only, built here; nothing extra to ship.
-FetchContent_Declare(lua
-  URL https://www.lua.org/ftp/lua-5.4.7.tar.gz
-  URL_HASH SHA256=9fbf5e28ef86c69858f6d3d34eccc32e911c1a28b4120ff3e84aaa70cfbf1e30)
-FetchContent_GetProperties(lua)
-if(NOT lua_POPULATED)
-  FetchContent_Populate(lua)
-endif()
-set(LUA_SOURCES lapi lcode lctype ldebug ldo ldump lfunc lgc llex lmem lobject lopcodes lparser lstate lstring ltable
-  ltm lundump lvm lzio lauxlib lbaselib lcorolib ldblib liolib lmathlib loadlib loslib lstrlib ltablib lutf8lib linit)
-list(TRANSFORM LUA_SOURCES PREPEND ${lua_SOURCE_DIR}/src/)
-list(TRANSFORM LUA_SOURCES APPEND .c)
-# Compiled as C++, so a Lua error unwinds through ViceMenu's C++ frames with their destructors.
-set_source_files_properties(${LUA_SOURCES} ${lua_SOURCE_DIR}/src/lua.c PROPERTIES LANGUAGE CXX)
-add_library(lua54 STATIC ${LUA_SOURCES})
-target_include_directories(lua54 PUBLIC ${lua_SOURCE_DIR}/src)
-# The stock interpreter, source unchanged, to run a mod's offline tests (template-lua/README.md): build/Release/lua.exe
-add_executable(lua ${LUA_SOURCES} ${lua_SOURCE_DIR}/src/lua.c)
+set(HOOK_SOURCES src/overlay.cpp src/console.cpp src/trace.cpp src/input.cpp src/spawn.cpp src/flow.cpp src/patterns.cpp)
 
-# The loader: LuzHook.dll (+ LuzHook.lib, the import library plugins link to)
-add_library(LuzHook SHARED src/core.cpp src/overlay.cpp src/console.cpp src/trace.cpp src/input.cpp src/spawn.cpp src/flow.cpp src/patterns.cpp)
+# The hook: LuzHook.dll in the layer's mods folder (+ LuzHook.lib, the import library plugins may link to).
+# It loads the plugins in mods\Luz.
+add_library(LuzHook SHARED src/core.cpp ${HOOK_SOURCES})
 target_link_libraries(LuzHook PRIVATE minhook psapi)
 target_compile_options(LuzHook PRIVATE /W4 /EHa)
 
-# The bundled cheat menu: ViceMenu.asi
-add_library(ViceMenu SHARED menu/menu.cpp menu/luahost.cpp)
-target_link_libraries(ViceMenu PRIVATE LuzHook lua54)
-set_target_properties(ViceMenu PROPERTIES SUFFIX ".asi")
-target_compile_options(ViceMenu PRIVATE /W4 /bigobj /utf-8)  # /utf-8: the zh-CN strings
-target_compile_definitions(ViceMenu PRIVATE _CRT_SECURE_NO_WARNINGS)
+# The Luz family's plugins: Luz.asi (mod manager, F3), LuzMenu.asi (trainer, F2), on luzcore and luzui (luz/).
+add_subdirectory(luz)
 
-# Release zip layout: bin/ (drop-in files) and SDK/ (headers + import library)
-install(TARGETS LuzHook RUNTIME DESTINATION bin ARCHIVE DESTINATION SDK/lib)
-install(TARGETS ViceMenu RUNTIME DESTINATION bin)
+# Release zip: mods\LuzHook.dll and mods\Luz\ (plugins, manifests), as they go into a layer's mods folder; SDK\.
+install(TARGETS LuzHook RUNTIME DESTINATION mods ARCHIVE DESTINATION SDK/lib)
+install(TARGETS Luz LuzMenu RUNTIME DESTINATION mods/Luz)
+install(FILES luz/manifests/LuzHook.luz.json luz/manifests/LuzMenu.luz.json luz/manifests/worldsmith.luz.json
+  DESTINATION mods/Luz)
 install(DIRECTORY sdk/inc/ DESTINATION SDK/inc)
-install(FILES README.md CHANGELOG.md LICENSE NOTICE.md docs/lua-api.md DESTINATION .)
-install(FILES installer/install.ps1 installer/install.bat DESTINATION .)  # finds each layer's mods folder
+install(FILES README.md CHANGELOG.md LICENSE NOTICE.md tools/install.ps1 DESTINATION .)
+
+# ---- Tests and dev tools (not shipped) ----------------------------------------------------------------------------
 
 # Offline check against a game dump: build/Release/selftest.exe <game_scarlett_master.exe>
 # (without an argument: the console's argument parser only)
-add_executable(selftest tests/selftest.cpp src/overlay.cpp src/console.cpp src/trace.cpp src/input.cpp src/spawn.cpp src/flow.cpp src/patterns.cpp)
+add_executable(selftest tests/selftest.cpp ${HOOK_SOURCES})
 target_link_libraries(selftest PRIVATE minhook psapi)
 target_compile_options(selftest PRIVATE /EHa)
 
 # Plugin loading and hot reload with a stand-in plugin: build/Release/reloadtest.exe build/Release/testplugin.asi
 add_library(testplugin SHARED tests/testplugin.cpp)
 set_target_properties(testplugin PROPERTIES SUFFIX ".asi")
-add_executable(reloadtest tests/reloadtest.cpp src/overlay.cpp src/console.cpp src/trace.cpp src/input.cpp src/spawn.cpp src/flow.cpp src/patterns.cpp)
+add_executable(reloadtest tests/reloadtest.cpp ${HOOK_SOURCES})
 target_link_libraries(reloadtest PRIVATE minhook psapi)
 target_compile_options(reloadtest PRIVATE /EHa)
-
-# Spawning experiments in game (docs/SPAWNING.md): copy build/Release/SpawnLab.asi into the mods folder, then reload
-add_library(SpawnLab SHARED tests/spawnlab.cpp)
-target_link_libraries(SpawnLab PRIVATE LuzHook)
-set_target_properties(SpawnLab PROPERTIES SUFFIX ".asi")
-
-# ViceMenu's ini, key names and search (menu/settings.h): build/Release/settingstest.exe
-add_executable(settingstest tests/settingstest.cpp)
-target_compile_options(settingstest PRIVATE /W4)
 
 # Renders a sample draw list (rects, text, an image, notifications) to overlaytest.png
 add_executable(overlaytest tests/overlaytest.cpp)
 target_compile_options(overlaytest PRIVATE /EHa)
 
-# Lua mods without the game (menu/luahost.cpp with a stand-in game): load, reload, a failing mod, the sandbox.
-# build/Release/luatest.exe
-add_executable(luatest tests/luatest.cpp menu/luahost.cpp)
-target_link_libraries(luatest PRIVATE lua54)
-target_compile_options(luatest PRIVATE /W4 /utf-8)
-target_compile_definitions(luatest PRIVATE _CRT_SECURE_NO_WARNINGS)
+# Spawning experiments in game (docs/SPAWNING.md), dev mode: copy build/Release/SpawnLab.asi into mods\Luz, then reload
+add_library(SpawnLab SHARED tests/spawnlab.cpp)
+target_link_libraries(SpawnLab PRIVATE LuzHook)
+set_target_properties(SpawnLab PROPERTIES SUFFIX ".asi")

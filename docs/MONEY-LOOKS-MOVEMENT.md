@@ -78,7 +78,7 @@ Both are plain natives (no task), and a plugin can call them directly. Our model
 - A weapon key is the 32-bit joaat of the uppercase `WEAPONSPEC_*` name (`WEAPONSPEC_PISTOL_SERVICE_DEFAULT` =
   0x63701876, "Duke 1922"), checked against the cheat program's literals, 236 `HAS_PED_GOT_WEAPON` sites, the story
   catalogue's 131 weapon items and the English text table `idb_weapon`, which is keyed by the same hash.
-  `tools/weaponlist.py` builds ViceMenu's list from that catalogue.
+  `tools/weaponlist.py` builds the weapon list (`data/lists/weaponlist.h`) from that catalogue.
 
 ## 2. Vehicle colours and looks
 

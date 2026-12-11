@@ -13,23 +13,6 @@ jobs:
         run: cmake -S . -B build -G "Visual Studio 17 2022" -A x64
       - name: Build
         run: cmake --build build --config Release
-      # The tests that need no game: console parser, tracer and fault cutoff; hot reload; the overlay's drawing.
-      - name: selftest
-        run: build\Release\selftest.exe
-      - name: reloadtest
-        run: build\Release\reloadtest.exe build\Release\testplugin.asi
-      - name: overlaytest
-        run: build\Release\overlaytest.exe assets\social-preview.png overlay.png
-      - name: settingstest
-        run: build\Release\settingstest.exe
-      # Lua mods: the plugin (load, reload, a failing mod, the sandbox), then the template's and Garage's own tests.
-      - name: luatest
-        run: build\Release\luatest.exe
-      - name: template-lua tests
-        working-directory: template-lua
-        run: ..\build\Release\lua.exe tools/test.lua
-      - name: Garage tests
-        working-directory: examples/garage
-        run: ..\..\build\Release\lua.exe tools/test.lua
-      - name: zh-CN table covers every menu text
-        run: python tools/langcheck.py
+      # Every check that needs no game (tools/test.ps1 runs the same on a PC).
+      - name: Tests
+        run: powershell -ExecutionPolicy Bypass -File tools\test.ps1

@@ -1,7 +1,7 @@
 // Luz's own window over the game: a click-through, topmost window whose content is a DirectComposition visual,
 // drawn with Direct2D on the GPU, on a thread of its own.
 //
-// ViceHook draws its overlay on the CPU into a layered window; this draws with effects (blur, colour), any font
+// LuzHook draws its overlay on the CPU into a layered window; this draws with effects (blur, colour), any font
 // and at the display's refresh rate, and needs nothing from the hook, so it works the same under any host.
 #pragma once
 #include <windows.h>

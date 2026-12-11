@@ -32,7 +32,7 @@ inline const char* const kFeatureKeys[kFeatureCount] = {"god",     "noRagdoll", 
 // Whether it is put back on at the next start (freeze never is: you would start stuck).
 inline constexpr bool kRestored[kFeatureCount] = {true, true, true, true, true, true, true, true, true, false};
 
-// Run: the move rate for each step after Off (ViceMenu's rates).
+// Run: the move rate for each step after Off (ViceHook's ViceMenu's rates).
 inline constexpr float kRunRates[] = {1.25f, 1.5f, 2.0f, 2.5f, 3.0f};
 inline constexpr int kRunSteps = 1 + static_cast<int>(sizeof(kRunRates) / sizeof(kRunRates[0]));
 
@@ -54,7 +54,7 @@ struct Snapshot {
     bool cashKnown = false;
     long long cash = 0;
     bool otherAvailable = false;  // the character you don't play is in the world
-    bool hasNatives = false;      // ViceHook gave LuzMenu its native exports
+    bool hasNatives = false;      // LuzHook gave LuzMenu its native exports
     bool hasCashCheat = false;    // ... and addStoryCash
 };
 

@@ -19,7 +19,7 @@ uint32_t g_loggedHash;
 Vector3 vec(float x, float y, float z) { return Vector3{x, y, z, 0}; }
 Ped me() { return PLAYER::PLAYER_PED_ID(); }
 
-// Story cash is an inventory item, currency_cash, not a ped value (ViceMenu's cashBalance).
+// Story cash is an inventory item, currency_cash, not a ped value (as ViceHook's ViceMenu read it).
 long long cashBalance(Ped p) {
     int inv = INVENTORY::_INVENTORY_GET_INVENTORY_ID_FROM_PED(p);
     return INVENTORY::_INVENTORY_GET_INVENTORY_ITEM_COUNT_WITH_ITEMID(inv, 0x7C407083, TRUE);
@@ -94,12 +94,12 @@ void doAction(const Action& a, Ped p, Shared& shared, const GameHost& host) {
     }
     case Act::AddCash: {
         if (!host.addStoryCash) {
-            shared.addResult({"This ViceHook has no cash cheat", false});
+            shared.addResult({"This LuzHook has no cash cheat", false});
             break;
         }
         const long long before = cashBalance(p);
         if (!host.addStoryCash()) {
-            shared.addResult({"The cash cheat did not run (ViceHook.log says why)", false});
+            shared.addResult({"The cash cheat did not run (LuzHook.log says why)", false});
             break;
         }
         long long after = before;
@@ -121,7 +121,7 @@ void doAction(const Action& a, Ped p, Shared& shared, const GameHost& host) {
 void gameTick(Shared& shared, const GameHost& host) {
     Snapshot s;
     s.hasCashCheat = host.addStoryCash != nullptr;
-    if (!vh::g_native.ready()) {
+    if (!lh::g_native.ready()) {
         shared.takeActions();
         shared.setSnapshot(s);
         return;

@@ -4,34 +4,26 @@ Stand 2026-12-11. Schritte 1 bis 5 sind gebaut und offline getestet (siehe „St
 LuzMenu noch nicht.
 
 LuzMenu ist der Trainer der Luz-Familie: dieselbe Glas-Karte, dasselbe Neon, dieselbe Bedienung wie Luz. Luz
-verwaltet die Mods, LuzMenu verändert das Spiel. Beide laufen als ViceHook-Plugins. Einen eigenen Hook bauen wir
-nicht: Was uns fehlt, kommt als PR zu ViceHook.
+verwaltet die Mods, LuzMenu verändert das Spiel. Beide laufen als Plugins von LuzHook, unserem eigenen Hook
+(seit 2026-12-12, ein Fork von ViceHook 0.9.0, auf das reduziert, was wir brauchen: [../../docs/luzhook-konzept.md](../../docs/luzhook-konzept.md)).
+LuzMenu ersetzt ViceMenu Tab für Tab.
 
 ## 1. Reihenfolge
 
 | Schritt | Was | Ergebnis |
 |---|---|---|
 | 1 | CI-Fehler im Übersetzungs-PR | erledigt: die deutsche Tabelle kennt die Texte von 0.6.1 |
-| 2 | ViceHook-PRs (Abschnitt 2) | B und C gepusht, auf `v0.7` (jetzt 0.8.0) neu aufgesetzt; PRs öffnest du |
+| 2 | ~~ViceHook-PRs~~ | überholt: B (Plugin-Liste, `pluginsReload`) steckt in LuzHook; C betraf ViceMenu, das LuzHook nicht mehr hat |
 | 3 | Gemeinsame UI-Bibliothek `luzui` | erledigt: `src/ui/style.h`, `kit.*`, `cardlock.*`; Luz zeichnet damit, Bilder byte-gleich |
 | 4 | LuzMenu-Gerüst | erledigt: `LuzMenu.asi`, Brücke, Tabs mit Symbolen, Live-Status, `LuzMenu.ini` live, Manifest |
 | 5 | **Tab „Spieler“, vollständig** (Abschnitt 5) | gebaut, offline getestet; **im Spiel testen fehlt** |
 | 6 | Weitere Tabs, einer nach dem anderen | Waffen, Fahrzeug, Spawnen, Teleport, Welt, Story; jeder wird erst geplant, dann gebaut |
 
-## 2. Die ViceHook-PRs
+## 2. Der Hook
 
-Der Autor arbeitet gerade auf `v0.7` (Tasten-Seite, Hotkeys, Engine-Funktionen per Byte-Muster). Unsere PRs
-setzen deshalb auf `v0.7` auf, nicht auf `main`, und jeder PR macht genau eine Sache.
-
-| PR | Inhalt | Wofür |
-|---|---|---|
-| A (offen) | Deutsche Übersetzung | Sobald `v0.7` in `main` ist, braucht die Tabelle die neuen Texte (Tasten-Seite, Über). Das prüft `langcheck`, und ich ergänze sie dann. |
-| B | `pluginsReload()`, `getPluginCount()`, `getPluginInfo(i, ...)` als Exports | Luz lädt Plugins neu, ohne für dich Einfg zu drücken, und sieht, welche Plugins wirklich laufen und welche beim Laden gescheitert sind. Das ist klein, ohne Risiko und leicht anzunehmen. |
-| C | ViceMenu liest `ViceMenu.ini` neu, wenn sie sich ändert | ViceMenu-Einstellungen aus Luz wirken sofort. Der Code ist fertig und liegt beiseite (`git stash`); er wird auf `v0.7` übertragen. |
-| D (später) | Ein einzelnes Plugin laden und entladen | Der große Wunsch aus dem Issue-Entwurf. Er braucht Absprache mit dem Autor (Fibers, Keyboard-Handler, Shadow-Kopien), deshalb erst das Issue posten, dann bauen. |
-
-Vor B empfehle ich, den Issue-Entwurf (`docs/vicehook-issue-plugin-api.md`, auf B bis D gekürzt) zu posten. So
-weiß der Autor, wohin es geht, und B ist dann der erste kleine Schritt dazu. Posten musst du ihn unter deinem Konto.
+Überholt am 2026-12-12: Statt PRs an ViceHook haben wir LuzHook, einen eigenen Hook (Fork von ViceHook 0.9.0). Was
+die PRs B bis D wollten, ist dort eingebaut oder kommt dort direkt hinein: `pluginsReload`, die Plugin-Liste, später
+ein einzelnes Plugin laden und entladen. Der Plan dazu: [../../docs/luzhook-konzept.md](../../docs/luzhook-konzept.md).
 
 ## 3. Wie Luz und LuzMenu zusammenspielen
 
@@ -131,7 +123,7 @@ Zurücksetzen stellt nachweislich den Zustand des Spiels wieder her.
 ## 7. Offene Fragen an dich
 
 Entschieden (2026-12-11): LuzMenu wird ein eigenes Plugin, `LuzMenu.asi`, mit eigener Taste (**F2**), nicht ein Teil
-von Luz. Es **ersetzt ViceMenu nicht**: Beide laufen nebeneinander.
+von Luz. Es **ersetzt ViceMenu**: LuzHook bringt kein ViceMenu mehr mit.
 
 ## 8. Stand (2026-12-11)
 
@@ -142,8 +134,8 @@ von Luz. Es **ersetzt ViceMenu nicht**: Beide laufen nebeneinander.
   LuzMenu schließen sich gegenseitig). Luz zeichnet damit; alle zehn `uishot`-Bilder sind byte-gleich wie vorher.
 - `LuzMenu.asi` (`src/plugin/luzmenu.cpp`, `src/menu`): eigenes Skript (Natives nur dort, `game.cpp`), Zeichnen auf
   dem Render-Thread (`menu.cpp`), dazwischen `Shared` (Schalter als Atomics, Aktionen als Warteschlange, Momentaufnahme
-  des Spiels). Natives über ViceHooks `natives.h` mit eigenem `nativecaller.h` (`third_party/vicehook-sdk`): wie Luz
-  ohne `ViceHook.lib`.
+  des Spiels). Natives über LuzHooks `sdk/inc/natives.h`, zur Laufzeit gebunden (`LUZHOOK_RUNTIME`): wie Luz
+  ohne `LuzHook.lib`.
 - Tab „Spieler“ mit allen Zeilen aus Abschnitt 5, Tab „Einstellungen“ (Sprache, beim Start wiederherstellen, Taste).
   `LuzMenu\LuzMenu.ini` wird live gelesen (Änderungen aus Luz wirken sofort), `manifests/LuzMenu.luz.json` macht
   LuzMenu in Luz einstellbar.
@@ -163,6 +155,6 @@ von Luz. Es **ersetzt ViceMenu nicht**: Beide laufen nebeneinander.
 
 - Jede Zeile unter VODKA: an, aus, nach dem Neuladen, nach dem Laden eines Spielstands, im Auto, in einer Mission.
 - Der Charakter im Kopf: `VI_GET_PLAYER_CHARACTER_HASH` liefert einen Hash, dessen Werte für Jason und Lucia noch
-  niemand kennt. LuzMenu probiert naheliegende Namen und schreibt einen unbekannten Hash einmal ins `ViceHook.log`;
+  niemand kennt. LuzMenu probiert naheliegende Namen und schreibt einen unbekannten Hash einmal ins `LuzHook.log`;
   mit dem Wert aus dem Log tragen wir ihn in `characterOf` (`src/menu/player.h`) ein.
-- Ob ViceHook `blockGameKey` hat (ab 0.7) und die Natives exportiert, steht im Log („LuzMenu: ready …“).
+- Ob LuzHook die Natives und `blockGameKey` hergibt, steht im Log („LuzMenu: ready …“).

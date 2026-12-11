@@ -1,8 +1,8 @@
 // Renders Luz's screen with its real drawing code, off screen, into PNGs: no game, no window.
 //   uishot.exe <background.png> <out-prefix>
-// walks through Luz (safe start, the mods, ViceMenu's settings, a key conflict, profiles, Luz's settings, the profile
+// walks through Luz (safe start, the mods, LuzMenu's settings, a key conflict, profiles, Luz's settings, the profile
 // toast) and writes a picture of each, <out-prefix>-safe.png and so on, at 2560x1440 over the background, from a mods
-// folder of its own in %TEMP%. LANG: de (the default) or en.
+// folder of its own in %TEMP% (mods\LuzHook.dll, mods\Luz\...). LANG: de (the default) or en.
 #include <windows.h>
 
 #include <d3d11.h>
@@ -63,60 +63,59 @@ int wmain(int argc, wchar_t** argv) {
     FILE* o_ = nullptr;
     CoInitializeEx(nullptr, COINIT_MULTITHREADED);
 
+    // A layer's mods folder as LuzHook lays it out: LuzHook.dll and the layer DLLs in it, the plugins, manifests and
+    // settings in its Luz folder.
     wchar_t temp[MAX_PATH];
     GetTempPathW(MAX_PATH, temp);
-    std::wstring dir = std::wstring(temp) + L"luz-uishot";
-    CreateDirectoryW(dir.c_str(), nullptr);
-    WIN32_FIND_DATAW fd;
-    HANDLE f = FindFirstFileW((dir + L"\\*").c_str(), &fd);
-    if (f != INVALID_HANDLE_VALUE) {
-        do DeleteFileW((dir + L"\\" + fd.cFileName).c_str());
+    const std::wstring mods = std::wstring(temp) + L"luz-uishot", dir = mods + L"\\Luz", set = dir + L"\\settings";
+    auto empty = [](const std::wstring& d) {
+        CreateDirectoryW(d.c_str(), nullptr);
+        WIN32_FIND_DATAW fd;
+        HANDLE f = FindFirstFileW((d + L"\\*").c_str(), &fd);
+        if (f == INVALID_HANDLE_VALUE) return;
+        do DeleteFileW((d + L"\\" + fd.cFileName).c_str());
         while (FindNextFileW(f, &fd));
         FindClose(f);
-    }
-    CreateDirectoryW((dir + L"\\Luz").c_str(), nullptr);
-    f = FindFirstFileW((dir + L"\\Luz\\*").c_str(), &fd);
-    if (f != INVALID_HANDLE_VALUE) {
-        do DeleteFileW((dir + L"\\Luz\\" + fd.cFileName).c_str());
-        while (FindNextFileW(f, &fd));
-        FindClose(f);
-    }
-    for (const wchar_t* n : {L"ViceHook.dll", L"Luz.asi", L"ViceMenu.asi", L"NightCruise.asi", L"worldsmith.dll",
-                             L"Trainer.asi.off"})
-        touch(dir + L"\\" + n);
+    };
+    empty(mods);
+    empty(dir);
+    empty(set);
+    for (const wchar_t* n : {L"LuzHook.dll", L"worldsmith.dll"}) touch(mods + L"\\" + n);
+    for (const wchar_t* n : {L"Luz.asi", L"LuzMenu.asi", L"NightCruise.asi", L"Trainer.asi.off"}) touch(dir + L"\\" + n);
     std::wstring exe(MAX_PATH, L'\0');
     exe.resize(GetModuleFileNameW(nullptr, exe.data(), MAX_PATH));
-    std::wstring root = exe.substr(0, exe.find(L"\\build\\"));
-    CopyFileW((root + L"\\manifests\\ViceMenu.luz.json").c_str(), (dir + L"\\ViceMenu.luz.json").c_str(), FALSE);
+    const std::wstring manifests = exe.substr(0, exe.find(L"\\build\\")) + L"\\luz\\manifests";
+    for (const wchar_t* n : {L"LuzMenu.luz.json", L"LuzHook.luz.json"})
+        CopyFileW((manifests + L"\\" + n).c_str(), (dir + L"\\" + n).c_str(), FALSE);
     // worldsmith's manifest, with its settings file here instead of the real one in %LOCALAPPDATA%.
     {
         std::string body;
         FILE* in = nullptr;
-        if (_wfopen_s(&in, (root + L"\\manifests\\worldsmith.luz.json").c_str(), L"rb") == 0 && in) {
+        if (_wfopen_s(&in, (manifests + L"\\worldsmith.luz.json").c_str(), L"rb") == 0 && in) {
             char b[4096];
             for (size_t n; (n = fread(b, 1, sizeof(b), in)) > 0;) body.append(b, n);
             fclose(in);
         }
         const std::string from = "%LOCALAPPDATA%\\\\worldsmith\\\\settings.txt";
         size_t at = body.find(from);
-        if (at != std::string::npos) body.replace(at, from.size(), "worldsmith-settings.txt");
+        if (at != std::string::npos) body.replace(at, from.size(), "settings\\\\worldsmith-settings.txt");
         FILE* o = nullptr;
         if (_wfopen_s(&o, (dir + L"\\worldsmith.luz.json").c_str(), L"wb") == 0 && o) {
             fwrite(body.data(), 1, body.size(), o);
             fclose(o);
         }
-        if (_wfopen_s(&o, (dir + L"\\worldsmith-settings.txt").c_str(), L"wb") == 0 && o) {
+        if (_wfopen_s(&o, (set + L"\\worldsmith-settings.txt").c_str(), L"wb") == 0 && o) {
             fputs("god=0\r\nkey_open=77\r\nkey_act=75\r\nlang=en\r\n", o);
             fclose(o);
         }
     }
-    WritePrivateProfileStringW(L"menu", L"god", L"1", (dir + L"\\ViceMenu.ini").c_str());
-    WritePrivateProfileStringW(L"menu", L"traffic", L"4", (dir + L"\\ViceMenu.ini").c_str());
-    WritePrivateProfileStringW(L"keys", L"open", L"F8", (dir + L"\\ViceMenu.ini").c_str());  // as worldsmith's
-    WritePrivateProfileStringW(L"luz", L"language", lang.c_str(), (dir + L"\\Luz\\Luz.ini").c_str());
-    // The last game ended without closing: NightCruise had been switched on, God mode too.
-    if (_wfopen_s(&o_, (dir + L"\\Luz\\session.txt").c_str(), L"wb") == 0 && o_) {
-        fputs("pid=4294967290\r\nrunning=1\r\nchange=NightCruise.asi||0|1\r\nchange=ViceMenu.asi|menu.god|0|1\r\n", o_);
+    const std::wstring ini = set + L"\\LuzMenu.ini";
+    WritePrivateProfileStringW(L"player", L"god", L"1", ini.c_str());
+    WritePrivateProfileStringW(L"keys", L"open", L"F8", ini.c_str());  // as worldsmith's
+    WritePrivateProfileStringW(L"luz", L"language", lang.c_str(), (set + L"\\Luz.ini").c_str());
+    // The last game ended without closing: NightCruise had been switched on, Invincible too.
+    if (_wfopen_s(&o_, (set + L"\\session.txt").c_str(), L"wb") == 0 && o_) {
+        fputs("pid=4294967290\r\nrunning=1\r\nchange=NightCruise.asi||0|1\r\nchange=LuzMenu.asi|player.god|0|1\r\n", o_);
         fclose(o_);
     }
 
@@ -159,7 +158,7 @@ int wmain(int argc, wchar_t** argv) {
     ComPtr<ID2D1Bitmap1> target;
     dc->CreateBitmap(D2D1::SizeU(W, H), nullptr, 0, &props, &target);
 
-    luz::ui::Screen screen(dir, L"ViceHook.dll", L"Luz.asi", L"ViceHook", L"0.6.0");
+    luz::ui::Screen screen(dir, L"LuzHook.dll", L"Luz.asi", L"LuzHook", L"0.1.0");
     luz::ui::Gfx g{d2d.Get(), dc.Get(), dw.Get()};
     double t = 10;
     auto frame = [&] {
@@ -187,7 +186,6 @@ int wmain(int argc, wchar_t** argv) {
         failed += !ok;
     };
     using luz::ui::Key;
-    const std::wstring ini = dir + L"\\ViceMenu.ini";
     auto iniVal = [&](const wchar_t* sec, const wchar_t* key) {
         wchar_t v[32];
         GetPrivateProfileStringW(sec, key, L"", v, 32, ini.c_str());
@@ -203,25 +201,30 @@ int wmain(int argc, wchar_t** argv) {
     shot(L"-safe.png");
     press(Key::Switch);  // Undo these changes
     run(0.6);
-    check(exists(L"NightCruise.asi.off") && iniVal(L"menu", L"god") == L"0",
-          L"safe start: undone (NightCruise off again, God mode back to 0)");
+    check(exists(L"NightCruise.asi.off") && iniVal(L"player", L"god") == L"0",
+          L"safe start: undone (NightCruise off again, Invincible back to 0)");
     run(1.0);
     shot(L"-lit.png");
 
-    press(Key::Switch);  // the first: NightCruise, on
+    // The list: LuzHook (settings, always on), LuzMenu, NightCruise, Trainer, worldsmith.
+    press(Key::Switch);  // LuzHook: refused
+    run(0.3);
+    check(GetFileAttributesW((mods + L"\\LuzHook.dll").c_str()) != INVALID_FILE_ATTRIBUTES, L"LuzHook can't be switched off");
+    press(Key::Down, 2);  // NightCruise
+    press(Key::Switch);
     run(0.6);
     shot(L"-switched.png");
     check(exists(L"NightCruise.asi"), L"switched NightCruise on by renaming it");
-    press(Key::Down, 2);  // ViceMenu
+    press(Key::Up);  // LuzMenu
     press(Key::Right);
     run(0.6);
     shot(L"-settings.png");
-    press(Key::Down, 17);  // World: Traffic
+    press(Key::Down, 9);  // Player: Run
     press(Key::Right, 2);
     run(0.6);
     shot(L"-slider.png");
-    check(iniVal(L"menu", L"traffic") == L"6", L"Traffic written to ViceMenu.ini as 6");
-    press(Key::Down, 7);  // Keys: Open ViceMenu, F8 like worldsmith's
+    check(iniVal(L"player", L"run") == L"2", L"Run written to settings\\LuzMenu.ini as 2");
+    press(Key::Down, 3);  // Keys: Open LuzMenu, F8 like worldsmith's
     run(0.6);
     shot(L"-conflict.png");
     press(Key::TabNext);  // Profiles
@@ -229,7 +232,7 @@ int wmain(int argc, wchar_t** argv) {
     press(Key::Switch);  // save the mods that are on now
     run(0.8);
     shot(L"-profiles.png");
-    check(GetFileAttributesW((dir + L"\\Luz\\profiles.txt").c_str()) != INVALID_FILE_ATTRIBUTES, L"a profile saved");
+    check(GetFileAttributesW((set + L"\\profiles.txt").c_str()) != INVALID_FILE_ATTRIBUTES, L"a profile saved");
     press(Key::TabNext);  // Luz
     run(0.8);
     shot(L"-luz.png");

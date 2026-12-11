@@ -1,76 +1,30 @@
-# Contributing to LuzHook
+# Working on LuzHook
 
-Thanks for helping. Pull requests and issues are welcome; these notes save a round of review.
+How a change goes from an idea to a release: [docs/workflow.md](docs/workflow.md). The short version:
 
-## Building and testing
-
-Visual Studio 2022 (Desktop C++), CMake 3.21 or newer, Python 3:
+## Before a commit
 
 ```
-cmake -S . -B build -G "Visual Studio 17 2022" -A x64
 cmake --build build --config Release
-build\Release\selftest.exe [path\to\game_scarlett_master.exe]   # console parser, tracer, fault cutoff, key blocking; with the exe: the native scan and engine patterns
-build\Release\settingstest.exe                                    # ViceMenu.ini, keys and hotkeys, key routing, search, clipboard
-build\Release\reloadtest.exe build\Release\testplugin.asi         # plugin loading and hot reload
-build\Release\overlaytest.exe assets\social-preview.png out.png   # the overlay's drawing
-build\Release\luatest.exe                                         # Lua mods: load, reload, a failing mod, the sandbox
-cd template-lua && ..\build\Release\lua.exe tools/test.lua         # the template's tests (and examples\garage's)
-python tools/langcheck.py                                         # the zh-CN table covers every menu text
+powershell -ExecutionPolicy Bypass -File tools\test.ps1
 ```
 
-CI runs the same on every push and pull request. Anything that needs the game is checked in game with ViceMenu's
-self-test: an empty `ViceMenu.selftest` file beside `ViceMenu.asi` makes it log PASS/FAIL lines to `LuzHook.log`.
-Say in the pull request what you ran in game, on which layer and build.
+`tools\test.ps1` runs every check that needs no game, as CI does. After a change to Luz or LuzMenu, look at the
+pictures it wrote to `%TEMP%\luz-shots`: the cards drawn off screen.
 
-The installer (`installer/install.ps1`, in the zip with `install.bat`) must run on Windows PowerShell 5.1 as Windows
-ships it. Stage the release (`cmake --install build --config Release --prefix stage`), then try it against a made-up folder tree, never your own mods folders first:
-`powershell -ExecutionPolicy Bypass -File stage\install.ps1 -SearchRoot <tree>\Games -LocalAppData <tree>\LocalAppData -DarnerHome '' -LarpModsDir ''`
-(`-DryRun` changes nothing).
+## Rules
 
-## Pull requests
-
-- **One topic per pull request.** A layer's support, an input change and an overlay change are three pull requests,
-  even when they came from one session: each is reviewed and reverted on its own.
-- **A new layer** gets a row in the README's "Other layers" table (mods folder, tested or not).
-- **New exports** in `sdk/inc/main.h` say which thread they may be called from (most are script thread only) and
-  since which version, so plugins for older builds can look them up with `GetProcAddress`.
-- **No calls from the script thread that can wait** on a lock the layer holds (SDL's joystick lock, for one): the
-  game's watchdog ends the game when its frame waits on the script thread.
-- **Menu texts** go through `tr()` / `notifyf()` as whole sentences (not pieces glued together), with an entry in
-  `menu/lang_zh.h`; `tools/langcheck.py` checks it. Log lines stay English.
-- **Hotkeys name an item by its English label** (`Item::id`). Renaming a toggle or action breaks the hotkeys users gave
-  it; items whose page is built again with other items (the garage, missions on offer) get no id.
-- **No fixed addresses.** An engine function or global that isn't a native goes in the table in `src/patterns.cpp`:
-  a byte pattern (`?` for call targets and rip displacements) with a comment naming what it finds, the build it
-  was taken from and its address there. Add a check to `tests/selftest.cpp` that it matches exactly once in that
-  exe, at that address, and have the features that use it ask `patternNeed()` first, so they turn off when it isn't found.
-  Make TLS loads (`mov reg, gs:[0x58]`, 9 bytes) wildcards: VIctory rewrites them in memory as a call to its thunk, so a
-  pattern that spans one matches the exe on disk but not the running game (0.7's `script_call`, fixed in 0.8.0).
-- **Angles are radians** in the rotation and heading natives (`SET_ENTITY_ROTATION` 45 read back 1.02). Show degrees and
-  convert at the call.
-- **Logic that needs no game goes in `menu/settings.h`** (or `menu/places.h`: saved positions, prop sets, typed names)
-  with a check in `tests/settingstest.cpp` (keys, routing, hotkeys, the ini, the file formats); what needs the game gets
-  a step in ViceMenu's self-test.
-- **Pages are never rebuilt inside an item's own callback**: set a flag and rebuild at the start of the next input
-  pass (`refreshPages()` in `menu/menu.cpp`).
-- **The Lua API** (`menu/luahost.cpp`) has no game in it: what it needs from the game goes through `lh::Game`
-  (ViceMenu's `MenuGame`, the stand-in in `tests/luatest.cpp`). A new `vh.` function gets:
-  - a line in `docs/lua-api.md`;
-  - a stub with the same checks in `template-lua/tools/fake-game.lua`, copied to `examples/garage/tools/`;
-  - a check in `tests/luatest.cpp`.
-
-  Mods get nothing written for one mod alone: what Garage needed went in as a general function.
-- Don't load a system DLL by bare name to probe it on Windows: a game-folder proxy (ReShade, DXVK, Streamline) would
-  load early.
-- Generated files (`menu/spawnlist.h`, `menu/storylist.h`, `menu/landmarks.h`, `menu/perflist.h`,
-  `menu/luanatives.h` and the two `tools/natives.lua`, `src/native_table.inc`, `sdk/inc/natives.h`) are
-  committed; change their generator in `tools/` and say what it was run on.
-
-## Issues
-
-Use the bug report template: the LuzHook version, the layer and its version, the game build and the whole
-`LuzHook.log` answer most questions before they are asked.
-
-## Licence
-
-Contributions are under the repository's MIT licence. NativeDB data is CC BY 4.0 (see NOTICE.md).
+- **One topic per commit.** The message says what changed and why, in plain words.
+- **Logic that needs no game** goes where a test can reach it (`luz/src/core`, `luz/src/menu/player.h`, the hook's
+  parsers) and gets a check in `luz/tests/coretest.cpp` or `tests/`.
+- **A new export** is declared in `sdk/inc/main.h` with which thread may call it; Luz's plugins bind it in
+  `luz/src/hosts/luzhook.*`.
+- **A new engine address** is a byte pattern in `src/patterns.cpp` with a check in `tests/selftest.cpp`, never a
+  fixed address, and its feature turns itself off when the pattern is not found.
+- **Texts** in Luz and LuzMenu are English in the code, German in their tables (`german()` in `luz/src/ui/screen.cpp`
+  and `luz/src/menu/menu.cpp`); manifest texts in the manifest's `i18n`.
+- **Settings** a plugin reads go into `mods\Luz\settings\<Plugin>.ini`, with a manifest in `luz/manifests`, so Luz
+  shows them.
+- **In game before a release:** every feature of a release has been run in game (VODKA first), and the release notes
+  say where and when.
+- **Credits:** ViceHook's copyright stays in LICENSE; research taken from elsewhere says where it came from.

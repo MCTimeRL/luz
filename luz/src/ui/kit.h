@@ -67,7 +67,7 @@ public:
 
     // The tab names on the title line, the active one white and underlined, with the 7 and 9 chips at the right.
     void tabs(Gfx& g, const Card& c, const std::vector<std::wstring>& names, int active, double t);
-    // A title with a back arrow ("‹ VICEMENU"), and RIGHT text at the right end.
+    // A title with a back arrow ("‹ LUZMENU"), and RIGHT text at the right end.
     void backTitle(Gfx& g, const Card& c, const std::wstring& title, const std::wstring& right);
 
     // Where the list starts and ends.

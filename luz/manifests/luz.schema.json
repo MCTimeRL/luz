@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/acuteflower/luz/manifests/luz.schema.json",
   "title": "Luz manifest",
-  "description": "Describes a mod to Luz, the in-game mod manager: what it is, its hotkeys, and the settings Luz shows for it. The file is <mod>.luz.json beside the mod (ViceMenu.asi -> ViceMenu.luz.json). Draft: phase 2 reads it.",
+  "description": "Describes a mod to Luz, the in-game mod manager: what it is, its hotkeys, and the settings Luz shows for it. The file is <mod>.luz.json in mods\\Luz (LuzMenu.asi -> LuzMenu.luz.json, worldsmith.dll -> worldsmith.luz.json); beside the mod also works.",
   "type": "object",
   "required": [
     "luz",
@@ -42,7 +42,7 @@
     },
     "settingsFile": {
       "type": "string",
-      "description": "The mod's settings file, relative to the mod's folder or absolute; %VARIABLES% such as %LOCALAPPDATA% are expanded."
+      "description": "The mod's settings file, relative to mods\\Luz (settings\\LuzMenu.ini) or absolute; %VARIABLES% such as %LOCALAPPDATA% are expanded."
     },
     "applies": {
       "enum": [
@@ -66,7 +66,7 @@
         "properties": {
           "key": {
             "type": "string",
-            "description": "A key name as ViceHook writes it: F4, NUMPAD5, MULTIPLY, ..."
+            "description": "A key name as LuzHook's plugins write it: F4, NUMPAD5, MULTIPLY, ..."
           },
           "what": {
             "type": "string"

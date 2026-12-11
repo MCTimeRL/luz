@@ -30,7 +30,7 @@ constexpr uint32_t kKnownBuild = 1794606036; // Xbox Series 1.0.2.1
 HMODULE g_self;
 std::wstring g_dir;   // folder of LuzHook.dll: the layer's mods folder
 std::wstring g_home;  // g_dir\Luz: plugins (.asi), their manifests, settings\, LuzHook.log
-bool g_dev;           // settings\LuzHook.ini dev=1: the console (`), the tracer, files in dev\
+bool g_dev;           // settings\LuzHook.ini dev=1: the console (`), the tracer, their files in mods\Luz\dev.
 FILE* g_log;
 std::mutex g_logLock;
 
@@ -835,7 +835,6 @@ LH_API void keyboardHandlerUnregister(KeyboardHandler handler) {
 
 LH_API uint32_t getGameVersion() { return g_build; }
 LH_API uint32_t getHookVersion() { return kHookVersion; }
-LH_API int getHomePath(char* out, int cap) { return copyOutUtf8(g_home, out, cap); }
 LH_API BOOL isDevMode() { return g_dev; }
 LH_API void logLine(const char* utf8) { lhLog("%s", utf8); }
 LH_API void* getGameBase() { return g_base; }
@@ -890,6 +889,7 @@ LH_API int getPluginInfo(int index, char* name, int cap, uint32_t* error) {
 }
 
 LH_API int getLogPath(char* out, int cap) { return copyOutUtf8(g_home + L"\\LuzHook.log", out, cap); }
+LH_API int getHomePath(char* out, int cap) { return copyOutUtf8(g_home, out, cap); }
 
 BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, void*) {
     if (reason != DLL_PROCESS_ATTACH) return TRUE;

@@ -1,6 +1,6 @@
 // Luz's screen: a glass card on the right of the game, in the game's night blues with Luz's pink, under the neon
 // "luz". Three tabs: the mods (switch one; open its settings, from its manifest), profiles (which mods are on, applied
-// at once), and Luz's own settings. A change that a plugin only takes when loaded applies at once: Luz has ViceHook
+// at once), and Luz's own settings. A change that a plugin only takes when loaded applies at once: Luz has LuzHook
 // reload the plugins (Luz too, which comes back where it was). After a game that didn't close normally, Luz offers
 // to undo what was changed in it.
 #pragma once
@@ -26,6 +26,8 @@ enum class Key { Open, Up, Down, Left, Right, Switch, Back, Capture, TabPrev, Ta
 class Screen final : public Painter {
 public:
     // DIR: the mods folder. HOST/SELF: the hook's file and Luz's own. HOST_VERSION: "0.6.0" or "".
+    // DIR: mods\Luz, where Luz.asi is (the plugins, the manifests, settings\); the layer DLLs and HOST
+    // (LuzHook.dll) are in the folder above it.
     Screen(std::wstring dir, std::wstring host, std::wstring self, std::wstring hostName, std::wstring hostVersion);
 
     // From the keyboard handler: any thread.
@@ -104,7 +106,8 @@ private:
     void paintCard(Gfx& g, float w, float h, double t, double dt);
 
     // Fixed at start.
-    std::wstring dir_, host_, self_, hostName_, hostVersion_, luzDir_;
+    std::wstring dir_, modsDir_, host_, self_, hostName_, hostVersion_, luzDir_;
+    bool devMode_ = false;  // LuzHook's console (`) is on
     Manifest luzManifest_;  // Luz's own settings, in Luz\Luz.ini
     std::map<std::wstring, bool> startedOn_;
 
@@ -139,7 +142,7 @@ private:
     double openedAt_ = 0, last_ = 0, pageAt_ = -10;
     int pageDir_ = 1;
     ListMotion list_;
-    double reloadAt_ = -1, insertDownAt_ = -1, reloadSentAt_ = -1;
+    double reloadAt_ = -1, reloadSentAt_ = -1;
     bool safeStart_ = true, resumeToast_ = false;
     std::map<std::wstring, bool> resumeStarted_;  // layer mods switched in this game, carried over a reload
     std::wstring toastTitle_, toastSub_;

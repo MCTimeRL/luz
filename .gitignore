@@ -1,6 +1,10 @@
 build/
+out/
+.vs/
+stage/
 dist/
+*.user
 *.log
+__pycache__/
 LuzHook-*.zip
 LuzHook-*.zip.sha256
-stage/

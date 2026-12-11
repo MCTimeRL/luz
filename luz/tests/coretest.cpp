@@ -39,8 +39,8 @@ int main() {
     GetTempPathW(MAX_PATH, temp);
     std::wstring dir = std::wstring(temp) + L"luz-coretest-" + std::to_wstring(GetCurrentProcessId());
     CreateDirectoryW(dir.c_str(), nullptr);
-    for (const wchar_t* f : {L"ViceHook.dll", L"Luz.asi", L"ViceMenu.asi", L"ViceMenu.ini", L"worldsmith.dll",
-                             L"Trainer.asi.off", L"ViceHook.log", L"ViceMenu.luz.json"})
+    for (const wchar_t* f : {L"LuzHook.dll", L"Luz.asi", L"LuzMenu.asi", L"LuzMenu.ini", L"worldsmith.dll",
+                             L"Trainer.asi.off", L"LuzHook.log", L"LuzMenu.luz.json"})
         touch(dir + L"\\" + f);
 
     {
@@ -52,40 +52,40 @@ int main() {
         check(ok && j.str("s") == "caf\xC3\xA9 \xF0\x9F\x98\x80", "JSON: \\u escapes and surrogate pairs to UTF-8");
         check(!luz::parseJson("{\"a\": 1,\n \"b\" 2}", j, &err) && err.rfind("line 2", 0) == 0,
               "JSON: an error says its line");
-        HANDLE h = CreateFileW((dir + L"\\ViceMenu.luz.json").c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS,
+        HANDLE h = CreateFileW((dir + L"\\LuzMenu.luz.json").c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS,
                                FILE_ATTRIBUTE_NORMAL, nullptr);
-        const char doc[] = "\xEF\xBB\xBF{\"luz\": 1, \"name\": \"ViceMenu\", \"author\": \"0x000NULL\", \"version\": \"0.6.0\"}";
+        const char doc[] = "\xEF\xBB\xBF{\"luz\": 1, \"name\": \"LuzMenu\", \"author\": \"acuteflower\", \"version\": \"0.6.0\"}";
         DWORD wrote = 0;
         WriteFile(h, doc, sizeof(doc) - 1, &wrote, nullptr);
         CloseHandle(h);
         luz::ManifestInfo info;
-        check(luz::readManifestInfo(dir + L"\\ViceMenu.luz.json", info, &err) && info.name == "ViceMenu" &&
-                  info.author == "0x000NULL" && info.version == "0.6.0" && info.description.empty(),
+        check(luz::readManifestInfo(dir + L"\\LuzMenu.luz.json", info, &err) && info.name == "LuzMenu" &&
+                  info.author == "acuteflower" && info.version == "0.6.0" && info.description.empty(),
               "a manifest's name, author and version (UTF-8 with a BOM)");
-        check(!luz::readManifestInfo(dir + L"\\ViceMenu.ini", info, &err), "no manifest from a file that is none");
+        check(!luz::readManifestInfo(dir + L"\\LuzMenu.ini", info, &err), "no manifest from a file that is none");
     }
 
-    auto mods = luz::scanFolder(dir, L"ViceHook.dll", L"Luz.asi");
+    auto mods = luz::scanFolder(dir, L"LuzHook.dll", L"Luz.asi");
     check(mods.size() == 5, "five mods: the .asi and .dll files, on or off; no .ini, .log or .json");
     check(mods.size() == 5 && mods[0].name == L"Luz.asi" && mods[4].name == L"worldsmith.dll", "sorted by name, case ignored");
-    auto* menu = find(mods, L"ViceMenu.asi");
-    check(menu && menu->kind == luz::ModKind::HookPlugin && menu->enabled && !menu->locked, "ViceMenu.asi: a plugin, on");
+    auto* menu = find(mods, L"LuzMenu.asi");
+    check(menu && menu->kind == luz::ModKind::HookPlugin && menu->enabled && !menu->locked, "LuzMenu.asi: a plugin, on");
     auto* ws = find(mods, L"worldsmith.dll");
     check(ws && ws->kind == luz::ModKind::LayerDll && ws->enabled, "worldsmith.dll: a layer DLL, on");
     auto* tr = find(mods, L"Trainer.asi");
     check(tr && !tr->enabled && tr->file == L"Trainer.asi.off", "Trainer.asi.off: a plugin, off");
-    check(find(mods, L"ViceHook.dll") && find(mods, L"ViceHook.dll")->locked, "the hook is locked");
+    check(find(mods, L"LuzHook.dll") && find(mods, L"LuzHook.dll")->locked, "the hook is locked");
     check(find(mods, L"Luz.asi") && find(mods, L"Luz.asi")->locked, "Luz itself is locked");
-    check(menu && luz::manifestPath(*menu) == dir + L"\\ViceMenu.luz.json", "ViceMenu's manifest is found");
-    check(ws && luz::manifestPath(*ws).empty(), "no manifest for worldsmith");
+    check(menu && luz::manifestPath(*menu, dir) == dir + L"\\LuzMenu.luz.json", "LuzMenu's manifest is found");
+    check(ws && luz::manifestPath(*ws, dir).empty(), "no manifest for worldsmith");
 
     std::wstring err;
     luz::ModFile m = *menu;
-    check(luz::setEnabled(m, false, &err) && !m.enabled && exists(dir + L"\\ViceMenu.asi.off") &&
-              !exists(dir + L"\\ViceMenu.asi"), "switching off renames to .off");
-    check(luz::setEnabled(m, true, &err) && m.enabled && exists(dir + L"\\ViceMenu.asi"), "switching on renames back");
-    luz::ModFile host = *find(mods, L"ViceHook.dll");
-    check(!luz::setEnabled(host, false, &err) && err == L"locked" && exists(dir + L"\\ViceHook.dll"),
+    check(luz::setEnabled(m, false, &err) && !m.enabled && exists(dir + L"\\LuzMenu.asi.off") &&
+              !exists(dir + L"\\LuzMenu.asi"), "switching off renames to .off");
+    check(luz::setEnabled(m, true, &err) && m.enabled && exists(dir + L"\\LuzMenu.asi"), "switching on renames back");
+    luz::ModFile host = *find(mods, L"LuzHook.dll");
+    check(!luz::setEnabled(host, false, &err) && err == L"locked" && exists(dir + L"\\LuzHook.dll"),
           "the hook can't be switched off");
     touch(dir + L"\\Trainer.asi");
     luz::ModFile t = *tr;
@@ -117,8 +117,8 @@ int main() {
         check(luz::settingsPath(mf, L"C:\\mods") == std::wstring(temp) + L"x.txt" ||
                   luz::settingsPath(mf, L"C:\\mods") == std::wstring(temp).substr(0, wcslen(temp) - 1) + L"\\x.txt",
               "settings path: %VARIABLES% expanded, absolute kept");
-        mf.settingsFile = "ViceMenu.ini";
-        check(luz::settingsPath(mf, L"C:\\mods") == L"C:\\mods\\ViceMenu.ini", "settings path: relative to the mod");
+        mf.settingsFile = "LuzMenu.ini";
+        check(luz::settingsPath(mf, L"C:\\mods") == L"C:\\mods\\LuzMenu.ini", "settings path: relative to mods\\Luz");
         mf.i18n["de"]["God mode"] = "Unverwundbar";
         check(luz::translate(mf, "de", "God mode") == "Unverwundbar" && luz::translate(mf, "en", "God mode") == "God mode" &&
                   luz::translate(mf, "de", "Other") == "Other",
@@ -126,7 +126,7 @@ int main() {
     }
     {
         const std::wstring pf = dir + L"\\profiles.txt";
-        std::vector<luz::Profile> ps = {{L"Story", {L"ViceMenu.asi"}}, {L"Chaos", {L"ViceMenu.asi", L"worldsmith.dll"}},
+        std::vector<luz::Profile> ps = {{L"Story", {L"LuzMenu.asi"}}, {L"Chaos", {L"LuzMenu.asi", L"worldsmith.dll"}},
                                         {L"Clean", {}}};
         check(luz::saveProfiles(pf, ps), "profiles: saved");
         auto back = luz::loadProfiles(pf);
@@ -138,7 +138,7 @@ int main() {
         // Safe start: a session left running by a process that is gone is a crash; changes are merged per setting.
         const std::wstring sf = dir + L"\\session.txt";
         HANDLE h = CreateFileW(sf.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-        const char body[] = "pid=4294967290\r\nrunning=1\r\nchange=ViceMenu.asi||1|0\r\nchange=ViceMenu.asi|menu.god|0|1\r\n";
+        const char body[] = "pid=4294967290\r\nrunning=1\r\nchange=LuzMenu.asi||1|0\r\nchange=LuzMenu.asi|menu.god|0|1\r\n";
         DWORD n = 0;
         WriteFile(h, body, sizeof(body) - 1, &n, nullptr);
         CloseHandle(h);
@@ -146,10 +146,10 @@ int main() {
         luz::beginSession(sf, &crashed);
         check(crashed.size() == 2 && crashed[1].setting == "menu.god" && crashed[1].before == "0",
               "safe start: the changes of a game that did not close normally");
-        luz::recordChange(sf, {L"ViceMenu.asi", "menu.god", "0", "1"});
-        luz::recordChange(sf, {L"ViceMenu.asi", "menu.god", "1", "0"});  // back to how it was: no change left
-        luz::recordChange(sf, {L"ViceMenu.asi", "menu.traffic", "4", "5"});
-        luz::recordChange(sf, {L"ViceMenu.asi", "menu.traffic", "5", "6"});
+        luz::recordChange(sf, {L"LuzMenu.asi", "menu.god", "0", "1"});
+        luz::recordChange(sf, {L"LuzMenu.asi", "menu.god", "1", "0"});  // back to how it was: no change left
+        luz::recordChange(sf, {L"LuzMenu.asi", "menu.traffic", "4", "5"});
+        luz::recordChange(sf, {L"LuzMenu.asi", "menu.traffic", "5", "6"});
         crashed.clear();
         luz::beginSession(sf, &crashed);  // the same process: Luz reloaded, nothing offered, the session goes on
         check(crashed.empty(), "safe start: nothing offered after a reload in the same game");
@@ -180,7 +180,7 @@ int main() {
         check(!kRestored[kFreeze] && kRestored[kGod], "LuzMenu: hold in place is never restored at start");
         std::wstring exe(MAX_PATH, L'\0');
         exe.resize(GetModuleFileNameW(nullptr, exe.data(), MAX_PATH));
-        const std::wstring root = exe.substr(0, exe.find(L"\\build\\"));
+        const std::wstring root = exe.substr(0, exe.find(L"\\build\\")) + L"\\luz";
         luz::Manifest lm;
         std::string lerr;
         const bool read = luz::readManifest(root + L"\\manifests\\LuzMenu.luz.json", lm, &lerr);
@@ -188,12 +188,39 @@ int main() {
         for (const auto& p : lm.pages)
             for (const auto& it : p.items)
                 for (const char* k : kFeatureKeys) keys += it.setting == std::string("player.") + k;
-        check(read && lm.applies == "live" && lm.settingsFile == "LuzMenu\\LuzMenu.ini" && keys == kFeatureCount,
+        check(read && lm.applies == "live" && lm.settingsFile == "settings\\LuzMenu.ini" && keys == kFeatureCount,
               "LuzMenu.luz.json: read, live, every feature's INI key in it");
     }
 
-    for (const wchar_t* f : {L"ViceHook.dll", L"Luz.asi", L"ViceMenu.asi", L"ViceMenu.ini", L"worldsmith.dll",
-                             L"Trainer.asi.off", L"Trainer.asi", L"ViceHook.log", L"ViceMenu.luz.json"})
+    // LuzHook's layout: LuzHook.dll and the layer DLLs in mods\, the plugins and every manifest in mods\Luz\.
+    {
+        const std::wstring modsDir = dir + L"\\mods", home = modsDir + L"\\Luz";
+        CreateDirectoryW(modsDir.c_str(), nullptr);
+        CreateDirectoryW(home.c_str(), nullptr);
+        for (const wchar_t* f : {L"LuzHook.dll", L"worldsmith.dll", L"Stray.asi"}) touch(modsDir + L"\\" + f);
+        for (const wchar_t* f : {L"Luz.asi", L"LuzMenu.asi", L"Old.asi.off", L"helper.dll", L"worldsmith.luz.json",
+                                 L"LuzHook.luz.json"})
+            touch(home + L"\\" + f);
+        auto all = luz::scanMods(home, modsDir, L"LuzHook.dll", L"Luz.asi");
+        check(all.size() == 5 && find(all, L"LuzHook.dll") && find(all, L"worldsmith.dll") && find(all, L"Luz.asi") &&
+                  find(all, L"LuzMenu.asi") && find(all, L"Old.asi") && !find(all, L"Stray.asi") && !find(all, L"helper.dll"),
+              "two folders: plugins from mods\\Luz, layer DLLs from mods; no .asi in mods, no .dll in mods\\Luz");
+        check(all.size() == 5 && all[0].name == L"Luz.asi" && all[4].name == L"worldsmith.dll", "both folders sorted as one");
+        auto* h = find(all, L"LuzHook.dll");
+        check(h && h->locked && h->dir == modsDir && find(all, L"LuzMenu.asi")->dir == home, "each mod keeps its folder");
+        check(h && luz::manifestPath(*h, home) == home + L"\\LuzHook.luz.json" &&
+                  luz::manifestPath(*find(all, L"worldsmith.dll"), home) == home + L"\\worldsmith.luz.json",
+              "a layer DLL's manifest is found in mods\\Luz");
+        for (const wchar_t* f : {L"LuzHook.dll", L"worldsmith.dll", L"Stray.asi"}) DeleteFileW((modsDir + L"\\" + f).c_str());
+        for (const wchar_t* f : {L"Luz.asi", L"LuzMenu.asi", L"Old.asi.off", L"helper.dll", L"worldsmith.luz.json",
+                                 L"LuzHook.luz.json"})
+            DeleteFileW((home + L"\\" + f).c_str());
+        RemoveDirectoryW(home.c_str());
+        RemoveDirectoryW(modsDir.c_str());
+    }
+
+    for (const wchar_t* f : {L"LuzHook.dll", L"Luz.asi", L"LuzMenu.asi", L"LuzMenu.ini", L"worldsmith.dll",
+                             L"Trainer.asi.off", L"Trainer.asi", L"LuzHook.log", L"LuzMenu.luz.json"})
         DeleteFileW((dir + L"\\" + f).c_str());
     RemoveDirectoryW(dir.c_str());
     printf(g_failed ? "FAIL: %d\n" : "PASS\n", g_failed);

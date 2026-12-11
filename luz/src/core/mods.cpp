@@ -67,9 +67,23 @@ bool setEnabled(ModFile& mod, bool on, std::wstring* err) {
     return true;
 }
 
-std::wstring manifestPath(const ModFile& mod) {
-    std::wstring p = mod.dir + L"\\" + mod.stem() + L".luz.json";
-    return GetFileAttributesW(p.c_str()) != INVALID_FILE_ATTRIBUTES ? p : std::wstring();
+std::vector<ModFile> scanMods(const std::wstring& home, const std::wstring& modsDir, const std::wstring& hostFile,
+                              const std::wstring& selfFile) {
+    std::vector<ModFile> mods;
+    for (ModFile& m : scanFolder(home, hostFile, selfFile))
+        if (m.kind == ModKind::HookPlugin) mods.push_back(std::move(m));
+    for (ModFile& m : scanFolder(modsDir, hostFile, selfFile))
+        if (m.kind == ModKind::LayerDll) mods.push_back(std::move(m));
+    std::sort(mods.begin(), mods.end(), [](const ModFile& a, const ModFile& b) { return lower(a.name) < lower(b.name); });
+    return mods;
+}
+
+std::wstring manifestPath(const ModFile& mod, const std::wstring& home) {
+    for (const std::wstring& dir : {home, mod.dir}) {
+        std::wstring p = dir + L"\\" + mod.stem() + L".luz.json";
+        if (GetFileAttributesW(p.c_str()) != INVALID_FILE_ATTRIBUTES) return p;
+    }
+    return {};
 }
 
 }  // namespace luz
