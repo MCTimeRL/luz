@@ -1,0 +1,89 @@
+{
+  "$schema": "luz.schema.json",
+  "luz": 1,
+  "name": "LuzMenu",
+  "author": "acuteflower",
+  "version": "0.1",
+  "description": "The Luz family's trainer: the same card as Luz, with the game's features. F2 opens it.",
+  "liveUnload": true,
+  "settingsFile": "LuzMenu\\LuzMenu.ini",
+  "applies": "live",
+  "hotkeys": [
+    { "key": "F2", "what": "Open LuzMenu", "setting": "keys.open" }
+  ],
+  "pages": [
+    {
+      "title": "General",
+      "items": [
+        {
+          "type": "choice", "label": "Language", "setting": "luzmenu.language", "default": "auto",
+          "help": "The language of LuzMenu. Automatic follows Windows.",
+          "options": [
+            { "value": "auto", "label": "Automatic" },
+            { "value": "en", "label": "English" },
+            { "value": "de", "label": "Deutsch" }
+          ]
+        },
+        {
+          "type": "toggle", "label": "Restore at start", "setting": "luzmenu.restore", "default": "1",
+          "help": "Switches that were on are on again at the next start (Hold in place never is)."
+        }
+      ]
+    },
+    {
+      "title": "Player",
+      "items": [
+        { "type": "toggle", "label": "Invincible", "setting": "player.god", "help": "No damage from bullets, falls, explosions or fire." },
+        { "type": "toggle", "label": "Stay on your feet", "setting": "player.noRagdoll", "help": "Hits and shoves don't knock you over." },
+        { "type": "toggle", "label": "Invisible", "setting": "player.invisible" },
+        { "type": "toggle", "label": "Never wanted", "setting": "player.neverWanted", "help": "Your wanted level stays at 0." },
+        { "type": "toggle", "label": "Police ignore you", "setting": "player.policeIgnore" },
+        { "type": "toggle", "label": "Everyone ignores you", "setting": "player.everyoneIgnore" },
+        { "type": "toggle", "label": "Unlimited stamina", "setting": "player.stamina" },
+        {
+          "type": "slider", "label": "Run", "setting": "player.run", "min": 0, "max": 5, "step": 1,
+          "labels": ["Off", "x1.25", "x1.5", "x2", "x2.5", "x3"], "help": "How fast you run."
+        },
+        { "type": "toggle", "label": "Super jump", "setting": "player.superJump" },
+        { "type": "toggle", "label": "Hold in place", "setting": "player.freeze", "help": "You stay where you are." }
+      ]
+    },
+    {
+      "title": "Keys",
+      "items": [
+        { "type": "key", "label": "Open LuzMenu", "setting": "keys.open", "default": "F2", "help": "Opens and closes LuzMenu." }
+      ]
+    }
+  ],
+  "i18n": {
+    "de": {
+      "The Luz family's trainer: the same card as Luz, with the game's features. F2 opens it.": "Der Trainer der Luz-Familie: dieselbe Karte wie Luz, mit den Funktionen des Spiels. F2 öffnet ihn.",
+      "Open LuzMenu": "LuzMenu öffnen",
+      "General": "Allgemein",
+      "Language": "Sprache",
+      "The language of LuzMenu. Automatic follows Windows.": "Die Sprache von LuzMenu. Automatisch folgt Windows.",
+      "Automatic": "Automatisch",
+      "Restore at start": "Beim Start wiederherstellen",
+      "Switches that were on are on again at the next start (Hold in place never is).": "Schalter, die an waren, sind beim nächsten Start wieder an (Festhalten nie).",
+      "Player": "Spieler",
+      "Invincible": "Unverwundbar",
+      "No damage from bullets, falls, explosions or fire.": "Kein Schaden durch Schüsse, Stürze, Explosionen oder Feuer.",
+      "Stay on your feet": "Nicht umfallen",
+      "Hits and shoves don't knock you over.": "Treffer und Stöße werfen dich nicht um.",
+      "Invisible": "Unsichtbar",
+      "Never wanted": "Nie gesucht",
+      "Your wanted level stays at 0.": "Die Fahndung bleibt bei 0.",
+      "Police ignore you": "Polizei ignoriert dich",
+      "Everyone ignores you": "Alle ignorieren dich",
+      "Unlimited stamina": "Unendlich Ausdauer",
+      "Run": "Rennen",
+      "Off": "Aus",
+      "How fast you run.": "Wie schnell du rennst.",
+      "Super jump": "Supersprung",
+      "Hold in place": "Festhalten",
+      "You stay where you are.": "Du bleibst, wo du bist.",
+      "Keys": "Tasten",
+      "Opens and closes LuzMenu.": "Öffnet und schließt LuzMenu."
+    }
+  }
+}

@@ -1,0 +1,207 @@
+// Renders LuzMenu's card with its real drawing code, off screen, into PNGs, over a game that isn't there: the
+// snapshot is made up here. Also checks what the keys do (LuzMenu.ini written, what the script thread is asked).
+//   menushot.exe <background.png> <out-prefix> [de|en]
+#include <windows.h>
+
+#include <d3d11.h>
+#include <wincodec.h>
+#include <wrl/client.h>
+
+#include <cstdio>
+#include <string>
+
+#include "core/manifest.h"
+#include "menu/menu.h"
+
+using Microsoft::WRL::ComPtr;
+using luz::menu::Key;
+
+namespace {
+
+constexpr UINT W = 2560, H = 1440;
+
+bool save(ID2D1DeviceContext* dc, ID2D1Bitmap1* target, IWICImagingFactory* wic, const std::wstring& path) {
+    D2D1_BITMAP_PROPERTIES1 props = D2D1::BitmapProperties1(
+        D2D1_BITMAP_OPTIONS_CPU_READ | D2D1_BITMAP_OPTIONS_CANNOT_DRAW,
+        D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED), 96, 96);
+    ComPtr<ID2D1Bitmap1> cpu;
+    if (FAILED(dc->CreateBitmap(D2D1::SizeU(W, H), nullptr, 0, &props, &cpu)) ||
+        FAILED(cpu->CopyFromBitmap(nullptr, target, nullptr)))
+        return false;
+    D2D1_MAPPED_RECT map;
+    if (FAILED(cpu->Map(D2D1_MAP_OPTIONS_READ, &map))) return false;
+    ComPtr<IWICStream> stream;
+    ComPtr<IWICBitmapEncoder> enc;
+    ComPtr<IWICBitmapFrameEncode> frame;
+    bool ok = SUCCEEDED(wic->CreateStream(&stream)) && SUCCEEDED(stream->InitializeFromFilename(path.c_str(), GENERIC_WRITE)) &&
+              SUCCEEDED(wic->CreateEncoder(GUID_ContainerFormatPng, nullptr, &enc)) &&
+              SUCCEEDED(enc->Initialize(stream.Get(), WICBitmapEncoderNoCache)) &&
+              SUCCEEDED(enc->CreateNewFrame(&frame, nullptr)) && SUCCEEDED(frame->Initialize(nullptr)) &&
+              SUCCEEDED(frame->SetSize(W, H));
+    WICPixelFormatGUID fmt = GUID_WICPixelFormat32bppBGRA;
+    ok = ok && SUCCEEDED(frame->SetPixelFormat(&fmt)) && SUCCEEDED(frame->WritePixels(H, map.pitch, map.pitch * H, map.bits)) &&
+         SUCCEEDED(frame->Commit()) && SUCCEEDED(enc->Commit());
+    cpu->Unmap();
+    return ok;
+}
+
+}  // namespace
+
+int wmain(int argc, wchar_t** argv) {
+    if (argc < 3) {
+        fwprintf(stderr, L"menushot <background.png> <out-prefix> [de|en]\n");
+        return 2;
+    }
+    const std::string lang = argc > 3 && std::wstring(argv[3]) == L"en" ? "en" : "de";
+    CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+
+    wchar_t temp[MAX_PATH];
+    GetTempPathW(MAX_PATH, temp);
+    const std::wstring dir = std::wstring(temp) + L"luz-menushot";
+    CreateDirectoryW(dir.c_str(), nullptr);
+    CreateDirectoryW((dir + L"\\LuzMenu").c_str(), nullptr);
+    const std::wstring ini = dir + L"\\LuzMenu\\LuzMenu.ini";
+    DeleteFileW(ini.c_str());
+    luz::iniSet(ini, "luzmenu.language", lang);
+    luz::iniSet(ini, "player.stamina", "1");  // restored at start
+    luz::iniSet(ini, "player.freeze", "1");   // never restored
+
+    ComPtr<ID3D11Device> d3d;
+    if (FAILED(D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, D3D11_CREATE_DEVICE_BGRA_SUPPORT, nullptr, 0,
+                                 D3D11_SDK_VERSION, &d3d, nullptr, nullptr)))
+        return 3;
+    ComPtr<IDXGIDevice> dxgi;
+    d3d.As(&dxgi);
+    ComPtr<ID2D1Factory1> d2d;
+    D2D1_FACTORY_OPTIONS opts{};
+    D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, __uuidof(ID2D1Factory1), &opts,
+                      reinterpret_cast<void**>(d2d.GetAddressOf()));
+    ComPtr<ID2D1Device> dev;
+    ComPtr<ID2D1DeviceContext> dc;
+    if (FAILED(d2d->CreateDevice(dxgi.Get(), &dev)) || FAILED(dev->CreateDeviceContext(D2D1_DEVICE_CONTEXT_OPTIONS_NONE, &dc)))
+        return 4;
+    dc->SetDpi(96, 96);
+    ComPtr<IDWriteFactory1> dw;
+    DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED, __uuidof(IDWriteFactory1), reinterpret_cast<IUnknown**>(dw.GetAddressOf()));
+    ComPtr<IWICImagingFactory> wic;
+    CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&wic));
+    ComPtr<IWICBitmapDecoder> decoder;
+    ComPtr<IWICBitmapFrameDecode> fr;
+    ComPtr<IWICFormatConverter> conv;
+    ComPtr<ID2D1Bitmap1> bg;
+    if (FAILED(wic->CreateDecoderFromFilename(argv[1], nullptr, GENERIC_READ, WICDecodeMetadataCacheOnDemand, &decoder)) ||
+        FAILED(decoder->GetFrame(0, &fr)) || FAILED(wic->CreateFormatConverter(&conv)) ||
+        FAILED(conv->Initialize(fr.Get(), GUID_WICPixelFormat32bppPBGRA, WICBitmapDitherTypeNone, nullptr, 0,
+                                WICBitmapPaletteTypeMedianCut)) ||
+        FAILED(dc->CreateBitmapFromWicBitmap(conv.Get(), nullptr, &bg)))
+        return 5;
+    D2D1_BITMAP_PROPERTIES1 props = D2D1::BitmapProperties1(
+        D2D1_BITMAP_OPTIONS_TARGET, D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED), 96, 96);
+    ComPtr<ID2D1Bitmap1> target;
+    dc->CreateBitmap(D2D1::SizeU(W, H), nullptr, 0, &props, &target);
+
+    // The game, made up: Lucia, hurt, two stars, some cash.
+    luz::menu::Shared shared;
+    luz::menu::Snapshot snap;
+    snap.hasNatives = snap.hasCashCheat = snap.inWorld = true;
+    snap.character = 2;
+    snap.health = 132;
+    snap.healthMax = 200;
+    snap.wanted = 2;
+    snap.cashKnown = true;
+    snap.cash = 48210;
+    shared.setSnapshot(snap);
+
+    int failed = 0;
+    auto check = [&](bool ok, const wchar_t* what) {
+        wprintf(L"%s: %s\n", ok ? L"pass" : L"FAIL", what);
+        failed += !ok;
+    };
+    luz::menu::MenuScreen screen(dir, L"ViceHook", L"0.7.0", &shared);
+    check(shared.want[luz::menu::kStamina] == 1 && shared.want[luz::menu::kFreeze] == 0,
+          L"start: stamina restored from LuzMenu.ini, hold in place never");
+    luz::ui::Gfx g{d2d.Get(), dc.Get(), dw.Get()};
+    double t = 10;
+    auto frame = [&] {
+        dc->SetTarget(target.Get());
+        dc->BeginDraw();
+        dc->SetTransform(D2D1::Matrix3x2F::Identity());
+        dc->DrawBitmap(bg.Get(), D2D1::RectF(0, 0, static_cast<float>(W), static_cast<float>(H)));
+        screen.tick(t);
+        screen.paint(g, static_cast<float>(W), static_cast<float>(H), t);
+        HRESULT hr = dc->EndDraw();
+        if (FAILED(hr)) fwprintf(stderr, L"EndDraw: 0x%08lx\n", hr);
+        t += 1 / 60.0;
+    };
+    auto run = [&](double seconds) {
+        for (double end = t + seconds; t < end;) frame();
+    };
+    const std::wstring out = argv[2];
+    auto shot = [&](const wchar_t* name) { failed += !save(dc.Get(), target.Get(), wic.Get(), out + name); };
+    auto press = [&](Key k, int n = 1) {
+        for (int i = 0; i < n; i++) screen.key(k);
+    };
+    auto iniVal = [&](const char* key) { return luz::iniGet(ini, key, ""); };
+    auto takeWanted = [&] {
+        int level = -1;
+        for (const luz::menu::Action& a : shared.takeActions())
+            if (a.act == luz::menu::Act::SetWanted) level = a.arg;
+        return level;
+    };
+
+    press(Key::Open);
+    run(0.12);
+    shot(L"-open.png");
+    run(1.2);
+    shot(L"-player.png");
+    press(Key::Select);  // Invincible on
+    run(0.5);
+    check(shared.want[luz::menu::kGod] == 1 && iniVal("player.god") == "1", L"Invincible: on, written to LuzMenu.ini");
+    press(Key::Down);  // Heal
+    run(0.4);
+    shot(L"-heal.png");
+    press(Key::Down, 4);  // Wanted level
+    press(Key::Right);
+    run(0.5);
+    check(takeWanted() == 3, L"wanted level: 6 asks the game for one star more");
+    shot(L"-wanted.png");
+    press(Key::Up);  // Never wanted on: the stars lock
+    press(Key::Select);
+    press(Key::Down);
+    press(Key::Right);
+    run(0.5);
+    check(takeWanted() == -1, L"wanted level: locked while Never wanted is on");
+    shot(L"-locked.png");
+    press(Key::Down, 4);  // Run
+    press(Key::Right, 3);
+    run(0.6);
+    check(shared.want[luz::menu::kRun] == 3 && iniVal("player.run") == "3", L"run: x2 (step 3), written");
+    shot(L"-run.png");
+    press(Key::Down, 5);  // +$250,000
+    run(0.5);
+    shot(L"-cash.png");
+    press(Key::Down, 2);  // Reset this tab
+    press(Key::Select);
+    run(0.5);
+    check(shared.want[luz::menu::kGod] == 0 && shared.want[luz::menu::kRun] == 0 && iniVal("player.god") == "0",
+          L"reset: every switch on the tab off, written");
+    shot(L"-reset.png");
+    press(Key::TabNext);  // Settings
+    run(0.6);
+    shot(L"-settings.png");
+
+    // Luz (or a hand) writes LuzMenu.ini while LuzMenu runs: read again.
+    Sleep(20);
+    luz::iniSet(ini, "player.invisible", "1");
+    run(0.7);
+    check(shared.want[luz::menu::kInvisible] == 1, L"LuzMenu.ini changed on disk: read again");
+
+    // An action's result while the card is closed: the toast.
+    press(Key::Open);
+    run(0.5);
+    shared.addResult({"Healed"});
+    run(0.6);
+    shot(L"-toast.png");
+    wprintf(L"%s: pictures written\n", failed ? L"FAIL" : L"pass");
+    return failed ? 1 : 0;
+}

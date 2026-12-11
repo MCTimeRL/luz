@@ -1,6 +1,7 @@
 # LuzMenu: Konzept
 
-Stand 2026-12-11. Ein Entwurf zum gemeinsamen Durchgehen. Nichts davon ist gebaut.
+Stand 2026-12-11. Schritte 1 bis 5 sind gebaut und offline getestet (siehe „Stand“ am Ende); im Spiel getestet ist
+LuzMenu noch nicht.
 
 LuzMenu ist der Trainer der Luz-Familie: dieselbe Glas-Karte, dasselbe Neon, dieselbe Bedienung wie Luz. Luz
 verwaltet die Mods, LuzMenu verändert das Spiel. Beide laufen als ViceHook-Plugins. Einen eigenen Hook bauen wir
@@ -11,10 +12,10 @@ nicht: Was uns fehlt, kommt als PR zu ViceHook.
 | Schritt | Was | Ergebnis |
 |---|---|---|
 | 1 | CI-Fehler im Übersetzungs-PR | erledigt: die deutsche Tabelle kennt die Texte von 0.6.1 |
-| 2 | ViceHook-PRs (Abschnitt 2) | `pluginsReload` und Plugin-Liste als Exports; ViceMenu liest seine INI live |
-| 3 | Gemeinsame UI-Bibliothek `luzui` | Karte, Zeilen, Schalter, Regler, Tasten, Texte und Animationen aus Luz, von beiden genutzt |
-| 4 | LuzMenu-Gerüst | Plugin, Brücke Spiel/Oberfläche, Tab-Leiste, Statusbereich, `LuzMenu.ini` mit Manifest |
-| 5 | **Tab „Spieler“, vollständig** (Abschnitt 5) | jede Funktion fertig, beschrieben, im Spiel getestet |
+| 2 | ViceHook-PRs (Abschnitt 2) | B und C gepusht, auf `v0.7` (jetzt 0.8.0) neu aufgesetzt; PRs öffnest du |
+| 3 | Gemeinsame UI-Bibliothek `luzui` | erledigt: `src/ui/style.h`, `kit.*`, `cardlock.*`; Luz zeichnet damit, Bilder byte-gleich |
+| 4 | LuzMenu-Gerüst | erledigt: `LuzMenu.asi`, Brücke, Tabs mit Symbolen, Live-Status, `LuzMenu.ini` live, Manifest |
+| 5 | **Tab „Spieler“, vollständig** (Abschnitt 5) | gebaut, offline getestet; **im Spiel testen fehlt** |
 | 6 | Weitere Tabs, einer nach dem anderen | Waffen, Fahrzeug, Spawnen, Teleport, Welt, Story; jeder wird erst geplant, dann gebaut |
 
 ## 2. Die ViceHook-PRs
@@ -129,7 +130,39 @@ Zurücksetzen stellt nachweislich den Zustand des Spiels wieder her.
 
 ## 7. Offene Fragen an dich
 
-1. Taste für LuzMenu: F2? (F3 ist Luz, F4 ViceMenu, F5, F6 und F8 nutzt worldsmith.)
-2. Soll LuzMenu ViceMenu ersetzen? Dann schaltet Luz ViceMenu beim ersten Start von LuzMenu auf Wunsch ab.
+Entschieden (2026-12-11): LuzMenu wird ein eigenes Plugin, `LuzMenu.asi`, mit eigener Taste (**F2**), nicht ein Teil
+von Luz. Es **ersetzt ViceMenu nicht**: Beide laufen nebeneinander.
 
-Entschieden (2026-12-11): LuzMenu wird ein eigenes Plugin, `LuzMenu.asi`, mit eigener Taste, nicht ein Teil von Luz.
+## 8. Stand (2026-12-11)
+
+**Gebaut:**
+
+- `luzui` (`src/ui`): Stil (Farben, Schriften, Maße, Bewegung), `Kit` (Karte, Tabs, Liste mit Band und Blättern,
+  Schalter, Regler, Auswahl, Tasten-Chip, Detailbereich, Fußzeile, Toast), `CardLock` (immer nur eine Karte: Luz und
+  LuzMenu schließen sich gegenseitig). Luz zeichnet damit; alle zehn `uishot`-Bilder sind byte-gleich wie vorher.
+- `LuzMenu.asi` (`src/plugin/luzmenu.cpp`, `src/menu`): eigenes Skript (Natives nur dort, `game.cpp`), Zeichnen auf
+  dem Render-Thread (`menu.cpp`), dazwischen `Shared` (Schalter als Atomics, Aktionen als Warteschlange, Momentaufnahme
+  des Spiels). Natives über ViceHooks `natives.h` mit eigenem `nativecaller.h` (`third_party/vicehook-sdk`): wie Luz
+  ohne `ViceHook.lib`.
+- Tab „Spieler“ mit allen Zeilen aus Abschnitt 5, Tab „Einstellungen“ (Sprache, beim Start wiederherstellen, Taste).
+  `LuzMenu\LuzMenu.ini` wird live gelesen (Änderungen aus Luz wirken sofort), `manifests/LuzMenu.luz.json` macht
+  LuzMenu in Luz einstellbar.
+- Tests: `coretest` (Daten, Manifest), `menushot` (rendert die Karte über ein ausgedachtes Spiel und prüft, was die
+  Tasten tun: INI geschrieben, Fahndung angefragt, Sperre, Zurücksetzen, INI live).
+
+**Abweichungen vom Entwurf:**
+
+- „Was beim Start an ist“ gibt es als einen Schalter für alles, nicht pro Zeile.
+- Supersprung verhindert Fallschaden nicht selbst; die Zeile sagt: mit Unverwundbar ohne.
+- „Unsichtbar“ ohne den Kamera-Hinweis (nicht geprüft, also nicht behauptet).
+- Die Tab-Leiste rollt, blendet an den Rändern aber noch nicht aus (mit zwei Tabs nötig erst später).
+- „Alles zurücksetzen“ schaltet die Schalter des Tabs aus; das Spiel bekommt dabei seine Werte zurück. Eine gesetzte
+  Fahndung bleibt.
+
+**Offen, nur im Spiel prüfbar:**
+
+- Jede Zeile unter VODKA: an, aus, nach dem Neuladen, nach dem Laden eines Spielstands, im Auto, in einer Mission.
+- Der Charakter im Kopf: `VI_GET_PLAYER_CHARACTER_HASH` liefert einen Hash, dessen Werte für Jason und Lucia noch
+  niemand kennt. LuzMenu probiert naheliegende Namen und schreibt einen unbekannten Hash einmal ins `ViceHook.log`;
+  mit dem Wert aus dem Log tragen wir ihn in `characterOf` (`src/menu/player.h`) ein.
+- Ob ViceHook `blockGameKey` hat (ab 0.7) und die Natives exportiert, steht im Log („LuzMenu: ready …“).

@@ -14,6 +14,7 @@
 #include "core/manifest.h"
 #include "core/mods.h"
 #include "core/state.h"
+#include "ui/cardlock.h"
 #include "ui/kit.h"
 #include "ui/neon.h"
 #include "ui/overlay.h"
@@ -145,6 +146,7 @@ private:
     double toastAt_ = -10;
 
     Kit kit_;
+    CardLock cardLock_{1};
 };
 
 }  // namespace luz::ui

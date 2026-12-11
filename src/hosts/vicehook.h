@@ -28,6 +28,13 @@ struct Api {
     void (*showNotification)(const char*);
     void (*logLine)(const char*);
     uint32_t (*getHookVersion)();
+
+    // Optional: null under a ViceHook without them.
+    void (*nativeInit)(uint64_t);
+    void (*nativePush64)(uint64_t);
+    uint64_t* (*nativeCall)();
+    BOOL (*addStoryCash)();          // the story cheat "playercash", newer than 0.4.0
+    void (*blockGameKey)(int);       // since 0.7.0
 };
 
 // The exports of the ViceHook.dll in this process. Null when it isn't loaded or lacks a basic export; the missing

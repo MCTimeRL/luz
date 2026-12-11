@@ -16,7 +16,7 @@ target_include_directories(luzcore PUBLIC src)
 target_compile_options(luzcore PRIVATE /W4 /utf-8)
 
 # luzui: the Luz card's look and pieces (src/ui: renderer, neon signs, style, kit), shared by Luz and LuzMenu.
-add_library(luzui STATIC src/ui/overlay.cpp src/ui/neon.cpp src/ui/kit.cpp)
+add_library(luzui STATIC src/ui/overlay.cpp src/ui/neon.cpp src/ui/kit.cpp src/ui/cardlock.cpp)
 target_include_directories(luzui PUBLIC src)
 target_link_libraries(luzui PUBLIC d3d11 dxgi d2d1 dwrite dcomp dxguid)
 target_compile_options(luzui PRIVATE /W4 /utf-8)
@@ -29,12 +29,23 @@ target_link_libraries(Luz PRIVATE luzcore luzui)
 set_target_properties(Luz PROPERTIES SUFFIX ".asi")
 target_compile_options(Luz PRIVATE /W4 /utf-8)
 
+# The trainer as a ViceHook plugin: LuzMenu.asi, drawn with luzui. Natives through ViceHook's natives.h with LuzMenu's
+# own nativecaller.h (third_party/vicehook-sdk), on exports looked up at run time: no ViceHook.lib either.
+add_library(menucard STATIC src/menu/menu.cpp)
+target_link_libraries(menucard PUBLIC luzcore luzui)
+target_compile_options(menucard PRIVATE /W4 /utf-8)
+add_library(LuzMenu SHARED src/plugin/luzmenu.cpp src/hosts/vicehook.cpp src/menu/game.cpp)
+target_include_directories(LuzMenu PRIVATE third_party/vicehook-sdk)
+target_link_libraries(LuzMenu PRIVATE menucard)
+set_target_properties(LuzMenu PROPERTIES SUFFIX ".asi")
+target_compile_options(LuzMenu PRIVATE /W4 /utf-8 /bigobj)
+
 # Offline tests: build/Release/coretest.exe
 add_executable(coretest tests/coretest.cpp)
 target_link_libraries(coretest PRIVATE luzcore)
 target_compile_options(coretest PRIVATE /W4 /utf-8)
 
-install(TARGETS Luz RUNTIME DESTINATION bin)
+install(TARGETS Luz LuzMenu RUNTIME DESTINATION bin)
 install(FILES README.md LICENSE DESTINATION .)
 install(DIRECTORY manifests/ DESTINATION manifests)
 
@@ -42,3 +53,8 @@ install(DIRECTORY manifests/ DESTINATION manifests)
 add_executable(uishot tests/uishot.cpp src/ui/screen.cpp)
 target_link_libraries(uishot PRIVATE luzcore luzui windowscodecs ole32)
 target_compile_options(uishot PRIVATE /W4 /utf-8)
+
+# LuzMenu's card off screen, over a made-up game: build/Release/menushot.exe <background.png> <out-prefix> [de|en]
+add_executable(menushot tests/menushot.cpp)
+target_link_libraries(menushot PRIVATE menucard windowscodecs ole32)
+target_compile_options(menushot PRIVATE /W4 /utf-8)

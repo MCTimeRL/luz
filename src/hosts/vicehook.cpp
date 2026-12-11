@@ -30,6 +30,14 @@ const Api* bind(const char** missing) {
     get(api.showNotification, "showNotification");
     get(api.logLine, "logLine");
     get(api.getHookVersion, "getHookVersion");
+    auto optional = [&](auto& fn, const char* name) {
+        fn = reinterpret_cast<std::remove_reference_t<decltype(fn)>>(GetProcAddress(m, name));
+    };
+    optional(api.nativeInit, "nativeInit");
+    optional(api.nativePush64, "nativePush64");
+    optional(api.nativeCall, "nativeCall");
+    optional(api.addStoryCash, "addStoryCash");
+    optional(api.blockGameKey, "blockGameKey");
     return ok ? &api : nullptr;
 }
 

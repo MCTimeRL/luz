@@ -8,6 +8,7 @@
 #include "core/manifest.h"
 #include "core/mods.h"
 #include "core/state.h"
+#include "menu/player.h"
 
 namespace {
 
@@ -157,6 +158,38 @@ int main() {
         luz::beginSession(sf, &crashed);
         check(crashed.empty(), "safe start: nothing offered after a game that closed normally");
         DeleteFileW(sf.c_str());
+    }
+
+    // LuzMenu's data (menu/player.h): no game needed.
+    {
+        using namespace luz::menu;
+        check(joaat("adder") == 0xB779A091u, "LuzMenu: joaat as the game hashes names");
+        check(characterOf(joaat("lucia")) == 2 && characterOf(joaat("JASON")) == 1 && characterOf(0x1234) == 0,
+              "LuzMenu: characters by hash, unknown ones as 0");
+        check(runLabel(0) == L"Off" && runLabel(1) == L"x1.25" && runLabel(5) == L"x3" && kRunSteps == 6,
+              "LuzMenu: run steps Off, x1.25 .. x3");
+        check(dollars(48210) == L"$48,210" && dollars(250000, true) == L"250.000 $" && dollars(-5) == L"-$5" &&
+                  dollars(999) == L"$999",
+              "LuzMenu: dollars, grouped in English and German");
+        Shared s;
+        s.post({Act::SetWanted, 3});
+        s.post({Act::Heal});
+        auto a = s.takeActions();
+        check(a.size() == 2 && a[0].act == Act::SetWanted && a[0].arg == 3 && s.takeActions().empty(),
+              "LuzMenu: actions handed over once, in order");
+        check(!kRestored[kFreeze] && kRestored[kGod], "LuzMenu: hold in place is never restored at start");
+        std::wstring exe(MAX_PATH, L'\0');
+        exe.resize(GetModuleFileNameW(nullptr, exe.data(), MAX_PATH));
+        const std::wstring root = exe.substr(0, exe.find(L"\\build\\"));
+        luz::Manifest lm;
+        std::string lerr;
+        const bool read = luz::readManifest(root + L"\\manifests\\LuzMenu.luz.json", lm, &lerr);
+        int keys = 0;
+        for (const auto& p : lm.pages)
+            for (const auto& it : p.items)
+                for (const char* k : kFeatureKeys) keys += it.setting == std::string("player.") + k;
+        check(read && lm.applies == "live" && lm.settingsFile == "LuzMenu\\LuzMenu.ini" && keys == kFeatureCount,
+              "LuzMenu.luz.json: read, live, every feature's INI key in it");
     }
 
     for (const wchar_t* f : {L"ViceHook.dll", L"Luz.asi", L"ViceMenu.asi", L"ViceMenu.ini", L"worldsmith.dll",

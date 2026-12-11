@@ -85,6 +85,26 @@ translations of its texts. A mod needs no code for it, and a manifest can be wri
 [manifests/luz.schema.json](manifests/luz.schema.json) (draft), with [ViceMenu](manifests/ViceMenu.luz.json) and
 [worldsmith](manifests/worldsmith.luz.json) as examples.
 
+## LuzMenu: the trainer
+
+`LuzMenu.asi` is the Luz family's trainer, a plugin of its own beside Luz: **F2** opens the same card with the game's
+features instead of mods. Only one card is open at a time; opening one closes the other. LuzMenu runs without Luz, and
+beside ViceMenu.
+
+- **Live status** at the top: who you play, health, wanted stars, cash.
+- **Player** tab: Protection (Invincible, Heal, Stay on your feet, Invisible), Police (Never wanted, the wanted level as
+  stars that act at once, Police ignore you, Everyone ignores you), Movement (Unlimited stamina, Run Off to x3, Super
+  jump, Hold in place, Launch up), Money (cash, the game's +$250,000 cheat), Character (bring the other one), Reset.
+  Under the list, what the chosen row does, with a preview (the stars, the run speed, the cash before and after); a
+  pink dot marks what is on, an amber one a side effect.
+- **Settings** tab: language, restore at start, the key.
+- Settings and switches live in `LuzMenu\LuzMenu.ini`, read again when it changes, so Luz can show and change them
+  ([manifests/LuzMenu.luz.json](manifests/LuzMenu.luz.json)).
+
+It uses the natives ViceMenu uses (tested there under VIctory, larp and VODKA); LuzMenu itself has not been run in game
+yet. Its script fiber is the only place that calls the game; the card only sets what it wants and reads a snapshot.
+The plan and what is still open: [docs/luzmenu-konzept.md](docs/luzmenu-konzept.md).
+
 ## Roadmap
 
 | Phase | What |
@@ -105,11 +125,15 @@ cmake -S . -B build -G "Visual Studio 17 2022" -A x64
 cmake --build build --config Release
 build\Release\coretest.exe
 build\Release\uishot.exe <background.png> build\shot
+build\Release\menushot.exe <background.png> build\menu
 ```
 
 `uishot` draws the screen with its real code, off screen, into PNGs: just opened, lit, and after switching a mod.
+`menushot` does the same for LuzMenu over a made-up game, and checks what its keys do.
 
-`Luz.asi` looks ViceHook's exports up at run time, so building needs no ViceHook SDK.
+The card is `luzui` (`src/ui`: renderer, neon signs, style, `Kit`), shared by both plugins. `Luz.asi` and
+`LuzMenu.asi` look ViceHook's exports up at run time, so building needs no ViceHook SDK; LuzMenu's natives come from
+ViceHook's `natives.h` (`third_party/vicehook-sdk`).
 
 ## Licence
 

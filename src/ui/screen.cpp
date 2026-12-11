@@ -888,10 +888,14 @@ void Screen::onKey(Key k, int vk, double t) {
 }
 
 void Screen::tick(double t) {
-    if (want_ && !isOpen_) openNow(t);
-    else if (!want_ && isOpen_) {
+    if (want_ && !isOpen_) {
+        openNow(t);
+        cardLock_.claim();  // LuzMenu closes
+    } else if (!want_ && isOpen_) {
         isOpen_ = false;
         capturing_ = false;
+    } else if (isOpen_ && cardLock_.lost()) {
+        want_ = false;  // LuzMenu opened: one card at a time
     }
     if (resumeToast_) {
         resumeToast_ = false;
