@@ -17,6 +17,7 @@ LuzMenu ersetzt ViceMenu Tab für Tab.
 | 3 | Gemeinsame UI-Bibliothek `luzui` | erledigt: `src/ui/style.h`, `kit.*`, `cardlock.*`; Luz zeichnet damit, Bilder byte-gleich |
 | 4 | LuzMenu-Gerüst | erledigt: `LuzMenu.asi`, Brücke, Tabs mit Symbolen, Live-Status, `LuzMenu.ini` live, Manifest |
 | 5 | **Tab „Spieler“, vollständig** (Abschnitt 5) | gebaut, offline getestet; **im Spiel testen fehlt** |
+| 5b | **Tab „Spieler“, Entwurf 2** (Abschnitt 5): voll variabel, Anheften, aufgeräumt | Entwurf, zum Besprechen |
 | 6 | Weitere Tabs, einer nach dem anderen | Waffen, Fahrzeug, Spawnen, Teleport, Welt, Story; jeder wird erst geplant, dann gebaut |
 
 ## 2. Der Hook
@@ -72,53 +73,107 @@ unten. Dazu kommt:
 - **Rückmeldung:** Aktionen (Heilen, Geld) zeigen eine kurze Meldung im Status unten. Bei geschlossenem Menü
   erscheint oben rechts derselbe kleine Toast wie bei Luz-Profilen.
 
-## 5. Tab „Spieler“ (der erste, vollständig)
+## 5. Tab „Spieler“, Entwurf 2 (2026-12-12)
 
-Was im Spiel funktioniert, wissen wir aus ViceMenu, das unter VIctory, larp und VODKA getestet ist. LuzMenu nutzt
-dieselben Natives, ordnet und erklärt sie aber neu.
+Was Version 0.1 hat (Entwurf 1, so gebaut), steht in Abschnitt 8. Entwurf 2 folgt deinen Vorgaben vom 2026-12-12:
+**alles voll variabel** statt fester Werte, **aufgeräumt** (der Tab handelt nur von dir), und **wirklich besondere
+Sachen**. Was nicht zu „dir“ gehört, wandert grob in spätere Tabs (Abschnitt 6).
 
-**Status (immer oben, live):** Charakter, Gesundheit und Werte (die sechs „Vitals“ des Spiels), Fahndungssterne,
-Bargeld.
+### 5.1 Bedienung, die überall gilt
 
-| Abschnitt | Zeile | Bedienung | Beschreibung im Detailbereich |
+| Was | Wie |
+|---|---|
+| **Feine Regler** | Num 4 / 6 ändern in kleinen Schritten; gedrückt halten wird immer schneller (1, 10, 100). Jeder Regler hat eine Spannweite statt Stufen, zum Beispiel Lauftempo x0.50 bis x5.00 in Schritten von 0.05. |
+| **Zahl eintippen** | Auf einem Regler die Ziffern tippen, Enter übernimmt, Esc verwirft. 1250 $ oder x1.85 genau, ohne Hinschieben. |
+| **Der Wert des Spiels** | Jeder Regler zeigt mit einem feinen Strich, wo der Standard des Spiels liegt. Entf setzt die Zeile darauf zurück. |
+| **Live-Regler** | Gesundheit, Ausdauer, Fahndung und Bargeld zeigen den Wert aus dem Spiel, solange du nichts änderst. Du siehst ihn fallen und steigen. Ändern setzt ihn einmal. |
+| **Anheften** (das Besondere) | Num 5 auf einem Live-Regler heftet den Wert an: Das Spiel kann ihn nicht mehr ändern. Gesundheit angeheftet auf voll, Ausdauer angeheftet, Fahndung angeheftet auf 0 Sterne (das ist „Nie gesucht“) oder auf 3 Sterne (eine Jagd, die nicht endet). Ein pinker Pin zeigt es. So werden fünf alte Schalter zu einer einzigen Idee. |
+| **Eigene Taste pro Zeile** | Num 5 lange halten bindet eine Taste an die Zeile (Schalter umlegen, Aktion auslösen, Anheften umschalten). Luz prüft Konflikte wie bei allen Tasten. |
+
+### 5.2 Die Zeilen
+
+Grundlage: **bekannt** heißt in ViceMenu oder LuzMenu schon im Spiel gelaufen; **prüfen** heißt, das Native ist
+benannt und naheliegend, aber noch nicht im Spiel aufgerufen (ein Abend im Dev-Modus); **Forschung** heißt, es fehlt
+noch ein Stück (siehe 5.4).
+
+| Abschnitt | Zeile | Bedienung | Grundlage |
 |---|---|---|---|
-| Schutz | Unverwundbar | Schalter | Kein Schaden durch Schüsse, Stürze, Explosionen oder Feuer. Aus: wieder normal verwundbar. |
-| | Heilen | Aktion | Gesundheit und alle Werte voll. Die Vorschau zeigt die Balken vorher und nachher. |
-| | Nicht umfallen | Schalter | Treffer und Stöße werfen dich nicht um. |
-| | Unsichtbar | Schalter | Du bist nicht zu sehen. Hinweis: Die Kamera zeigt trotzdem deinen Standort. |
-| Polizei | Nie gesucht | Schalter | Fahndung bleibt bei 0, auch bei Verbrechen. Aus: die vorherige Höchststufe gilt wieder. |
-| | Fahndungslevel | Sterne-Regler 0–5 | Setzt die Fahndung sofort. Gesperrt, solange „Nie gesucht“ an ist (dann mit Hinweis). |
-| | Polizei ignoriert dich | Schalter | Polizisten reagieren nicht auf dich, auch wenn du gesucht wirst. |
-| | Alle ignorieren dich | Schalter | Auch Passanten und Gangs reagieren nicht. |
-| Bewegung | Unendlich Ausdauer | Schalter | Rennen, Schwimmen und Klettern ohne Erschöpfung. |
-| | Rennen | Regler: Aus, x1.25, x1.5, x2, x2.5, x3 | Wie schnell du rennst. Die Vorschau zeigt das Tempo als Balken. |
-| | Supersprung | Schalter | Viel höhere Sprünge, ohne Fallschaden bei der Landung. |
-| | Festhalten | Schalter | Du bleibst, wo du bist; nichts kann dich bewegen. |
-| | Hochschleudern | Aktion | Wirft dich 25 m in die Luft (mit Unverwundbar ein Spaß, ohne gefährlich). |
-| Geld | Bargeld | Anzeige, live | Was du gerade hast. |
-| | +250.000 $ | Aktion | Der Geld-Cheat des Spiels. Die Vorschau zeigt vorher → nachher. Hinweis: zählt in der Story. |
-| Charakter | Anderen Charakter herholen | Aktion | Holt Jason oder Lucia (wer gerade nicht gespielt wird) zu dir. |
-| | Zurücksetzen | Aktion | Schaltet alles in diesem Tab aus und stellt die Werte des Spiels wieder her. |
+| **Zustand** | Gesundheit | Live-Regler 0 bis Höchstwert, anheftbar | bekannt (`GET/SET_ENTITY_HEALTH`) |
+| | Höchstgesundheit | Regler 50 % bis 500 % des Spielwerts | prüfen (`SET_PED_MAX_HEALTH`) |
+| | Selbstheilung | Regler x0 bis x20 (x0: heilt nie von selbst) | prüfen (`SET_PLAYER_HEALTH_RECHARGE_MULTIPLIER`) |
+| | Ausdauer | Live-Regler, anheftbar (angeheftet: unendlich) | bekannt (`_RESTORE_PED_STAMINA`), Live-Wert prüfen |
+| | Ausdauer-Verbrauch | Regler 0 % bis 300 % | prüfen (`_SET_STAMINA_DEPLETION_MULTIPLIER`) |
+| | Vitalwerte › | Unterseite: sechs Live-Regler, jeder anheftbar | bekannt (`VI_GET/SET_PED_VITAL`); ihre Namen: Forschung |
+| | Alles auffüllen | Aktion: Gesundheit, Ausdauer, Vitalwerte voll | bekannt |
+| | Sauber machen | Aktion: Blut, Schmutz und Nässe weg | prüfen (`CLEAR_PED_BLOOD_DAMAGE`, `_ENV_DIRT`, `_WETNESS`) |
+| **Schutz** | Unverwundbar | Schalter | bekannt |
+| | Schutz vor › | Unterseite: Kugeln, Feuer, Explosionen, Stürze, Nahkampf, Ertrinken, jedes einzeln | Forschung (`SET_ENTITY_PROOFS`, welche Bits) |
+| | Schaden, den du nimmst | Regler 0 % bis 300 % | Forschung (`_SET_PLAYER_DEFENSE_TYPE_MODIFIER`) |
+| | Umfallen | Auswahl: wie im Spiel, nur bei harten Treffern, nie | „nie“ bekannt; die Mitte: Forschung (`SET_RAGDOLL_BLOCKING_FLAGS`) |
+| | **Gleiten** | Regler: höchste Fallgeschwindigkeit, aus bis 2 m/s | prüfen (Schub nach oben, wie beim Supersprung). Jeder Sturz wird sanft, auch ohne Unverwundbar. |
+| **Bewegung** | Lauftempo | Regler x0.50 bis x5.00 | bekannt bis x3; darüber prüfen (Schub statt `SET_PED_MOVE_RATE_OVERRIDE`, das laut Forschung über 1.15 abschneidet) |
+| | Schwimmtempo | Regler x1 bis x5 | prüfen (Schub, solange `IS_PED_SWIMMING`) |
+| | Sprungkraft | Regler x1 bis x10 (ersetzt „Supersprung“) | bekannt (Supersprung ist derselbe Schub) |
+| **Auffallen** | Fahndung | Live-Sterne 0 bis 5, anheftbar (ersetzt „Nie gesucht“) | bekannt |
+| | Höchste Fahndung | Sterne-Regler, Spiel: 5 | bekannt (`SET_MAX_WANTED_LEVEL`) |
+| | Wie schnell gesucht | Regler 0 % bis 300 % | prüfen (`SET_WANTED_LEVEL_DIFFICULTY`) |
+| | Wer dich ignoriert | Auswahl: niemand, die Polizei, alle (ersetzt zwei Schalter) | bekannt |
+| | **Sichtbarkeit** | Regler 0 % bis 100 % (0 %: unsichtbar, dazwischen ein Geist) | prüfen (`SET_ENTITY_ALPHA`) |
+| **Geld** | Bargeld | Live-Anzeige; Betrag eintippen setzt ihn genau | Forschung (5.4); bis dahin nur Anzeige |
+| | Bank | Live-Anzeige (der zweite Zähler im HUD) | Forschung |
+| | +250.000 $ | Aktion (Geld-Cheat des Spiels) | bekannt; füllt laut Forschung nur bis zum Platz in der Tasche |
+| **Aussehen** | Outfit | Auswahl der Outfits des Charakters | Forschung (`_SET_PERSCHAR_OUTFIT`) |
+| | Modell | Liste aller 1 032 Menschen, mit Suche | Forschung (`SET_PLAYER_MODEL`, docs/research/player-model.md) |
+| | Nässe | Regler 0 % bis 100 % | prüfen (`_SET_PED_WETNESS_AMOUNT`) |
+| **Sets** | Spieler-Sets | Den ganzen Tab unter einem Namen speichern („Erkunden“, „Chaos“, „Story normal“) und wechseln, im Tab oder per Taste | nur LuzMenu, kein Spiel nötig |
+| | Zurücksetzen | Aktion: alles auf die Werte des Spiels | bekannt |
 
-**Was beim Start an ist:** Jeder Schalter merkt sich seinen Zustand in `LuzMenu.ini` und ist beim nächsten Start
-wieder an (wie in ViceMenu). Pro Zeile lässt sich das in den LuzMenu-Einstellungen abschalten.
+### 5.3 Raus aus dem Spieler-Tab
 
-**Schnellzugriff (Idee für später):** Jede Zeile bekommt per Taste einen eigenen Hotkey, zum Beispiel
-„Unverwundbar an/aus“ auf F9. Die Konfliktprüfung von Luz deckt das mit ab.
+| Zeile | Wohin (grob, wird später entschieden) |
+|---|---|
+| Festhalten | Spaß |
+| Hochschleudern | Spaß |
+| Anderen Charakter herholen | Story |
+| Nie gesucht, Polizei ignoriert dich, Alle ignorieren dich, Unendlich Ausdauer, Supersprung, Rennen | aufgegangen in Anheften, „Wer dich ignoriert“, Sprungkraft, Lauftempo |
+
+### 5.4 Forschung dafür (Dev-Modus, docs/workflow.md)
+
+1. **Vitalwerte benennen:** In der Konsole `VI_GET_PED_VITAL me 0` bis `5` lesen, dann im Spiel essen, rennen, schlafen,
+   verletzt werden und sehen, welcher Wert sich bewegt.
+2. **Schutz-Bits:** `GET_ENTITY_PROOFS me` mit Unverwundbar an und aus lesen; dann einzelne Bits mit `SET_ENTITY_PROOFS`
+   setzen und von einem Dach springen, Feuer, eine Granate.
+3. **Bargeld setzen:** Mit `trace find <Bargeld>` beim Kaufen und Ausrauben sehen, welches Native oder welcher
+   Skript-Schritt den Betrag schreibt. Dazu der zweite Zähler (Bank, Container `0x33D93B8C`).
+4. **Outfit und Modell:** `_GET_PERSCHAR_OUTFIT` für Jason und Lucia lesen; `SET_PLAYER_MODEL` nach den Schritten in
+   docs/research/player-model.md, auf einer Kopie des Spielstands.
+5. **Schaden-Regler:** `_SET_PLAYER_DEFENSE_TYPE_MODIFIER` mit 0 und 2 probieren, Schaden von einem Polizisten vergleichen.
+
+### 5.5 Reihenfolge
+
+| Stufe | Was | Braucht |
+|---|---|---|
+| A | Bedienung aus 5.1 (feine Regler, eintippen, Spielwert, Live-Regler, Anheften) und alle Zeilen mit „bekannt“; aufräumen nach 5.3 | nichts, sofort |
+| B | Alle Zeilen mit „prüfen“ | ein Test-Abend im Dev-Modus |
+| C | Alle Zeilen mit „Forschung“ | die Funde aus 5.4 |
+| D | Spieler-Sets, eigene Taste pro Zeile | A |
+
+Eine Zeile, deren Grundlage im Spiel nicht hält, kommt nicht in den Tab: lieber weniger, dafür alles echt.
 
 **Fertig heißt:** Jede Zeile ist im Spiel unter VODKA getestet (an, aus, nach dem Neuladen, nach dem Laden eines
 Spielstands, im Auto, in einer Mission), Englisch und Deutsch, Render-Bilder von jeder Ansicht, und das
 Zurücksetzen stellt nachweislich den Zustand des Spiels wieder her.
 
-## 6. Die weiteren Tabs (Reihenfolge zum Besprechen)
+## 6. Die weiteren Tabs (grob, wird später entschieden)
 
-1. **Waffen:** Waffen nach Kategorie, alle Waffen, Munition, Explosivmunition, Ein-Schuss.
+1. **Waffen:** Waffen nach Kategorie, alle Waffen, Munition, Schaden als Regler, Explosivmunition.
 2. **Fahrzeug:** Reparieren, unzerstörbar, Aussehen (Lack, Felgen, Neon); Vorschau am Fahrzeug selbst.
 3. **Spawnen:** Fahrzeuge, Menschen, Objekte mit Suche, Favoriten und der halbdurchsichtigen Vorschau in der Welt.
-4. **Teleport:** Wegpunkt, gespeicherte Orte, bekannte Orte mit Kartenausschnitt als Vorschau.
-5. **Welt:** Zeit, Wetter, Verkehr, Passanten, Polizei.
-6. **Story:** was ViceMenus Story-Seite kann, mit klaren Warnungen.
-7. **Einstellungen:** Tasten, Sprache, was beim Start an ist.
+4. **Orte:** Wegpunkt, gespeicherte Orte, bekannte Orte mit Kartenausschnitt als Vorschau.
+5. **Welt:** Zeit, Wetter, Verkehr, Passanten, Zeitlupe als Regler.
+6. **Story:** was ViceMenus Story-Seite kann, mit klaren Warnungen; den anderen Charakter herholen.
+7. **Spaß:** Hochschleudern, Festhalten und was an Spielereien dazukommt.
+8. **Einstellungen:** Tasten, Sprache, was beim Start an ist.
 
 ## 7. Offene Fragen an dich
 

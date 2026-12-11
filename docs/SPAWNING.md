@@ -1,11 +1,11 @@
 # Spawning entities: research notes
 
-Status (2026-12-01): objects, vehicles and peds spawn (LuzHook's `spawnObject`, `spawnVehicle`, `spawnPed`). See
+Status (2026-12-01): objects, vehicles and peds spawn (ViceHook's, now LuzHook's `spawnObject`, `spawnVehicle`, `spawnPed`). See
 "Results" below for how this was worked out. This page records what
 the game does, what is known to work elsewhere, and the experiments that LuzHook's console and
 tracer make possible. Addresses are RVAs in the Xbox Series build 1.0.2.1 (`game_scarlett_master.exe`,
 PE timestamp `1794606036`); add them to the game image base (`getGameBase()`, or `info` in the console).
-Since 0.7.0 LuzHook itself finds the pin and unpin helpers below by byte pattern (`src/patterns.cpp`), not at these
+Since ViceHook 0.7.0 the hook itself finds the pin and unpin helpers below by byte pattern (`src/patterns.cpp`), not at these
 addresses.
 
 Much of this builds on the published notes of ScriptHook VI
