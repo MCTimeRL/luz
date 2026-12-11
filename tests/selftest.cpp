@@ -79,7 +79,7 @@ void tracerTests() {
     GetTempPathW(MAX_PATH, tmp);
     g_dir = std::wstring(tmp) + L"vh-tracetest";
     CreateDirectoryW(g_dir.c_str(), nullptr);
-    std::wstring log = g_dir + L"\\ViceTrace.log";
+    std::wstring log = g_dir + L"\\LuzTrace.log";
     DeleteFileW(log.c_str());
     MH_Initialize();
     g_natives[0x1111] = reinterpret_cast<void*>(&fakeNative);

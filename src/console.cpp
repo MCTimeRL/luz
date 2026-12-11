@@ -1,6 +1,6 @@
 // The in-game native console. ` (the key left of 1) opens it; type a native's
 // name and its arguments and the result shows. Every line and result also goes
-// to ViceConsole.log, so trying out unnamed natives leaves a record to name
+// to LuzConsole.log, so trying out unnamed natives leaves a record to name
 // them from. Keys don't reach the game or plugins while it is open.
 //
 // It runs as a LuzHook-owned script, so its native calls go through the same
@@ -68,7 +68,7 @@ std::string signature(const NativeInfo* n) {
 }
 
 void record(const std::string& s) {
-    if (!g_log) g_log = _wfsopen((vhDir() + L"\\ViceConsole.log").c_str(), L"a", _SH_DENYNO);
+    if (!g_log) g_log = _wfsopen((lhDevDir() + L"\\LuzConsole.log").c_str(), L"a", _SH_DENYNO);
     if (!g_log) return;
     SYSTEMTIME t;
     GetLocalTime(&t);
@@ -78,7 +78,7 @@ void record(const std::string& s) {
 }
 
 void print(const std::string& s, uint32_t rgba = kText) {
-    record(s);  // the screen and ViceConsole.log say the same
+    record(s);  // the screen and LuzConsole.log say the same
     g_lines.push_back({s, rgba});
     if (g_lines.size() > 400) g_lines.erase(g_lines.begin(), g_lines.begin() + 100);
     g_scroll = 0;
@@ -330,14 +330,14 @@ bool lookup(const std::string& word, char type, uint64_t out[2]) {
         out[0] = reinterpret_cast<uint64_t>(g_scratch[i]);
         return true;
     }
-    Entity me = vh::invoke<Entity>(kPlayerPedId);
+    Entity me = lh::invoke<Entity>(kPlayerPedId);
     if ((u == "ME" || u == "PLAYER") && type == 'e') return memcpy(out, &me, 16), true;
     if ((u == "VEH" || u == "VEHICLE") && type == 'e') {
-        Entity v = vh::invoke<Entity>(idOf("GET_VEHICLE_PED_IS_USING"), me, FALSE);
+        Entity v = lh::invoke<Entity>(idOf("GET_VEHICLE_PED_IS_USING"), me, FALSE);
         return memcpy(out, &v, 16), true;
     }
     if ((u == "HERE" || u == "POS") && type == 'v') {
-        Vector3 p = vh::invoke<Vector3>(idOf("GET_ENTITY_COORDS"), me, FALSE);
+        Vector3 p = lh::invoke<Vector3>(idOf("GET_ENTITY_COORDS"), me, FALSE);
         return memcpy(out, &p, 16), true;
     }
     return false;
@@ -404,7 +404,7 @@ void unpin(const std::vector<std::string>& t) {
 
 // The calling script program, as the task builder (0x192D3C0) finds it: [block + 0x1478]->vtbl[4](), through
 // the game's TLS slot (spawn.cpp finds it: it differs between layers and runs).
-uint64_t currentProgram() { return vhScriptProgram(); }
+uint64_t currentProgram() { return lhScriptProgram(); }
 
 // tasktypes [token]: the program's type ranges (24-byte entries: +0x00 module, +0x10 first token, +0x14 end),
 // or the 136-byte type record a token selects. Read-only.
@@ -465,8 +465,8 @@ void spawn(const std::vector<std::string>& t) {
     uint64_t me[2];
     if (!lookup("me", 'e', me)) return print("no player", kErr);
     Entity ped{me[0], me[1]};
-    Vector3 p = vh::invoke<Vector3>(idOf("GET_ENTITY_COORDS"), ped, FALSE);
-    float h = vh::invoke<float>(idOf("GET_ENTITY_HEADING"), ped) * 3.14159265f / 180.0f;
+    Vector3 p = lh::invoke<Vector3>(idOf("GET_ENTITY_COORDS"), ped, FALSE);
+    float h = lh::invoke<float>(idOf("GET_ENTITY_HEADING"), ped) * 3.14159265f / 180.0f;
     p.x -= 3.0f * sinf(h), p.y += 3.0f * cosf(h);  // GTA headings: 0 faces +y, counter-clockwise
     Entity e;
     float deg = h * 180.0f / 3.14159265f;
@@ -490,7 +490,7 @@ void help() {
              "spawn object|vehicle|ped KEY  create one 3 m in front of you (KEY: a 64-bit model key or $n)",
              "find TEXT             natives whose name contains TEXT",
              "info NAME             a native's parameters, id, address and confidence",
-             "trace NAME|PREFIX*|0xID   log the game's own calls to it into ViceTrace.log",
+             "trace NAME|PREFIX*|0xID   log the game's own calls to it into LuzTrace.log",
              "flow [active [N] | finished [N] | node NODE | guid NODE | post NODE PORT [KIND]]   story flow runner:",
              "   status, node ids, an active node's entry or content GUID, complete a node",
              "flow pass NODE [CODE]  give an active content node the result CODE (default 0) as a mission end does",
@@ -502,8 +502,8 @@ void help() {
              "trace count [seconds] count calls to every native (default 10 s); trace: status; untrace: stop",
              "trace find V1 V2 ...  log every game call that passes or gets back one of these u32 values",
              "reload                reload the plugins (also the Insert key)",
-             "overlayshot           save the overlay's next frame (menus, notifications) as ViceOverlay.png",
-             "# text                a note in ViceConsole.log      clear: empty this screen",
+             "overlayshot           save the overlay's next frame (menus, notifications) as LuzOverlay.png",
+             "# text                a note in LuzConsole.log      clear: empty this screen",
          })
         print(s, kDim);
 }
@@ -544,14 +544,14 @@ void callNative(uint64_t id, const char* name, const char* params, const char* r
 
 void run(const std::string& line) {
     print("> " + line, kDim);
-    if (line[0] == '#') return print("noted in ViceConsole.log", kDim);
+    if (line[0] == '#') return print("noted in LuzConsole.log", kDim);
     std::vector<std::string> t = consoleTokens(line);
     if (t.empty()) return;
     std::string cmd = upper(t[0]);
     if (cmd == "HELP" || cmd == "?") return help();
     if (cmd == "CLEAR") return g_lines.clear();
     if (cmd == "RELOAD") { requestReload(); return print("reloading the plugins", kOk); }
-    if (cmd == "OVERLAYSHOT") { overlaySnapshot(); return print("the next overlay frame goes to ViceOverlay.png", kOk); }
+    if (cmd == "OVERLAYSHOT") { overlaySnapshot(); return print("the next overlay frame goes to LuzOverlay.png", kOk); }
     if (cmd == "UNTRACE") return print(traceStop(), kOk);
     if (cmd == "TRACE") {
         if (t.size() == 1) return print(traceStatus(), kOk);
@@ -673,8 +673,8 @@ void draw() {
     }
 }
 
-// ViceConsole.run beside LuzHook.dll: its lines run whenever the file changes, as if typed, for
-// scripted tests and experiments. "wait MS" pauses between lines. Output goes to ViceConsole.log.
+// LuzConsole.run beside LuzHook.dll: its lines run whenever the file changes, as if typed, for
+// scripted tests and experiments. "wait MS" pauses between lines. Output goes to LuzConsole.log.
 FILETIME g_runStamp;
 ULONGLONG g_runCheck, g_runResume;
 std::vector<std::string> g_runLines;
@@ -684,7 +684,7 @@ void runFile() {
     if (now >= g_runCheck) {
         g_runCheck = now + 500;
         WIN32_FILE_ATTRIBUTE_DATA a;
-        std::wstring path = vhDir() + L"\\ViceConsole.run";
+        std::wstring path = lhDevDir() + L"\\LuzConsole.run";
         if (GetFileAttributesExW(path.c_str(), GetFileExInfoStandard, &a) &&
             CompareFileTime(&a.ftLastWriteTime, &g_runStamp) != 0) {
             g_runStamp = a.ftLastWriteTime;
@@ -705,7 +705,7 @@ void runFile() {
                 add();
                 fclose(f);
             }
-            record("ViceConsole.run changed: " + std::to_string(g_runLines.size()) + " lines");
+            record("LuzConsole.run changed: " + std::to_string(g_runLines.size()) + " lines");
         }
     }
     while (!g_runLines.empty() && now >= g_runResume) {
@@ -723,7 +723,7 @@ void runFile() {
 }
 
 void consoleMain() {
-    print("LuzHook console: type help. Calls and results also go to ViceConsole.log.", kDim);
+    print("LuzHook console: type help. Calls and results also go to LuzConsole.log.", kDim);
     for (;;) {
         runFile();
         if (g_open) {
@@ -734,7 +734,7 @@ void consoleMain() {
                 run(line);
             }
             draw();
-            blockGameInput(VH_BLOCK_KEYBOARD);
+            blockGameInput(LH_BLOCK_KEYBOARD);
         }
         WAIT(0);
     }

@@ -94,7 +94,7 @@ std::vector<uint8_t*> matches(uint8_t* base, const char* bytes) {
         if (!(sec->Characteristics & IMAGE_SCN_MEM_EXECUTE)) continue;
         uint8_t *lo = base + sec->VirtualAddress, *hi = lo + sec->Misc.VirtualSize;
         if (!readableRange(lo, hi - lo)) {
-            vhLog("patterns: section %.8s is not readable, not searched", reinterpret_cast<const char*>(sec->Name));
+            lhLog("patterns: section %.8s is not readable, not searched", reinterpret_cast<const char*>(sec->Name));
             continue;
         }
         for (uint8_t* p = lo; (p = std::search(p, hi, find)) != hi; p++) {
@@ -138,9 +138,9 @@ void patternsResolve(uint8_t* base) {
             if (at >= base && at < end) r.at = at;
         }
         if (r.at)
-            vhLog("pattern %s: game+0x%llX", p.name, static_cast<unsigned long long>(r.at - base));
+            lhLog("pattern %s: game+0x%llX", p.name, static_cast<unsigned long long>(r.at - base));
         else
-            vhLog("pattern %s: %s; off: %s", p.name,
+            lhLog("pattern %s: %s; off: %s", p.name,
                   r.matches == 1 ? "its target is outside the game image"
                   : r.matches   ? (std::to_string(r.matches) + (r.matches == 16 ? "+" : "") + " matches, not one").c_str()
                                 : "not found",
@@ -158,7 +158,7 @@ std::string patternNeed(std::initializer_list<EnginePattern> need) {
 }
 
 // "6 of 6 engine patterns resolved", or "4 of 6 engine patterns resolved; not found: young_space, old_space".
-VH_API int getPatterns(char* out, int cap) {
+LH_API int getPatterns(char* out, int cap) {
     int n = 0;
     std::string missing;
     for (int i = 0; i < P_COUNT; i++)

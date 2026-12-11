@@ -167,7 +167,7 @@ uint8_t q8(uint64_t p) { uint8_t v = 0; rd(p, &v, 1); return v; }
 
 // The current script thread, as the VM keeps it: game TLS block + 0x1478 (the block from spawn.cpp's slot search).
 uint64_t scriptThread(uint64_t* tls = nullptr) {
-    uint64_t block = reinterpret_cast<uint64_t>(vhGameBlock()), th = block ? q64(block + 0x1478) : 0;
+    uint64_t block = reinterpret_cast<uint64_t>(lhGameBlock()), th = block ? q64(block + 0x1478) : 0;
     if (!th || !readable(th + 0x20, 8)) return 0;
     if (tls) *tls = block;
     return th;
@@ -335,7 +335,7 @@ DWORD scriptCall(uint64_t thread, FnRef* fn, uint32_t argc, const uint64_t* args
         *state = was;
         if (done == kThreadDone) return 0;
         g_vmSuspect = true;
-        vhLog("flow: script_call did not return (state %u): the script thread is suspect, every later flow call is "
+        lhLog("flow: script_call did not return (state %u): the script thread is suspect, every later flow call is "
               "refused", done);
         return kNoResult;
     } __except (EXCEPTION_EXECUTE_HANDLER) {
@@ -344,7 +344,7 @@ DWORD scriptCall(uint64_t thread, FnRef* fn, uint32_t argc, const uint64_t* args
             uint8_t w = was;
             wr(thread + 0x10, &w, 1);
             g_vmSuspect = true;
-            vhLog("flow: script_call faulted 0x%08X: the script thread is suspect, every later flow call is refused", x);
+            lhLog("flow: script_call faulted 0x%08X: the script thread is suspect, every later flow call is refused", x);
         }
         return x;
     }
@@ -358,7 +358,7 @@ uint64_t newObj(uint64_t rec) {
         reinterpret_cast<NewObjFn>(pattern(P_NEWOBJ).at)(&out, rec);
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         g_vmSuspect = true;
-        vhLog("flow: newobj faulted 0x%08X: the script thread is suspect, every later flow call is refused",
+        lhLog("flow: newobj faulted 0x%08X: the script thread is suspect, every later flow call is refused",
               GetExceptionCode());
         return 0;
     }
@@ -387,14 +387,14 @@ bool num(const std::string& s, uint64_t& out, int base = 0) {
     return end && !*end && !s.empty();
 }
 
-// A native by id through its bound handler, under SEH: flowTick runs outside the plugin fibers, where vh::invoke
+// A native by id through its bound handler, under SEH: flowTick runs outside the plugin fibers, where lh::invoke
 // refuses. "" when it returned, else why not.
 std::string native(uint64_t id, std::vector<uint64_t> args) {
     void* h = nativeHandler(id);
     if (!h) return "native " + hex(id) + " is not in this build";
     uint64_t ret[4] = {};
     NativeContext c{args.data(), ret, static_cast<int32_t>(args.size()), 4};
-    vhLog("flow: native %016llX, %zu args", static_cast<unsigned long long>(id), args.size());
+    lhLog("flow: native %016llX, %zu args", static_cast<unsigned long long>(id), args.size());
     DWORD x = runHandler(h, &c);
     return x ? "native " + hex(id) + " faulted " + hex(x) : "";
 }
@@ -403,10 +403,10 @@ std::string native(uint64_t id, std::vector<uint64_t> args) {
 // returned); "" when it ran and returned, else why not.
 std::string call(uint64_t thread, uint64_t prog, uint32_t off, std::vector<uint64_t> args, uint64_t* ret = nullptr,
                  uint32_t retc = 1) {
-    vhLog("flow: calling 0x%X in %08X, %zu args", off, q32(prog + 0x10), args.size());
+    lhLog("flow: calling 0x%X in %08X, %zu args", off, q32(prog + 0x10), args.size());
     FnRef fn{off, 0, prog};
     DWORD x = scriptCall(thread, &fn, static_cast<uint32_t>(args.size()), args.data(), ret, ret ? retc : 0);
-    vhLog("flow: 0x%X -> %s, result 0x%llX", off, x ? "failed" : "ok", static_cast<unsigned long long>(ret ? *ret : 0));
+    lhLog("flow: 0x%X -> %s, result 0x%llX", off, x ? "failed" : "ok", static_cast<unsigned long long>(ret ? *ret : 0));
     if (!x) return "";
     if (x == kVmSuspect) return "refused: an earlier script call faulted, the script thread is suspect (reload the game)";
     return "script function " + hex(off) +
@@ -476,7 +476,7 @@ void startJump(const Flow& f, uint64_t ctl, const std::vector<uint64_t>& ids, ui
                uint64_t timeout, Lines& out) {
     auto say = [&](const std::string& s, bool ok) {
         out.push_back({s, ok});
-        vhLog("flow jump: %s", s.c_str());
+        lhLog("flow jump: %s", s.c_str());
     };
     if (std::string off = patternNeed({P_NEWOBJ}); !off.empty()) return say("jump is " + off, false);
     // The set's program, as 08d17348 imports it; the thread's root program must import the same one.
@@ -522,7 +522,7 @@ void startJump(const Flow& f, uint64_t ctl, const std::vector<uint64_t>& ids, ui
     const std::string gcRan = "a garbage collection ran while the set was built (the comparer or set may have moved)";
     if (typeOf(cmp).empty()) return fail("the comparer " + hex(cmp) + " has no valid type");
     uint64_t cmpHeader = q64(cmp) & kHeaderMask, young = q64(reinterpret_cast<uint64_t>(pattern(P_YOUNG_SPACE).at));
-    vhLog("flow jump: comparer %s %s, allocating the set", hex(cmp).c_str(), typeOf(cmp).c_str());
+    lhLog("flow jump: comparer %s %s, allocating the set", hex(cmp).c_str(), typeOf(cmp).c_str());
     uint64_t set = newObj(rec);
     // A fresh object is young; an old one would need the card mark the VM's own reference stores make.
     if (!is(set, rec) || set < young || set - young >= kYoungSize) return fail("allocating the set gave " + hex(set));
@@ -624,7 +624,7 @@ std::vector<std::pair<uint32_t, bool>> g_stats;
 void passResult(const Flow& f, uint32_t node, uint64_t code, Lines& out) {
     auto say = [&](const std::string& s, bool ok) {
         out.push_back({s, ok});
-        vhLog("flow pass: %s", s.c_str());
+        lhLog("flow pass: %s", s.c_str());
     };
     Content c = contentOf(f, node);
     if (!c.beh) return say(c.why + ": refused, nothing done", false);
@@ -691,7 +691,7 @@ void armTick() {
     if (g_armed.empty()) return;
     auto say = [](const std::string& s) {
         consolePrint("flow arm: " + s);
-        vhLog("flow arm: %s", s.c_str());
+        lhLog("flow arm: %s", s.c_str());
     };
     if (g_vmSuspect) return g_armed.clear(), say("an earlier script call faulted: every armed node dropped");
     if (std::string e = armFlowNow(); !e.empty()) return g_armed.clear(), say(e + ": every armed node dropped");
@@ -743,7 +743,7 @@ void flowTick() {
         std::string e = native(kStatsResult, {it->first, 1, 0}),
                     s = "flow pass: stats bus D247(" + hex(it->first) + ", 1, 0) " + (e.empty() ? "sent" : e);
         consolePrint(s);
-        vhLog("%s", s.c_str());
+        lhLog("%s", s.c_str());
         it = g_stats.erase(it);
     }
     if (!g_jump.on) return;
@@ -751,7 +751,7 @@ void flowTick() {
     std::string frames = std::to_string(j.polls++);  // the first poll is in the frame the jump started
     auto say = [](const std::string& s) {
         consolePrint("flow jump: " + s);
-        vhLog("flow jump: %s", s.c_str());
+        lhLog("flow jump: %s", s.c_str());
     };
     if (!ctlOk(j.prog, j.ctl, j.runner)) {
         j.on = false;
@@ -807,20 +807,20 @@ std::string storyCash() {
             if (is(ctx, typeRecord(lib, t))) obj = o;
     });
     if (!obj) return "no cheat menu object in the script heaps";
-    vhLog("cash: cheat object 0x%llX", static_cast<unsigned long long>(obj));
+    lhLog("cash: cheat object 0x%llX", static_cast<unsigned long long>(obj));
     uint64_t ret = 0;
     return call(thread, cheat, kCashBody, {obj, 1}, &ret, 1);
 }
 
-VH_API BOOL addStoryCash() {
+LH_API BOOL addStoryCash() {
     std::string e = storyCash();
-    if (!e.empty()) vhLog("addStoryCash: %s", e.c_str());
+    if (!e.empty()) lhLog("addStoryCash: %s", e.c_str());
     return e.empty() ? TRUE : FALSE;
 }
 
 // The console's `flow` command for plugins: LINE is what follows "flow" ("" for the status, "active 300", "pass
 // 0x1234ABCD"). The output lines go into OUT ('\n' between them, cut to CAP); returns 1 when no line is an error.
-VH_API int flowRun(const char* line, char* out, int cap) {
+LH_API int flowRun(const char* line, char* out, int cap) {
     std::vector<std::string> t{"flow"};
     std::string cur;
     for (const char* p = line ? line : ""; ; p++) {
@@ -916,13 +916,13 @@ std::vector<std::pair<std::string, bool>> flowCommand(const std::vector<std::str
                            std::to_string(q8(ctl + 57)) + "  +58 " + std::to_string(q8(ctl + 58)) + "  IsRunning " +
                            running(f.thread, f.prog, ctl) + "  api " + hex(api) + "  api context " +
                            hex(q64(api + kApiContext)) + "  runner context " + hex(q64(f.runner + kRunnerContext));
-        vhLog("flow: %s", line.c_str());
+        lhLog("flow: %s", line.c_str());
         out.push_back({line, true});
         if (sub == "stop" || sub == "start") {
             std::string e = call(f.thread, f.prog, sub == "stop" ? kStopFlow : kStartFlow, {ctl});
             line = (sub == "stop" ? "StopFlow " : "StartFlow ") + (e.empty() ? "done" : e) + ", IsRunning " +
                    running(f.thread, f.prog, ctl);
-            vhLog("flow: %s", line.c_str());
+            lhLog("flow: %s", line.c_str());
             out.push_back({line, e.empty()});
         } else if (sub == "jump") {
             uint64_t flags = 30, restart = 1, timeout = 18000, v = 0;
@@ -1017,7 +1017,7 @@ std::vector<std::pair<std::string, bool>> flowCommand(const std::vector<std::str
                                   : "posted {node " + hex(node) + ", kind " + std::to_string(kind) + ", port " + hex(port) +
                                  "}: applies on the runner's next tick",
                        !x});
-        vhLog("flow post node %08llX kind %llu port %08llX -> %s", node, kind, port, x ? "fault" : "ok");
+        lhLog("flow post node %08llX kind %llu port %08llX -> %s", node, kind, port, x ? "fault" : "ok");
     }
     return out;
 }

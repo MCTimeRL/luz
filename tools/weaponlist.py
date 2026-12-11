@@ -1,6 +1,6 @@
-"""Writes menu/weaponlist.h, ViceMenu's "Give weapon" list, from a weapons table.
+"""Writes data/lists/weaponlist.h, LuzMenu's weapon list, from a weapons table.
 
-  python tools/weaponlist.py WEAPONS.tsv [menu/weaponlist.h]
+  python tools/weaponlist.py WEAPONS.tsv [data/lists/weaponlist.h]
 
 WEAPONS.tsv (category, weaponspec_name, item_key_joaat, name, full_name, ...) lists the story item catalogue's weapon
 items. A weapon's key is the 32-bit joaat of its uppercase WEAPONSPEC_* name (the key the scripts give and
@@ -19,7 +19,7 @@ TITLES = {'smg': 'SMGs', 'heavy (mg)': 'Machine guns', 'assault rifle': 'Assault
 SKIP = {'animal (AI only)', 'unarmed'}
 
 
-def main(src, out='menu/weaponlist.h'):
+def main(src, out='data/lists/weaponlist.h'):
     rows = list(csv.DictReader(open(src, encoding='utf-8'), delimiter='\t'))
     groups = {}
     for r in rows:

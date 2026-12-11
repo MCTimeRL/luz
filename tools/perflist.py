@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Writes menu/perflist.h: the vehicle performance part slots ViceMenu offers.
+"""Writes data/lists/perflist.h: the vehicle performance part slots LuzMenu offers.
 
     python tools/perflist.py VEHPARTS.json
 
@@ -38,7 +38,7 @@ def main(vehparts):
         rows.append(f'{{"{title}", 0x{slot}, kPerf{slot}, {len(ids)}, nullptr}}')
         print(f"{title}: slot {slot}, {len(ids)} parts")
     out.append("inline const LookSlot kPerf[] = {" + ", ".join(rows) + "};")
-    open("menu/perflist.h", "w", encoding="utf-8", newline="\n").write("\n".join(out) + "\n")
+    open("data/lists/perflist.h", "w", encoding="utf-8", newline="\n").write("\n".join(out) + "\n")
 
 
 if __name__ == "__main__":

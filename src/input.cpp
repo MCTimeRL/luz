@@ -21,7 +21,7 @@
 #include "core.h"
 #include "../sdk/inc/main.h"
 
-static_assert(sizeof(VhPad) == sizeof(XINPUT_GAMEPAD), "VhPad has XINPUT_GAMEPAD's layout");
+static_assert(sizeof(LhPad) == sizeof(XINPUT_GAMEPAD), "LhPad has XINPUT_GAMEPAD's layout");
 
 namespace {
 
@@ -49,11 +49,11 @@ bool keyBlocked(int vk) {
            GetTickCount64() - g_blockAt.load() < 500;
 }
 
-SHORT WINAPI hkKey(int vk) { return blocked(VH_BLOCK_KEYBOARD) || keyBlocked(vk) ? 0 : g_key(vk); }
+SHORT WINAPI hkKey(int vk) { return blocked(LH_BLOCK_KEYBOARD) || keyBlocked(vk) ? 0 : g_key(vk); }
 
 DWORD WINAPI hkPad(DWORD slot, XINPUT_STATE* state) {
     DWORD r = g_pad(slot, state);
-    if (r == ERROR_SUCCESS && state && blocked(VH_BLOCK_PAD_NAV)) state->Gamepad.wButtons &= ~kPadNav;
+    if (r == ERROR_SUCCESS && state && blocked(LH_BLOCK_PAD_NAV)) state->Gamepad.wButtons &= ~kPadNav;
     return r;
 }
 
@@ -149,7 +149,7 @@ bool __cdecl hkSdlButton(void* pad, int b) {
             s->at.store(now, std::memory_order_relaxed);
         }
     }
-    return down && sdlNav(b) && blocked(VH_BLOCK_PAD_NAV) ? false : down;
+    return down && sdlNav(b) && blocked(LH_BLOCK_PAD_NAV) ? false : down;
 }
 
 int16_t __cdecl hkSdlAxis(void* pad, int a) {
@@ -180,17 +180,17 @@ void sdlFind(ULONGLONG now) {
         if (g_sdlTarget[i] && g_sdlTarget[i] == (i ? axis : button)) MH_RemoveHook(g_sdlTarget[i]);
     g_sdlTarget[0] = g_sdlTarget[1] = nullptr;
     if (!button) {
-        vhLog("input: SDL3.dll is loaded but lacks SDL_GetGamepadButton: its pads are not read");
+        lhLog("input: SDL3.dll is loaded but lacks SDL_GetGamepadButton: its pads are not read");
         return;
     }
     if (!hook(button, reinterpret_cast<void*>(&hkSdlButton), &g_sdlButton)) {
-        vhLog("input: SDL_GetGamepadButton not hooked: the layer's SDL pads are not read and cannot be blocked");
+        lhLog("input: SDL_GetGamepadButton not hooked: the layer's SDL pads are not read and cannot be blocked");
         return;
     }
     g_sdlTarget[0] = button;
     bool sticks = axis && hook(axis, reinterpret_cast<void*>(&hkSdlAxis), &g_sdlAxis);
     if (sticks) g_sdlTarget[1] = axis;
-    vhLog("input: SDL 3 loaded by the layer: the pads it reads are read too, from its own reads%s",
+    lhLog("input: SDL 3 loaded by the layer: the pads it reads are read too, from its own reads%s",
           sticks ? "" : " (SDL_GetGamepadAxis not hooked: no sticks or triggers from them)");
 }
 
@@ -242,7 +242,7 @@ void pollPads() {
         bool live = s.pad.load(std::memory_order_relaxed) && (at >= now || now - at < kSdlStaleMs);
         if (live != g_sdlLive[i]) {
             g_sdlLive[i] = live;
-            vhLog(live ? "input: SDL pad %d: the layer reads it" : "input: SDL pad %d: the layer stopped reading it", i + 1);
+            lhLog(live ? "input: SDL pad %d: the layer reads it" : "input: SDL pad %d: the layer stopped reading it", i + 1);
         }
         if (!live) continue;
         uint32_t bits = s.buttons.load(std::memory_order_relaxed);
@@ -264,13 +264,13 @@ void pollPads() {
 void inputStart() {
     if (!hook(reinterpret_cast<void*>(GetProcAddress(GetModuleHandleW(L"user32.dll"), "GetAsyncKeyState")),
               reinterpret_cast<void*>(&hkKey), &g_key))
-        vhLog("input: GetAsyncKeyState not hooked, blockGameInput cannot block the keyboard");
+        lhLog("input: GetAsyncKeyState not hooked, blockGameInput cannot block the keyboard");
     HMODULE x = GetModuleHandleW(L"xinput1_4.dll");
     if (!x) x = LoadLibraryW(L"xinput1_4.dll");
     void* get = x ? reinterpret_cast<void*>(GetProcAddress(x, "XInputGetState")) : nullptr;
     if (!hook(get, reinterpret_cast<void*>(&hkPad), &g_pad)) {
         g_pad = reinterpret_cast<PadFn>(get);
-        vhLog("input: XInputGetState %s", get ? "not hooked, pads cannot be blocked" : "missing, no XInput pads");
+        lhLog("input: XInputGetState %s", get ? "not hooked, pads cannot be blocked" : "missing, no XInput pads");
     }
     sdlFind(GetTickCount64());
 }
@@ -300,13 +300,13 @@ void inputEndFrame() {
     g_blockNext = 0;
 }
 
-VH_API void blockGameInput(uint32_t what) { g_blockNext |= what; }
+LH_API void blockGameInput(uint32_t what) { g_blockNext |= what; }
 
-VH_API void blockGameKey(int vk) {
+LH_API void blockGameKey(int vk) {
     if (vk > 0 && vk < 256) g_keyBlockNext[vk >> 6] |= 1ull << (vk & 63);
 }
 
-VH_API BOOL getPadState(VhPad* out) {
+LH_API BOOL getPadState(LhPad* out) {
     if (!out) return FALSE;
     pollPads();
     memcpy(out, &g_merged, sizeof(*out));

@@ -62,7 +62,7 @@ def main():
             r = ret_type(v["ret"])
             ret = "" if r == "void" else "return "
             out.append(f"\t// {v['confidence']}")
-            out.append(f"\tstatic inline {r} {name}({params}) {{ {ret}vh::invoke<{r}>({v['id']}ull{args}); }}")
+            out.append(f"\tstatic inline {r} {name}({params}) {{ {ret}lh::invoke<{r}>({v['id']}ull{args}); }}")
         out.append("}")
         out.append("")
     OUT.write_text("\n".join(out), encoding="utf-8", newline="\n")

@@ -319,7 +319,7 @@ lowercase model name; `tools/spawnlist.py` builds the menu's lists from the game
 ## Native console
 
 Press **`** (the key left of 1) in game. Type a native's name and its arguments; the result shows
-below, and every call and result also goes to `ViceConsole.log`. That leaves a record you can use to
+below, and every call and result also goes to `LuzConsole.log`. That leaves a record you can use to
 name the 4,700 natives that are still unnamed. While the console is open, keys don't reach the game
 or plugins.
 
@@ -336,7 +336,7 @@ position), `x y z` for a vector, `$1 $2 ...` for earlier results, and `&0`…`&7
 are shown after the call (for natives that write through a pointer). Tab completes a name, and the
 native's parameter types and confidence show as you type. Also: `find TEXT`, `info NAME`,
 `call 0xID cells...` (any id, raw cells), `peek ADDR|$n [bytes]`, `# note`, `help`.
-`overlayshot` saves the overlay's next frame (menus, notifications) as `ViceOverlay.png` beside `LuzHook.dll`, also
+`overlayshot` saves the overlay's next frame (menus, notifications) as `LuzOverlay.png` beside `LuzHook.dll`, also
 while the game is not in front (since 0.6.0): a capture of the game window doesn't show the overlay.
 `spawn object|vehicle|ped KEY` creates one 3 m in front of you (`KEY` is a 64-bit model key, such as one from
 `GET_ENTITY_MODEL veh`). `tasktypes [token]`, `pin` and `unpin` are for the spawning research.
@@ -411,21 +411,21 @@ options) are decimal, or hex with `0x`.
   the content store is not loaded (the job would stall), while an earlier jump is still watched, and while the
   controller is busy. Keep the game unpaused while it runs (its ticker most likely skips a paused game).
 
-For scripted tests, put console lines in `ViceConsole.run` beside `LuzHook.dll`: they run each time the
+For scripted tests, put console lines in `LuzConsole.run` beside `LuzHook.dll`: they run each time the
 file changes, even with the console closed, and `wait MS` pauses between them. The output goes to
-`ViceConsole.log`.
+`LuzConsole.log`.
 
 ## Native call tracer
 
 From the console:
 
 - `trace NAME`, `trace PREFIX*` or `trace 0xID` logs the game scripts' own calls to those natives to
-  `ViceTrace.log`: each distinct call with its decoded arguments, its result and the calling script thread.
+  `LuzTrace.log`: each distinct call with its decoded arguments, its result and the calling script thread.
   Calls from LuzHook and plugins are left out.
 - `trace count 10` counts calls to every native for 10 seconds. Doing something in game during the
   count (opening a door, starting a car) shows which natives it uses.
 - `trace find V1 V2 ...` (since 0.4.0; values are decimal or hex with `0x`) hooks every native
-  and logs to `ViceTrace.log` each game script call that has one of these values in the low 32 bits of an
+  and logs to `LuzTrace.log` each game script call that has one of these values in the low 32 bits of an
   argument or of the result, or in the u32 an argument points to after the call: each distinct argument list
   once per native, at most 6,000 lines. `@FILE` reads whitespace-separated values from a file beside
   `LuzHook.dll`. It replaces a running trace.
@@ -506,7 +506,7 @@ Build it as a DLL named `*.asi`, x64, linked against `LuzHook.lib`.
 | `keyboardHandlerRegister(h)` / `Unregister` | key transitions while the game has focus (Script Hook V's signature); pad buttons (XInput, and SDL 3 under larp) arrive as `VK_GAMEPAD_*` |
 | `flowRun(line, out, cap)` | the console's `flow` command (`line` is what follows `flow`); output lines in `out`; 1 when none is an error; build 1.0.2.1, script thread only; since 0.6.0 |
 | `getPadState(&pad)` | every pad merged (XInput, and the layer's SDL 3 gamepads under larp): buttons, sticks, triggers, in `XINPUT_GAMEPAD`'s layout; script thread only; since 0.6.0 |
-| `blockGameInput(VH_BLOCK_KEYBOARD \| VH_BLOCK_PAD_NAV)` | keep keys, or the pad's d-pad, A and B, from the game this frame (call it every frame) |
+| `blockGameInput(LH_BLOCK_KEYBOARD \| LH_BLOCK_PAD_NAV)` | keep keys, or the pad's d-pad, A and B, from the game this frame (call it every frame) |
 | `blockGameKey(vk)` | keep one key from the game this frame, the others still reach it (call it every frame); since 0.7.0 |
 | `getNativeCount()`, `getLayerName(buf, n)`, `getLogPath(buf, n)`, `getPatterns(buf, n)` | for a bug report: natives bound, the layer found, `LuzHook.log`'s path, which engine patterns resolved; since 0.7.0 |
 | `pluginsReload()`, `getPluginCount()`, `getPluginInfo(i, buf, n, &error)` | reload every plugin as Insert does (any thread; the caller is reloaded too); the `.asi` files of the last load, each with 0 or the Windows error that stopped it; since 0.8.0 |

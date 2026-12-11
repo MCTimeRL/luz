@@ -1,5 +1,5 @@
 // SpawnLab.asi: a dev plugin for the spawning experiments in docs/SPAWNING.md, run in game and hot reloaded
-// (Insert, or "reload" in ViceConsole.run). Not shipped. Writes SpawnLab.log beside itself.
+// (Insert, or "reload" in LuzConsole.run). Not shipped. Writes SpawnLab.log beside itself.
 // Build 1.0.2.1 only: it reads engine structures at fixed offsets.
 #include <windows.h>
 #include <intrin.h>
@@ -386,7 +386,7 @@ static void labMain() {
             say("  slot %u: block 0x%llX  +0x1470 0x%llX  +0x1478 0x%llX", i, blk, c2, ctx);
         }
     }
-    // Tokens the game's own create calls passed (ViceTrace.log, 2026-12-01): vehicle 2810 (threads 32, 33),
+    // Tokens the game's own create calls passed (LuzTrace.log, 2026-12-01): vehicle 2810 (threads 32, 33),
     // object 35599 (thread 29) and 1443 (thread 32), world item 36620 (thread 7, LuzHook's own thread).
     const uint32_t tokens[] = {2810, 35599, 1443, 36620};
     dumpTypes(tokens, 4);

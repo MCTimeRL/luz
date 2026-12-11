@@ -72,7 +72,7 @@ std::mutex g_toastLock;
 std::vector<Toast> g_toasts;
 constexpr ULONGLONG kToastMs = 4500, kFadeMs = 400;
 
-// The user's locale for DirectWrite, so text in another script (ViceMenu's zh-CN) takes the user's glyph forms.
+// The user's locale for DirectWrite, so text in another script takes the user's glyph forms.
 const wchar_t* userLocale() {
     static wchar_t name[LOCALE_NAME_MAX_LENGTH] = L"";
     if (!*name && !GetUserDefaultLocaleName(name, LOCALE_NAME_MAX_LENGTH)) wcscpy_s(name, L"en-us");
@@ -137,7 +137,7 @@ ID2D1Bitmap* texture(ID2D1RenderTarget* rt, IWICImagingFactory* wic, int id) {
         path = t.path;
     }
     ID2D1Bitmap* bmp = decode(rt, wic, path);
-    if (!bmp) vhLog("overlay: could not decode texture %d", id);
+    if (!bmp) lhLog("overlay: could not decode texture %d", id);
     std::lock_guard<std::mutex> lock(g_texLock);
     g_textures[id].bitmap = bmp;
     g_textures[id].failed = !bmp;
@@ -330,7 +330,7 @@ Soft::Image* softImage(Soft& s, IWICImagingFactory* wic, int id) {
     if (conv) conv->Release();
     if (frame) frame->Release();
     if (dec) dec->Release();
-    if (img.failed) vhLog("overlay: could not decode texture %d", id);
+    if (img.failed) lhLog("overlay: could not decode texture %d", id);
     return img.failed ? nullptr : &img;
 }
 
@@ -408,11 +408,11 @@ bool dxgiCanMakeD3D10Device() {
 
 std::atomic<bool> g_snapAsked;
 
-// The overlay's own picture, as it goes to the window: ViceOverlay.png beside LuzHook.dll (premultiplied BGRA, the
+// The overlay's own picture, as it goes to the window: LuzOverlay.png beside LuzHook.dll (premultiplied BGRA, the
 // part with something drawn on it, at its place in the game window logged). For pictures of the menu: a capture of
 // the game window doesn't see the overlay, and a capture of the screen would take whatever else is on it.
 void saveSnapshot(IWICImagingFactory* wic, void* bits, int w, int h, POINT at) {
-    std::wstring path = vhDir() + L"\\ViceOverlay.png";
+    std::wstring path = lhDevDir() + L"\\LuzOverlay.png";
     IWICBitmap* bmp = nullptr;
     IWICStream* stream = nullptr;
     IWICBitmapEncoder* enc = nullptr;
@@ -430,8 +430,8 @@ void saveSnapshot(IWICImagingFactory* wic, void* bits, int w, int h, POINT at) {
     for (IUnknown* u : {static_cast<IUnknown*>(frame), static_cast<IUnknown*>(enc), static_cast<IUnknown*>(stream),
                         static_cast<IUnknown*>(bmp)})
         if (u) u->Release();
-    if (ok) vhLog("overlay: saved ViceOverlay.png, %dx%d at %ld,%ld in the game window", w, h, at.x, at.y);
-    else vhLog("overlay: ViceOverlay.png not saved");
+    if (ok) lhLog("overlay: saved LuzOverlay.png, %dx%d at %ld,%ld in the game window", w, h, at.x, at.y);
+    else lhLog("overlay: LuzOverlay.png not saved");
 }
 
 DWORD WINAPI overlayThread(void*) {
@@ -449,7 +449,7 @@ DWORD WINAPI overlayThread(void*) {
     IWICImagingFactory* wic = nullptr;
     if (FAILED(CoInitializeEx(nullptr, COINIT_MULTITHREADED)) ||
         FAILED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&wic))))
-        vhLog("overlay: no Windows Imaging Component, images are off");
+        lhLog("overlay: no Windows Imaging Component, images are off");
     auto props = D2D1::RenderTargetProperties(D2D1_RENDER_TARGET_TYPE_DEFAULT,
                                               D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED));
     ID2D1DCRenderTarget* rt = nullptr;
@@ -459,7 +459,7 @@ DWORD WINAPI overlayThread(void*) {
         rt->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
     } else {
         soft = true;
-        vhLog(noD3D10 ? "overlay: dxgi.dll has no DXGID3D10CreateDevice (DXVK's?), which Direct2D's DC target needs: "
+        lhLog(noD3D10 ? "overlay: dxgi.dll has no DXGID3D10CreateDevice (DXVK's?), which Direct2D's DC target needs: "
                         "drawing in software, text with GDI"
                       : "overlay: no Direct2D DC target here (Wine?): drawing in software, text with GDI");
     }
@@ -496,7 +496,7 @@ DWORD WINAPI overlayThread(void*) {
                                       L"LuzHookOverlay", L"LuzHook", WS_POPUP, 0, 0, 1, 1, owner, nullptr,
                                       wc.hInstance, nullptr);
             shown = false;
-            vhLog("overlay: on window %p", owner);
+            lhLog("overlay: on window %p", owner);
         }
         const bool snap = g_snapAsked.load();  // a snapshot is painted even while the game is not in front (not shown)
         const bool inView = !IsIconic(owner) && GetForegroundWindow() == owner;
@@ -619,23 +619,23 @@ void overlayEndFrame() {
     SetEvent(g_wake);
 }
 
-VH_API void drawRect(float x, float y, float w, float h, uint32_t rgba) {
+LH_API void drawRect(float x, float y, float w, float h, uint32_t rgba) {
     if ((rgba & 0xFF) == 0) return;
     g_building.push_back({RECT_, x, y, w, h, rgba, 0, {}});
 }
 
-VH_API void drawText(const char* utf8, float x, float y, float size, uint32_t rgba, int align) {
+LH_API void drawText(const char* utf8, float x, float y, float size, uint32_t rgba, int align) {
     if (!utf8 || (rgba & 0xFF) == 0) return;
     g_building.push_back({TEXT_, x, y, 0, size, rgba, align, wide(utf8)});
 }
 
-VH_API int createTexture(const char* utf8Path) {
+LH_API int createTexture(const char* utf8Path) {
     if (!utf8Path) return -1;
     std::wstring p = wide(utf8Path);
     bool relative = p.size() < 2 || (p[1] != L':' && p[0] != L'\\' && p[0] != L'/');
-    if (relative) p = vhDir() + L"\\" + p;
+    if (relative) p = lhHome() + L"\\" + p;
     if (GetFileAttributesW(p.c_str()) == INVALID_FILE_ATTRIBUTES) {
-        vhLog("createTexture: no file %s", utf8Path);
+        lhLog("createTexture: no file %s", utf8Path);
         return -1;
     }
     std::lock_guard<std::mutex> lock(g_texLock);
@@ -643,13 +643,13 @@ VH_API int createTexture(const char* utf8Path) {
     return static_cast<int>(g_textures.size() - 1);
 }
 
-VH_API void drawImage(int texture, float x, float y, float w, float h, float opacity) {
+LH_API void drawImage(int texture, float x, float y, float w, float h, float opacity) {
     auto a = static_cast<uint32_t>(std::clamp(opacity, 0.f, 1.f) * 255.f + 0.5f);
     if (texture < 0 || a == 0) return;
     g_building.push_back({IMAGE_, x, y, w, h, a, texture, {}});
 }
 
-VH_API void showNotification(const char* utf8) {
+LH_API void showNotification(const char* utf8) {
     if (!utf8 || !*utf8) return;
     std::lock_guard<std::mutex> lock(g_toastLock);
     if (g_toasts.size() >= 5) g_toasts.erase(g_toasts.begin());

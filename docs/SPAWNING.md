@@ -87,7 +87,7 @@ only pinning to solve.
 Experiments, in order. Each one is a console session, and nothing needs a rebuild:
 
 1. **Capture the real calls.** `trace VI_CREATE_*`, then play for a while (traffic and peds spawn all
-   the time). `ViceTrace.log` gets each distinct call with its cells, its result (the task pointer) and
+   the time). `LuzTrace.log` gets each distinct call with its cells, its result (the task pointer) and
    the calling thread id. The last cell of each call is the token its program used. Compare the thread
    ids with the one `LuzHook.log` names ("plugin scripts run in game script thread N").
    First run (2026-11-30, free roam, 45 s): **no calls at all** to the four `VI_CREATE_*` natives or to

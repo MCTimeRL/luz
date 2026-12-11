@@ -1,9 +1,9 @@
-"""Writes menu/storylist.h, the missions ViceMenu's Story page names, from the save editor's storyflow.json.
+"""Writes data/lists/storylist.h, the missions LuzMenu's Story tab names, from the save editor's storyflow.json.
 
-  python tools/storylist.py STORYFLOW.json [menu/storylist.h]
+  python tools/storylist.py STORYFLOW.json [data/lists/storylist.h]
 
 STORYFLOW.json is made by the save editor (gta6-save-editor research/pso/storyflow_build.py, then mkstart.js); it is
-game-derived and not committed there. The header is committed here, so building ViceMenu needs none of this.
+game-derived and not committed there. The header is committed here, so building LuzMenu needs none of this.
 Missions without a known title (the title is only the name hash) are left out.
 """
 import json
@@ -16,7 +16,7 @@ def c(s):
     return json.dumps(s, ensure_ascii=False)
 
 
-def main(src, out='menu/storylist.h'):
+def main(src, out='data/lists/storylist.h'):
     d = json.load(open(src, encoding='utf-8'))
     rows = [m for m in d['missions'] if m['title'] and m['title'] != m['name']]
     rows.sort(key=lambda m: (m['chapter'], m['order']))

@@ -1,5 +1,5 @@
 // The native call tracer: logs the game's own calls to chosen natives (their
-// arguments, results and the calling script thread) to ViceTrace.log, or counts
+// arguments, results and the calling script thread) to LuzTrace.log, or counts
 // every native's calls for a few seconds. Calls made by LuzHook and plugins
 // are left out (t_ours).
 //
@@ -53,7 +53,7 @@ FILE* g_file;
 void writeLine(const std::string& s) {
     std::lock_guard<std::mutex> lock(g_fileLock);
     if (!g_file) {
-        g_file = _wfsopen((vhDir() + L"\\ViceTrace.log").c_str(), L"a", _SH_DENYNO);
+        g_file = _wfsopen((lhDevDir() + L"\\LuzTrace.log").c_str(), L"a", _SH_DENYNO);
         if (!g_file) return;
     }
     SYSTEMTIME t;
@@ -245,7 +245,7 @@ std::string countReport() {
         writeLine(line);
     }
     std::string out = b;
-    out += "; the list is in ViceTrace.log";
+    out += "; the list is in LuzTrace.log";
     return out;
 }
 
@@ -285,7 +285,7 @@ std::string traceNatives(const std::string& pattern) {
     }
     if (added && MH_ApplyQueued() != MH_OK) return "hooking failed";
     if (added) writeLine("trace on: " + pattern);
-    std::string r = "tracing " + std::to_string(traced()) + " natives (+" + std::to_string(added) + ") into ViceTrace.log";
+    std::string r = "tracing " + std::to_string(traced()) + " natives (+" + std::to_string(added) + ") into LuzTrace.log";
     if (skipped) r += "; " + std::to_string(skipped) + " skipped (not bound, the tick's own hook, or over " +
                       std::to_string(kMaxTraced) + ")";
     return r;
@@ -319,7 +319,7 @@ std::string traceFindStart(const std::vector<std::string>& values) {
     std::vector<uint32_t> v;
     for (auto& s : values) {
         if (!s.empty() && s[0] == '@') {  // @file: whitespace-separated values beside LuzHook.dll
-            std::wstring path = vhDir() + L"\\" + std::wstring(s.begin() + 1, s.end());
+            std::wstring path = lhDevDir() + L"\\" + std::wstring(s.begin() + 1, s.end());
             if (FILE* f = _wfsopen(path.c_str(), L"r", _SH_DENYNO)) {
                 char b[64];
                 while (fscanf_s(f, "%63s", b, static_cast<unsigned>(sizeof(b))) == 1) v.push_back(static_cast<uint32_t>(strtoull(b, nullptr, 0)));
@@ -353,7 +353,7 @@ std::string traceFindStart(const std::vector<std::string>& values) {
         return "hooking failed";
     }
     writeLine("trace find on: " + std::to_string(v.size()) + " values over " + std::to_string(hooked) + " natives");
-    return "watching " + std::to_string(hooked) + " natives for " + std::to_string(v.size()) + " values into ViceTrace.log";
+    return "watching " + std::to_string(hooked) + " natives for " + std::to_string(v.size()) + " values into LuzTrace.log";
 }
 
 std::string traceStop() {
@@ -378,7 +378,7 @@ std::string traceStop() {
                  static_cast<long long>(s->calls.load()), std::min(s->logged.load(), kMaxLines));
         writeLine(b);
     }
-    return "stopped tracing " + std::to_string(on.size()) + " natives; totals are in ViceTrace.log";
+    return "stopped tracing " + std::to_string(on.size()) + " natives; totals are in LuzTrace.log";
 }
 
 std::string traceStatus() {
@@ -387,12 +387,12 @@ std::string traceStatus() {
         return "counting every native, " + std::to_string(left) + " s left";
     }
     size_t n = traced();
-    return n ? "tracing " + std::to_string(n) + " natives into ViceTrace.log" : "nothing is traced";
+    return n ? "tracing " + std::to_string(n) + " natives into LuzTrace.log" : "nothing is traced";
 }
 
 void traceTick() {
     if (!g_countOnly || GetTickCount64() < g_countEnd) return;
     std::string r = traceStop();
     consolePrint(r);
-    showNotification("Native count done: see ViceTrace.log");
+    showNotification("Native count done: see LuzTrace.log");
 }

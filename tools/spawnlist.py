@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Writes menu/spawnlist.h: ViceMenu's spawn lists and vehicle looks options.
+"""Writes data/lists/spawnlist.h: LuzMenu's spawn lists and vehicle looks options.
 
     python tools/spawnlist.py INDEX.tsv NAMES.txt VEHPARTS.json [LOOKNAMES.tsv]
 
@@ -157,7 +157,7 @@ def main(index, names, vehparts, looknames=None):
             out.append(f"inline const char* const kLookName{slot}[] = {{" + ", ".join(f'"{n}"' if n else "nullptr" for n in nm) + "};")
         looks.append(f'{{"{title}", 0x{slot}, kLook{slot}, {len(ids)}, {f"kLookName{slot}" if any(nm) else "nullptr"}}}')
     out.append("inline const LookSlot kLooks[] = {" + ", ".join(looks) + "};")
-    open("menu/spawnlist.h", "w", encoding="utf-8", newline="\n").write("\n".join(out) + "\n")
+    open("data/lists/spawnlist.h", "w", encoding="utf-8", newline="\n").write("\n".join(out) + "\n")
     print(f"vehicles {sum(map(len, vehicles.values()))} in {len(vehicles)} classes, "
           f"props {sum(len(p) for a in props.values() for p in a.values())} in {len(props)} categories, "
           f"peds {sum(map(len, peds.values()))}, looks {len(looks)} slots")

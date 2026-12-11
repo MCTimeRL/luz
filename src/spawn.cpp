@@ -83,25 +83,25 @@ uint64_t programVia(int slot) {
 }
 }  // namespace
 
-uint64_t vhScriptProgram() {
+uint64_t lhScriptProgram() {
     if (g_slot >= 0)
         if (uint64_t p = programVia(g_slot)) return p;
     for (int k = 0; k < 128; ++k)
         if (uint64_t p = programVia(k)) {
-            if (k != g_slot) vhLog("the game's TLS slot is %d", k);
+            if (k != g_slot) lhLog("the game's TLS slot is %d", k);
             g_slot = k;
             return p;
         }
     return 0;
 }
 
-uint8_t* vhGameBlock() {
-    if (g_slot < 0) vhScriptProgram();
+uint8_t* lhGameBlock() {
+    if (g_slot < 0) lhScriptProgram();
     return g_slot >= 0 ? blockAt(g_slot) : nullptr;
 }
 
 namespace {
-uint64_t currentProgram() { return vhScriptProgram(); }
+uint64_t currentProgram() { return lhScriptProgram(); }
 
 // This program's token for a task type: its type ranges are 24-byte entries {module, ?, first token, end}, at
 // program +0x148 (count at +0x144); a module's 136-byte type records are at [module + 0x30].
@@ -144,7 +144,7 @@ DWORD engineCall(EnginePattern p, void* a, void* b) {
 // each slot `object | 1 << 56`.
 uint64_t resolveStrong(uint32_t handle) {
     __try {
-        uint8_t* blk = vhGameBlock();
+        uint8_t* blk = lhGameBlock();
         if (!blk) return 0;
         auto ctx = *reinterpret_cast<uint8_t**>(blk + 0x1470);
         uint64_t slots = *reinterpret_cast<uint64_t*>(ctx + 0x1610);
@@ -165,7 +165,7 @@ BOOL finish(uint64_t task, Entity* out, const char* what) {
     uint64_t holder[4] = {};
     if (!readable(task, 0x40) || engineCall(P_PIN, holder, reinterpret_cast<void*>(task)) ||
         !static_cast<uint32_t>(holder[0])) {
-        vhLog("%s: the create native gave no task it could hold", what);
+        lhLog("%s: the create native gave no task it could hold", what);
         return FALSE;
     }
     uint64_t q[8] = {};
@@ -174,7 +174,7 @@ BOOL finish(uint64_t task, Entity* out, const char* what) {
         if (at && rd(at, q, sizeof(q)) && ((q[2] >> 16) & 0xFF) == 5) {
             engineCall(P_UNPIN, holder, nullptr);  // released only once done: an early release corrupted the heap
             if (q[4]) {
-                vhLog("%s: the game refused it (error object at +0x20)", what);
+                lhLog("%s: the game refused it (error object at +0x20)", what);
                 return FALSE;
             }
             if (!out) return TRUE;
@@ -185,23 +185,23 @@ BOOL finish(uint64_t task, Entity* out, const char* what) {
     }
     // shortcut: a task still running after kMaxFrames stays pinned for good (a small leak), as releasing a running
     // task corrupts the heap; a real fix would hand it to a per-frame sweeper.
-    vhLog("%s: not done after %d frames", what, kMaxFrames);
+    lhLog("%s: not done after %d frames", what, kMaxFrames);
     return FALSE;
 }
 
 bool ready(const char* what) {
     std::string off = patternNeed({P_PIN, P_UNPIN});
-    if (!off.empty()) vhLog("%s: spawning is %s", what, off.c_str());
+    if (!off.empty()) lhLog("%s: spawning is %s", what, off.c_str());
     return off.empty();
 }
 
 }  // namespace
 
-VH_API BOOL spawnObject(uint64_t modelKey, Vector3 pos, Object* out) {
+LH_API BOOL spawnObject(uint64_t modelKey, Vector3 pos, Object* out) {
     const char* what = "spawnObject";
     if (!out || !ready(what)) return FALSE;
     uint32_t token = tokenFor(kObjectTask);
-    if (!token) return vhLog("%s: no object task type in this script program", what), FALSE;
+    if (!token) return lhLog("%s: no object task type in this script program", what), FALSE;
     // the game's own calls: model, position, false, true, (unread), false, false, 0, cancel token, type token
     uint64_t cells[11] = {modelKey, 0, 0, 0, 1, 0, 0, 0, 0, 0, token};
     memcpy(&cells[1], &pos, 16);
@@ -210,11 +210,11 @@ VH_API BOOL spawnObject(uint64_t modelKey, Vector3 pos, Object* out) {
     return finish(nativeCall()[0], out, what);
 }
 
-VH_API BOOL spawnPed(uint64_t modelKey, Vector3 pos, float heading, Ped* out) {
+LH_API BOOL spawnPed(uint64_t modelKey, Vector3 pos, float heading, Ped* out) {
     const char* what = "spawnPed";
     if (!out || !ready(what)) return FALSE;
     uint32_t token = tokenFor(kPedTask);
-    if (!token) return vhLog("%s: no ped task type in this script program", what), FALSE;
+    if (!token) return lhLog("%s: no ped task type in this script program", what), FALSE;
     // The game's own calls: model, position, heading, true, false, true, (unread), a per-call u64 (0 works),
     // -15793149, true, two cells {0, a managed object} (0, 0 work), type token.
     uint64_t cells[14] = {modelKey, 0, 0, 0, 1, 0, 1, 0, 0, static_cast<uint32_t>(-15793149), 1, 0, 0, token};
@@ -225,11 +225,11 @@ VH_API BOOL spawnPed(uint64_t modelKey, Vector3 pos, float heading, Ped* out) {
     return finish(nativeCall()[0], out, what);
 }
 
-VH_API BOOL spawnVehicle(uint64_t modelKey, Vector3 pos, float heading, Vehicle* out) {
+LH_API BOOL spawnVehicle(uint64_t modelKey, Vector3 pos, float heading, Vehicle* out) {
     const char* what = "spawnVehicle";
     if (!out || !ready(what)) return FALSE;
     uint32_t token = tokenFor(kVehicleTask);
-    if (!token) return vhLog("%s: no vehicle task type in this script program", what), FALSE;
+    if (!token) return lhLog("%s: no vehicle task type in this script program", what), FALSE;
     // The 96-byte block as the game's own calls fill it: model at +0x00, -1 at +0x1C, position at +0x20,
     // heading at +0x30, flags 0x10100 at +0x38, -1.0f at +0x54; then the cancel token (0) and the type token.
     uint64_t cells[14] = {modelKey, 0, 0, 0xFFFFFFFF00000000ull};
@@ -245,11 +245,11 @@ VH_API BOOL spawnVehicle(uint64_t modelKey, Vector3 pos, float heading, Vehicle*
 // with the ped (2 cells), a 48-byte request (6 cells), a cancel token (0) and the give task type's token. Request:
 // +0x10 the weapon key (joaat of the WEAPONSPEC_* name), +0x18 mode 2 (the ped's usual quantity), +0x1C -1,
 // +0x24 the reason joaat("Default"). Found offline (research 2026-12-10: handler 0x4A87F20, check 0x192DA80).
-VH_API BOOL giveWeapon(Ped ped, uint32_t weaponKey) {
+LH_API BOOL giveWeapon(Ped ped, uint32_t weaponKey) {
     const char* what = "giveWeapon";
     if (!weaponKey || !ready(what)) return FALSE;
     uint32_t token = tokenFor(kGiveTask);
-    if (!token) return vhLog("%s: no give task type in this script program", what), FALSE;
+    if (!token) return lhLog("%s: no give task type in this script program", what), FALSE;
     uint32_t req[12] = {};
     req[4] = weaponKey, req[6] = 2, req[7] = 0xFFFFFFFF, req[9] = 0xE4DF46D5;
     uint64_t cells[10] = {};
@@ -259,6 +259,6 @@ VH_API BOOL giveWeapon(Ped ped, uint32_t weaponKey) {
     nativeInit(kGiveItem);
     for (uint64_t c : cells) nativePush64(c);
     if (!finish(nativeCall()[0], nullptr, what)) return FALSE;
-    vhLog("%s: gave 0x%08X", what, weaponKey);
+    lhLog("%s: gave 0x%08X", what, weaponKey);
     return TRUE;
 }

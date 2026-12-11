@@ -5,7 +5,7 @@
 
 #include <cstdarg>
 
-void vhLog(const char* fmt, ...) {
+void lhLog(const char* fmt, ...) {
     va_list ap;
     va_start(ap, fmt);
     vprintf(fmt, ap);
@@ -13,7 +13,7 @@ void vhLog(const char* fmt, ...) {
     printf("\n");
 }
 
-const std::wstring& vhDir() {
+const std::wstring& lhDir() {
     static std::wstring d = L".";
     return d;
 }
@@ -51,7 +51,7 @@ int wmain(int argc, wchar_t** argv) {
     drawText("centre", 0.25f, 0.12f, 0.04f, 0x2EE6D6FF, 1);
     showNotification("First notification");
     showNotification("Plugins reloaded: 1 unloaded, 1 loaded");
-    showNotification("Native count done: see ViceTrace.log");
+    showNotification("Native count done: see LuzTrace.log");
     overlayToasts();
 
     rt->BeginDraw();

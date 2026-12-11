@@ -7,7 +7,7 @@
 #include <string>
 #include <vector>
 
-void vhLog(const char* fmt, ...);
+void lhLog(const char* fmt, ...);
 
 // core.cpp
 struct NativeInfo {
@@ -30,14 +30,16 @@ const NativeInfo* nativeTable(size_t* count);
 void* nativeHandler(uint64_t id);  // the bound handler (hooks may sit in front of it), or null
 bool nativeHooked(uint64_t id);    // LuzHook's own tick hook is on this native
 uint8_t* gameBase();
-const std::wstring& vhDir();       // folder of LuzHook.dll
+const std::wstring& lhHome();     // mods\Luz: plugins, manifests, settings, LuzHook.log
+const std::wstring& lhDevDir();   // mods\Luz\dev: the console's and tracer's files (made on first use)
+bool lhDev();                     // dev mode: settings\LuzHook.ini dev=1
 void requestReload();              // plugins reload at the end of this tick
 extern thread_local bool t_ours;   // set while LuzHook or a plugin is the caller: the tracer skips those calls
 int cellsOf(const char* type);     // cells a parameter or return type takes
 
 // overlay.cpp
 void overlayStart();
-void overlaySnapshot();    // the next overlay frame drawn is saved as ViceOverlay.png
+void overlaySnapshot();    // the next overlay frame drawn is saved as LuzOverlay.png
 void overlayBeginFrame();  // script thread, before scripts run
 void overlayToasts();      // script thread: adds the notifications still showing to this frame
 void overlayEndFrame();    // script thread, after: publishes the frame's draw list
@@ -81,8 +83,8 @@ const PatternResult& pattern(EnginePattern p);
 std::string patternNeed(std::initializer_list<EnginePattern> need);
 
 // spawn.cpp: the game's TLS slot, found rather than assumed (it differs between VIctory runs and darner)
-uint64_t vhScriptProgram();  // the calling script program, or 0
-uint8_t* vhGameBlock();      // the game's TLS block for this thread, or null
+uint64_t lhScriptProgram();  // the calling script program, or 0
+uint8_t* lhGameBlock();      // the game's TLS block for this thread, or null
 
 // trace.cpp: each returns a line for the console
 std::string traceNatives(const std::string& pattern);  // a NAME, a NAME_PREFIX*, or 0x<id>

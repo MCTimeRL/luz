@@ -1,6 +1,6 @@
 // LuzHook core: finds the GTA VI image VIctory, darner or larp mapped, binds natives by their
 // own ids, runs plugin scripts on the game's script update thread, and loads
-// the .asi plugins beside this DLL.
+// the .asi plugins in Luz\ beside this DLL (mods\Luz\: plugins, manifests, settings, log).
 #define LUZHOOK_BUILDING
 #include <windows.h>
 #include <psapi.h>
@@ -24,11 +24,13 @@
 
 namespace {
 
-constexpr uint32_t kHookVersion = 0x000900;  // 0.9.0
+constexpr uint32_t kHookVersion = 0x000100;   // LuzHook 0.1.0
 constexpr uint32_t kKnownBuild = 1794606036; // Xbox Series 1.0.2.1
 
 HMODULE g_self;
-std::wstring g_dir;  // folder of LuzHook.dll: plugins, log
+std::wstring g_dir;   // folder of LuzHook.dll: the layer's mods folder
+std::wstring g_home;  // g_dir\Luz: plugins (.asi), their manifests, settings\, LuzHook.log
+bool g_dev;           // settings\LuzHook.ini dev=1: the console (`), the tracer, files in dev\
 FILE* g_log;
 std::mutex g_logLock;
 
@@ -73,14 +75,23 @@ void* nativeHandler(uint64_t id) {
     return it == g_natives.end() ? nullptr : it->second;
 }
 uint8_t* gameBase() { return g_base; }
-const std::wstring& vhDir() { return g_dir; }
+const std::wstring& lhHome() { return g_home; }
+const std::wstring& lhDevDir() {
+    static const std::wstring dir = [] {
+        std::wstring d = g_home + L"\\dev";
+        CreateDirectoryW(d.c_str(), nullptr);
+        return d;
+    }();
+    return dir;
+}
+bool lhDev() { return g_dev; }
 int cellsOf(const char* type) {
     if (!type || !*type) return 0;
     if (*type == 'c') return atoi(type + 1);
     return *type == 'e' || *type == 'v' ? 2 : 1;
 }
 
-void vhLog(const char* fmt, ...) {
+void lhLog(const char* fmt, ...) {
     std::lock_guard<std::mutex> lock(g_logLock);
     if (!g_log) return;
     SYSTEMTIME t;
@@ -224,7 +235,7 @@ void WINAPI scriptEntry(void* p) {
     __try {
         s->main();
     } __except (EXCEPTION_EXECUTE_HANDLER) {
-        vhLog("script of module %p faulted (0x%08X) and was stopped", s->module, GetExceptionCode());
+        lhLog("script of module %p faulted (0x%08X) and was stopped", s->module, GetExceptionCode());
     }
     s->dead = true;
     for (;;) SwitchToFiber(g_tickFiber);
@@ -281,8 +292,8 @@ void pollKeyboard() {
         }
         if (down == (g_keyWas[vk] != 0)) continue;
         g_keyWas[vk] = down;
-        // LuzHook's own keys: ` (left of 1) opens the console, Insert reloads the plugins.
-        if (down && vk == VK_OEM_3) { consoleToggle(); continue; }
+        // LuzHook's own keys: Insert reloads the plugins; in dev mode ` (left of 1) opens the console.
+        if (down && vk == VK_OEM_3 && g_dev) { consoleToggle(); continue; }
         if (down && vk == VK_INSERT) { requestReload(); continue; }
         if (consoleOpen()) {
             if (down) consoleKey(vk);
@@ -362,7 +373,7 @@ void report(ULONGLONG now) {
     if (!g_reportStart) g_reportStart = now;
     g_ticks++;
     if (now - g_reportStart < 10000) return;
-    vhLog("script ticks: %.1f per second over 10 s, in game script thread %lld", g_ticks / 10.0,
+    lhLog("script ticks: %.1f per second over 10 s, in game script thread %lld", g_ticks / 10.0,
           static_cast<long long>(g_chosen));
     g_ticks = 0;
     g_reportStart = now;
@@ -381,7 +392,7 @@ bool elected(int64_t frame, int64_t thread) {
     if (g_chosen >= 0) {
         if (thread == g_chosen) { g_chosenSeen = frame; return true; }
         if (frame - g_chosenSeen < kLostFrames) return false;
-        vhLog("game script thread %lld stopped: electing another", static_cast<long long>(g_chosen));
+        lhLog("game script thread %lld stopped: electing another", static_cast<long long>(g_chosen));
         g_chosen = -1;
         g_electStart = -1;
     }
@@ -395,7 +406,7 @@ bool elected(int64_t frame, int64_t thread) {
     });
     g_chosen = best->id;
     g_chosenSeen = frame;
-    vhLog("plugin scripts run in game script thread %lld (calls on %lld of %lld frames, %zu threads seen)",
+    lhLog("plugin scripts run in game script thread %lld (calls on %lld of %lld frames, %zu threads seen)",
           static_cast<long long>(g_chosen), static_cast<long long>(best->frames),
           static_cast<long long>(frame - g_electStart), g_seen.size());
     return g_chosen == thread;
@@ -428,7 +439,7 @@ void tickGuarded() {
     __try {
         onTick();
     } __except (EXCEPTION_EXECUTE_HANDLER) {
-        vhLog("tick faulted (0x%08X)", GetExceptionCode());
+        lhLog("tick faulted (0x%08X)", GetExceptionCode());
         g_tickThread = 0;
     }
 }
@@ -447,10 +458,10 @@ void hkPlayerPedId(NativeContext* ctx) {
 // ---------------------------------------------------------------------------
 // Start
 // ---------------------------------------------------------------------------
-// Plugins load from copies in %TEMP%\LuzHook\<pid>-<n>\, so the .asi files in
-// the mods folder stay free to overwrite: rebuild, then Insert reloads them.
-// GetModuleFileName answers with the mods folder path for those copies, so a
-// plugin still finds its own files next to its .asi.
+// Plugins are the .asi files in mods\Luz\. The layer (larp, VODKA, VIctory) loads only what is in mods\ itself, so
+// they load once, here. They load from copies in %TEMP%\LuzHook\<pid>-<n>\, so the files in mods\Luz stay free to
+// overwrite (Luz switches them, a rebuild replaces them), then Insert reloads them. GetModuleFileName answers with
+// the mods\Luz path for those copies, so a plugin still finds its own files next to its .asi.
 struct Plugin {
     HMODULE module;
     uintptr_t lo, hi;
@@ -475,7 +486,7 @@ ModNameA g_modNameA = GetModuleFileNameA;
 // The mods folder path for a plugin copy's path, else empty.
 std::wstring unshadow(const wchar_t* path) {
     if (g_shadowRoot.empty() || _wcsnicmp(path, g_shadowRoot.c_str(), g_shadowRoot.size()) != 0) return {};
-    return g_dir + wcsrchr(path, L'\\');
+    return g_home + wcsrchr(path, L'\\');
 }
 
 template <typename C>
@@ -517,11 +528,11 @@ void hookModuleNames() {
         g_modNameW = reinterpret_cast<ModNameW>(tw);
         g_modNameA = reinterpret_cast<ModNameA>(ta);
         if (MH_EnableHook(w) != MH_OK || MH_EnableHook(a) != MH_OK)
-            vhLog("GetModuleFileName: a hook did not enable; plugins may see their copy's path");
+            lhLog("GetModuleFileName: a hook did not enable; plugins may see their copy's path");
         return;
     }
     // Nothing is hooked, so nothing reads g_shadowRoot on another thread.
-    vhLog("GetModuleFileName not hooked: plugins load in place and can't be overwritten while the game runs");
+    lhLog("GetModuleFileName not hooked: plugins load in place and can't be overwritten while the game runs");
     g_shadowRoot.clear();
 }
 
@@ -555,9 +566,9 @@ size_t loadPlugins() {
         }
     } publish{list};
     WIN32_FIND_DATAW fd;
-    HANDLE h = FindFirstFileW((g_dir + L"\\*.asi").c_str(), &fd);
+    HANDLE h = FindFirstFileW((g_home + L"\\*.asi").c_str(), &fd);
     if (h == INVALID_HANDLE_VALUE) {
-        vhLog("no .asi plugins in %ls (ViceMenu.asi and other plugins go beside LuzHook.dll)", g_dir.c_str());
+        lhLog("no .asi plugins in %ls (Luz.asi, LuzMenu.asi and other plugins go there)", g_home.c_str());
         return 0;
     }
     std::wstring copies;
@@ -567,19 +578,19 @@ size_t loadPlugins() {
         CreateDirectoryW(copies.c_str(), nullptr);
     }
     do {
-        std::wstring path = g_dir + L"\\" + fd.cFileName;
+        std::wstring path = g_home + L"\\" + fd.cFileName;
         if (!copies.empty()) {
             std::wstring copy = copies + L"\\" + fd.cFileName;
             if (CopyFileW(path.c_str(), copy.c_str(), FALSE)) path = copy;
         }
-        // The mods folder (AddDllDirectory) stays on the search path for DLLs a plugin depends on.
+        // mods\Luz and mods\ (AddDllDirectory) stay on the search path for DLLs a plugin depends on, LuzHook.dll too.
         HMODULE m = LoadLibraryExW(path.c_str(), nullptr,
                                    LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_DEFAULT_DIRS);
         char name[MAX_PATH];
         WideCharToMultiByte(CP_UTF8, 0, fd.cFileName, -1, name, MAX_PATH, nullptr, nullptr);
         if (!m) {
             DWORD err = GetLastError();
-            vhLog("plugin %s did not load (Windows error %lu)", name, err);
+            lhLog("plugin %s did not load (Windows error %lu)", name, err);
             list.push_back({fd.cFileName, err ? err : ERROR_DLL_INIT_FAILED});
             continue;
         }
@@ -588,7 +599,7 @@ size_t loadPlugins() {
         auto lo = reinterpret_cast<uintptr_t>(mi.lpBaseOfDll);
         g_plugins.push_back({m, lo, lo + mi.SizeOfImage});
         list.push_back({fd.cFileName, 0});
-        vhLog("plugin %s loaded", name);
+        lhLog("plugin %s loaded", name);
     } while (FindNextFileW(h, &fd));
     FindClose(h);
     return g_plugins.size();
@@ -618,49 +629,83 @@ void reloadPlugins() {
     purgeDead();
     for (auto& p : g_plugins) FreeLibrary(p.module);
     g_plugins.clear();
-    vhLog("plugins unloaded (%zu), loading them again", before);
+    lhLog("plugins unloaded (%zu), loading them again", before);
     size_t after = loadPlugins();
     char msg[96];
     snprintf(msg, sizeof(msg), "Plugins reloaded: %zu unloaded, %zu loaded", before, after);
     showNotification(msg);
 }
 
+// settings\LuzHook.ini, key=value lines (Luz edits it through LuzHook.luz.json): dev=1 turns dev mode on. Written
+// with dev=0 when missing, so there is a file to find.
+bool readDevMode(const std::wstring& ini) {
+    FILE* f = nullptr;
+    if (_wfopen_s(&f, ini.c_str(), L"rb") != 0 || !f) {
+        if (_wfopen_s(&f, ini.c_str(), L"wb") == 0 && f) {
+            fputs("# LuzHook's settings (Luz > LuzHook edits them). Read when the game starts.\r\ndev=0\r\n", f);
+            fclose(f);
+        }
+        return false;
+    }
+    bool dev = false;
+    char line[256];
+    while (fgets(line, sizeof(line), f)) {
+        char* p = line;
+        while (*p == ' ' || *p == '\t') p++;
+        if (strncmp(p, "dev", 3) != 0) continue;
+        p += 3;
+        while (*p == ' ' || *p == '\t') p++;
+        if (*p++ != '=') continue;
+        while (*p == ' ' || *p == '\t') p++;
+        dev = *p == '1' || _strnicmp(p, "true", 4) == 0 || _strnicmp(p, "on", 2) == 0;
+    }
+    fclose(f);
+    return dev;
+}
+
 DWORD WINAPI start(void*) {
     for (int i = 0; !(g_base = findGameImage()); i++) {
         if (i == 6000) {
-            vhLog("no game image (a module naming game_scarlett_master.pdb, or victory-image-* / darner-image-* / larp-image-*) "
+            lhLog("no game image (a module naming game_scarlett_master.pdb, or victory-image-* / darner-image-* / larp-image-*) "
                   "after 10 minutes: LuzHook stays off");
             return 0;
         }
         Sleep(100);
     }
+    // By now the layer has loaded every mod. ViceHook beside us would hook the same tick and input functions: both
+    // hooks fighting over keys and the game's script thread. LuzHook steps aside and says why.
+    if (GetModuleHandleW(L"ViceHook.dll")) {
+        lhLog("ViceHook.dll is loaded too: LuzHook stays off. Take ViceHook.dll (and its .asi plugins) out of the mods "
+              "folder; LuzHook's plugins are in mods\\Luz.");
+        return 0;
+    }
     g_build = ntOf(g_base)->FileHeader.TimeDateStamp;
-    vhLog("game image at %p (%ls), build %u%s", g_base, g_imageName, g_build,
+    lhLog("game image at %p (%ls), build %u%s", g_base, g_imageName, g_build,
           g_build == kKnownBuild ? " (Xbox Series 1.0.2.1)" : " (UNKNOWN build: natives bind by id, may still work)");
-    vhLog("natives bound: %zu", scanNatives());
+    lhLog("natives bound: %zu", scanNatives());
     patternsResolve(g_base);
     indexTable();
 
     auto ped = g_natives.find(kPlayerPedId), frames = g_natives.find(kGetFrameCount),
          thread = g_natives.find(kThisThread);
     if (ped == g_natives.end() || frames == g_natives.end() || thread == g_natives.end()) {
-        vhLog("PLAYER_PED_ID, GET_FRAME_COUNT or GET_ID_OF_THIS_THREAD missing: LuzHook stays off");
+        lhLog("PLAYER_PED_ID, GET_FRAME_COUNT or GET_ID_OF_THIS_THREAD missing: LuzHook stays off");
         return 0;
     }
     g_frameCount = reinterpret_cast<Handler>(frames->second);
     g_thisThread = reinterpret_cast<Handler>(thread->second);
     void* target = ped->second;
     MH_STATUS st = MH_Initialize();
-    if (st != MH_OK) { vhLog("MinHook did not start (%s): LuzHook stays off", MH_StatusToString(st)); return 0; }
+    if (st != MH_OK) { lhLog("MinHook did not start (%s): LuzHook stays off", MH_StatusToString(st)); return 0; }
     st = MH_CreateHook(target, reinterpret_cast<void*>(&hkPlayerPedId), reinterpret_cast<void**>(&g_origPlayerPedId));
     if (st == MH_OK) st = MH_EnableHook(target);
-    if (st != MH_OK) { vhLog("hooking the tick failed (%s): LuzHook stays off", MH_StatusToString(st)); return 0; }
+    if (st != MH_OK) { lhLog("hooking the tick failed (%s): LuzHook stays off", MH_StatusToString(st)); return 0; }
     ped->second = reinterpret_cast<void*>(g_origPlayerPedId);  // plugins' own calls skip the detour
-    vhLog("tick on PLAYER_PED_ID at game+0x%llX", static_cast<unsigned long long>(static_cast<uint8_t*>(target) - g_base));
+    lhLog("tick on PLAYER_PED_ID at game+0x%llX", static_cast<unsigned long long>(static_cast<uint8_t*>(target) - g_base));
 
     inputStart();
     overlayStart();
-    consoleStart();
+    if (g_dev) consoleStart();
     wchar_t temp[MAX_PATH];
     if (GetTempPathW(MAX_PATH, temp)) {
         g_shadowRoot = std::wstring(temp) + L"LuzHook";
@@ -668,8 +713,9 @@ DWORD WINAPI start(void*) {
         if (!g_shadowRoot.empty()) sweepShadows();
     }
     AddDllDirectory(g_dir.c_str());
+    AddDllDirectory(g_home.c_str());
     loadPlugins();
-    vhLog("ready: ` opens the console, Insert reloads the plugins");
+    lhLog(g_dev ? "ready (dev mode): ` opens the console, Insert reloads the plugins" : "ready: Insert reloads the plugins");
     return 0;
 }
 
@@ -681,13 +727,13 @@ DWORD WINAPI start(void*) {
 void requestReload() { g_reload = true; }
 bool nativeHooked(uint64_t id) { return id == kPlayerPedId; }
 
-VH_API void scriptRegister(HMODULE module, void (*main)()) {
+LH_API void scriptRegister(HMODULE module, void (*main)()) {
     std::lock_guard<std::mutex> lock(g_scriptsLock);
     g_pending.push_back(new Script{module, main});
-    vhLog("script registered by module %p", module);
+    lhLog("script registered by module %p", module);
 }
 
-VH_API void scriptUnregister(HMODULE module) {
+LH_API void scriptUnregister(HMODULE module) {
     std::lock_guard<std::mutex> lock(g_scriptsLock);
     for (auto s : g_scripts) if (s->module == module) s->dead = true;
     g_pending.erase(std::remove_if(g_pending.begin(), g_pending.end(), [&](Script* s) {
@@ -697,7 +743,7 @@ VH_API void scriptUnregister(HMODULE module) {
     }), g_pending.end());
 }
 
-VH_API void scriptWait(DWORD ms) {
+LH_API void scriptWait(DWORD ms) {
     Script* s = g_current;
     if (!s || GetCurrentFiber() != s->fiber) return;  // not inside a script fiber
     s->wakeAt = GetTickCount64() + ms;
@@ -719,7 +765,7 @@ std::unordered_map<uint64_t, int> g_faultRun;
 void warnOnce(uint64_t id, const char* what) {
     if (g_warned[id]) return;
     g_warned[id] = true;
-    vhLog("native 0x%016llX: %s", static_cast<unsigned long long>(id), what);
+    lhLog("native 0x%016llX: %s", static_cast<unsigned long long>(id), what);
 }
 
 int callHandler(void* handler, NativeContext* ctx) {
@@ -732,12 +778,12 @@ int callHandler(void* handler, NativeContext* ctx) {
 }
 }  // namespace
 
-VH_API void nativeInit(uint64_t id) {
+LH_API void nativeInit(uint64_t id) {
     g_id = id;
     g_argc = 0;
 }
 
-VH_API void nativePush64(uint64_t cell) {
+LH_API void nativePush64(uint64_t cell) {
     if (g_argc < 32) g_args[g_argc++] = cell;
 }
 
@@ -765,34 +811,36 @@ uint64_t* callNative(bool counted) {
         g_lastFault = code;
     }
     if (counted && (run = code ? run + 1 : 0) == kFaultCutoff)
-        vhLog("native 0x%016llX: faulted %d calls in a row: not called again this session",
+        lhLog("native 0x%016llX: faulted %d calls in a row: not called again this session",
               static_cast<unsigned long long>(g_id), kFaultCutoff);
     return g_ret;
 }
 
-VH_API uint64_t* nativeCall() { return callNative(true); }
+LH_API uint64_t* nativeCall() { return callNative(true); }
 uint64_t* nativeCallUncounted() { return callNative(false); }
 
 int nativeLastFault() { return g_lastFault; }
 
-VH_API BOOL nativeExists(uint64_t id) { return g_natives.count(id) ? TRUE : FALSE; }
+LH_API BOOL nativeExists(uint64_t id) { return g_natives.count(id) ? TRUE : FALSE; }
 
-VH_API void keyboardHandlerRegister(KeyboardHandler handler) {
+LH_API void keyboardHandlerRegister(KeyboardHandler handler) {
     std::lock_guard<std::mutex> lock(g_kbLock);
     g_keyboard.push_back(handler);
 }
 
-VH_API void keyboardHandlerUnregister(KeyboardHandler handler) {
+LH_API void keyboardHandlerUnregister(KeyboardHandler handler) {
     std::lock_guard<std::mutex> lock(g_kbLock);
     g_keyboard.erase(std::remove(g_keyboard.begin(), g_keyboard.end(), handler), g_keyboard.end());
 }
 
-VH_API uint32_t getGameVersion() { return g_build; }
-VH_API uint32_t getHookVersion() { return kHookVersion; }
-VH_API void logLine(const char* utf8) { vhLog("%s", utf8); }
-VH_API void* getGameBase() { return g_base; }
+LH_API uint32_t getGameVersion() { return g_build; }
+LH_API uint32_t getHookVersion() { return kHookVersion; }
+LH_API int getHomePath(char* out, int cap) { return copyOutUtf8(g_home, out, cap); }
+LH_API BOOL isDevMode() { return g_dev; }
+LH_API void logLine(const char* utf8) { lhLog("%s", utf8); }
+LH_API void* getGameBase() { return g_base; }
 
-VH_API int getNativeCount() { return static_cast<int>(g_natives.size()); }
+LH_API int getNativeCount() { return static_cast<int>(g_natives.size()); }
 
 static int copyOutUtf8(const std::wstring& w, char* out, int cap) {
     char b[1024];
@@ -803,7 +851,7 @@ static int copyOutUtf8(const std::wstring& w, char* out, int cap) {
 }
 
 // The layer, from the host exe and the module the game image was found as.
-VH_API int getLayerName(char* out, int cap) {
+LH_API int getLayerName(char* out, int cap) {
     wchar_t exe[MAX_PATH] = L"";
     GetModuleFileNameW(nullptr, exe, MAX_PATH);
     const wchar_t* base = wcsrchr(exe, L'\\');
@@ -817,14 +865,14 @@ VH_API int getLayerName(char* out, int cap) {
                        out, cap);
 }
 
-VH_API void pluginsReload() { requestReload(); }
+LH_API void pluginsReload() { requestReload(); }
 
-VH_API int getPluginCount() {
+LH_API int getPluginCount() {
     std::lock_guard<std::mutex> lock(g_pluginListLock);
     return static_cast<int>(g_pluginList.size());
 }
 
-VH_API int getPluginInfo(int index, char* name, int cap, uint32_t* error) {
+LH_API int getPluginInfo(int index, char* name, int cap, uint32_t* error) {
     std::wstring file;
     DWORD err = 0;
     {
@@ -841,7 +889,7 @@ VH_API int getPluginInfo(int index, char* name, int cap, uint32_t* error) {
     return copyOutUtf8(file, name, cap);
 }
 
-VH_API int getLogPath(char* out, int cap) { return copyOutUtf8(g_dir + L"\\LuzHook.log", out, cap); }
+LH_API int getLogPath(char* out, int cap) { return copyOutUtf8(g_home + L"\\LuzHook.log", out, cap); }
 
 BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, void*) {
     if (reason != DLL_PROCESS_ATTACH) return TRUE;
@@ -851,8 +899,13 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, void*) {
     GetModuleFileNameW(inst, path, MAX_PATH);
     g_dir = path;
     g_dir.resize(g_dir.find_last_of(L"\\/"));
-    g_log = _wfsopen((g_dir + L"\\LuzHook.log").c_str(), L"w", _SH_DENYNO);  // readable while the game runs
-    vhLog("LuzHook %d.%d.%d in %ls", kHookVersion >> 16, (kHookVersion >> 8) & 0xFF, kHookVersion & 0xFF, g_dir.c_str());
+    g_home = g_dir + L"\\Luz";
+    CreateDirectoryW(g_home.c_str(), nullptr);
+    CreateDirectoryW((g_home + L"\\settings").c_str(), nullptr);
+    g_log = _wfsopen((g_home + L"\\LuzHook.log").c_str(), L"w", _SH_DENYNO);  // readable while the game runs
+    g_dev = readDevMode(g_home + L"\\settings\\LuzHook.ini");
+    lhLog("LuzHook %d.%d.%d in %ls%s", kHookVersion >> 16, (kHookVersion >> 8) & 0xFF, kHookVersion & 0xFF,
+          g_home.c_str(), g_dev ? " (dev mode)" : "");
     if (HANDLE t = CreateThread(nullptr, 0, start, nullptr, 0, nullptr)) CloseHandle(t);
     return TRUE;
 }
