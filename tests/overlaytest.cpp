@@ -51,7 +51,7 @@ int wmain(int argc, wchar_t** argv) {
     drawImage(createTexture("no-such-file.png"), 0, 0, 1, 1, 1.f);  // -1: draws nothing
     drawText("drawText left", 0.03f, 0.05f, 0.04f, 0xFFFFFFFF, 0);
     drawText("centre", 0.25f, 0.12f, 0.04f, 0x2EE6D6FF, 1);
-    showNotification("First notification");
+    showNotification("This long notification wraps inside the card and keeps the following messages clear.");
     showNotification("Plugins reloaded: 1 unloaded, 1 loaded");
     showNotification("Native count done: see LuzTrace.log");
     overlayToasts();
@@ -69,6 +69,13 @@ int wmain(int argc, wchar_t** argv) {
               SUCCEEDED(enc->Initialize(stream, WICBitmapEncoderNoCache)) &&
               SUCCEEDED(enc->CreateNewFrame(&frame, nullptr)) && SUCCEEDED(frame->Initialize(nullptr)) &&
               SUCCEEDED(frame->WriteSource(target, nullptr)) && SUCCEEDED(frame->Commit()) && SUCCEEDED(enc->Commit());
+    auto& journal = *luzUiFeedV1();
+    auto oldCount = g_toasts.size();
+    InterlockedIncrement(&journal.managers);
+    showNotification("Shared notice");
+    InterlockedDecrement(&journal.managers);
+    ok = ok && journal.serial == 1 && !wcscmp(journal.entries[0].message, L"Shared notice") &&
+         g_toasts.size() == oldCount;
     printf("%s: %zu items, texture %d\n", ok ? "PASS" : "FAIL", g_building.size(), tex);
     return ok ? 0 : 1;
 }

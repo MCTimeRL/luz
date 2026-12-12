@@ -8,6 +8,26 @@ verwaltet die Mods, LuzMenu verändert das Spiel. Beide laufen als Plugins von L
 (seit 2026-12-12, ein Fork von ViceHook 0.9.0, auf das reduziert, was wir brauchen: [../../docs/luzhook-konzept.md](../../docs/luzhook-konzept.md)).
 LuzMenu ersetzt ViceMenu Tab für Tab.
 
+## Gemeinsames Erscheinungsbild
+
+**F3 → Luz → Erscheinungsbild** steuert die Darstellung von Luz und LuzMenu. Die Automatik nimmt die Stunde
+aus dem Spiel. Ab 5 Uhr erscheint das Morgenrot, ab 8 Uhr der Tag, ab 17 Uhr Vice Sunset, ab 20 Uhr das Abendrot
+und ab 23 Uhr die Nacht. Ohne Spielzeit bleibt Vice Sunset aktiv. Alle fünf Motive sind auch direkt wählbar.
+
+Die Startwerte sind 20 % Transparenz, 45 % Hintergrundunschärfe und 65 % Neonstärke. Der Glasregler mischt den
+weichgezeichneten Windows-Hintergrund bei. Ohne Unterstützung bleibt die Fläche durchscheinend. „Weniger Bewegung“
+stoppt das Gleiten und die Animationen der Skyline. Hinweistöne sind zunächst aus. Das Startbanner erscheint einmal
+pro Sitzung und lässt dem sicheren Start den Vorrang.
+
+**F3 → Mods** zeigt Versionen aus dem Manifest, eigene Logos und farbige Kürzel. Num 4 oder Links heftet den Mod
+als Favoriten an und löst ihn wieder. **F3 → Verlauf** enthält die letzten 32 Ereignisse der Sitzung. Gleiche
+Meldungen innerhalb von 3,2 Sekunden werden zusammengefasst.
+
+**F2 → HUD** bietet einen Rundtacho und eine kompakte Digitalanzeige. Der Streckenzähler beginnt beim Wechsel
+zwischen Fahrzeug und Fußweg neu. Wahlweise verschwindet der Tacho zu Fuß. Die Anzeigen für Gesundheit und
+Ausdauer, Koordinaten mit Kompass, FPS mit Verlauf, Fahndungsdauer und angeheftete Werte sind einzeln zuschaltbar.
+Bei Platzmangel unter Meldungen wird der Rundtacho vorübergehend kompakt. Alle HUD-Elemente sind anfangs aus.
+
 ## 1. Reihenfolge
 
 | Schritt | Was | Ergebnis |
@@ -51,11 +71,13 @@ So ruckelt nichts, und kein Native läuft je im falschen Thread.
 
 ## 4. Das Design von LuzMenu
 
-Dieselbe Karte wie Luz: Nachtblau, Luz-Pink, der Neon-Schriftzug, das weiße Auswahlband und die Tasten-Hinweise
-unten. Dazu kommt:
+Luz und LuzMenu teilen sich eine leicht durchsichtige, nachtblaue Karte. Der Himmel im Kopfbereich
+verläuft von Violett zu Koralle. Die Liste lässt mehr von der Spielwelt durchscheinen als der Textbereich unten.
+Die Auswahl hat einen hellen Verlauf mit dunkler Schrift. Eine schmale Leiste rechts zeigt die Scrollposition.
 
-- **Kopf:** „luz“ in Neon, darunter klein „MENÜ“. Rechts statt „5 VON 6 AN“ der **Live-Status**: der Charakter
-  (Jason oder Lucia), Gesundheit als dünner Balken, die Fahndungssterne, das Bargeld.
+- **Kopf** mit dem Neon-Schriftzug „luz“ und der Kennzeichnung „MENÜ“ oder „MANAGER“. Die Skyline mit
+  Palmen und tief stehender Sonne wird beim Aufbau des Renderers für die aktuelle Auflösung gezeichnet.
+  Rechts zeigt Luz die Zahl aktiver Mods. LuzMenu zeigt dort Charakter, Gesundheit, Fahndungssterne und Bargeld.
 - **Tab-Leiste mit Symbolen:** Symbol und Name (Segoe Fluent Icons, Teil von Windows 11). Es sind mehr Tabs als
   Platz; die Leiste rollt mit, der aktive Tab bleibt sichtbar, und an den Rändern blenden die übrigen aus.
   Num 7 / Num 9 wechseln.
@@ -70,8 +92,10 @@ unten. Dazu kommt:
   halbdurchsichtig vor dir in der Welt, bevor du es wirklich erzeugst.
 - **Markierungen:** Ein kleiner pinker Punkt an Zeilen, die gerade wirken. Ein Bernstein-Hinweis an Zeilen mit
   Nebenwirkung (zum Beispiel Missions-Polizei). Eine Zeile „Alles zurücksetzen“ am Ende jedes Tabs.
-- **Rückmeldung:** Aktionen (Heilen, Geld) zeigen eine kurze Meldung im Status unten. Bei geschlossenem Menü
-  erscheint oben rechts derselbe kleine Toast wie bei Luz-Profilen.
+- **Rückmeldungen** erscheinen unter der Beschreibung oder bei geschlossener Karte oben rechts.
+  Ein mintgrüner Haken bestätigt eine Aktion, ein korallrotes Kreuz kennzeichnet einen Fehler. Warnungen
+  tragen ein gelbes Ausrufezeichen, Hinweise ein lilafarbenes Info-Symbol und angeheftete Werte eine
+  pinke Stecknadel. LuzHook nutzt für allgemeine Hinweise unten links denselben Stil.
 
 ## 5. Tab „Spieler“, Entwurf 2 (2026-12-12)
 

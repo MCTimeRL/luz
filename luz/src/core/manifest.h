@@ -36,6 +36,7 @@ struct Hotkey {
 
 struct Manifest {
     ManifestInfo info;
+    std::string logo;  // Optional local image filename beside the manifest.
     bool liveUnload = false;
     std::string settingsFile;         // relative to the mod's folder, or absolute; %VARIABLES% are expanded
     std::string settingsFormat = "ini"; // ini: "section.key" settings; keyvalue: key=value lines, no sections

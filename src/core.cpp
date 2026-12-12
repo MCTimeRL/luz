@@ -24,7 +24,7 @@
 
 namespace {
 
-constexpr uint32_t kHookVersion = 0x000100;   // LuzHook 0.1.0
+constexpr uint32_t kHookVersion = 0x010000;   // LuzHook 1.0.0
 constexpr uint32_t kKnownBuild = 1794606036; // Xbox Series 1.0.2.1
 
 HMODULE g_self;

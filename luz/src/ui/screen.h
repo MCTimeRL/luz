@@ -49,7 +49,8 @@ public:
 private:
     struct ModRow {
         ModFile mod;
-        std::wstring name, sub, meta, desc;
+        std::wstring name, sub, meta, desc, logo, monogram;
+        bool favorite = false;
         int color = 0;
         bool startedOn = false;
         bool hasManifest = false;
@@ -66,7 +67,7 @@ private:
         float knob = 0, shown = 0;
         int index = -1;          // profiles: which profile (-1: "save the current mods"); safe start: 0 undo, 1 keep
     };
-    enum class View { Mods, Profiles, Luz, ModSettings, Safe };
+    enum class View { Mods, Profiles, Luz, ModSettings, Safe, History };
     struct KeyUse {
         int vk;
         std::wstring owner, ownerFile, what;
@@ -83,6 +84,8 @@ private:
     void buildSettings(const Manifest& m, const std::wstring& file, const std::wstring& mod);
     void buildProfiles();
     void buildSafe();
+    void buildHistory();
+    void favorite(ModRow& row);
     void onKey(Key k, int vk, double t);
     void change(SetRow& r, int dir, double t);
     void write(SetRow& r, const std::string& before, double t);
@@ -97,7 +100,7 @@ private:
     void undoCrashed(double t);
     std::wstring changeText(const Change& c) const;
     std::wstring luzIni() const { return luzDir_ + L"\\Luz.ini"; }
-    void toast(const std::wstring& title, const std::wstring& sub, double t);
+    void toast(const std::wstring& title, const std::wstring& sub, double t, Tone tone = Tone::Success);
     int keyVk(const Manifest& m, const std::string& value) const;
     std::string keyValue(const Manifest& m, int vk) const;
     ModRow* currentMod();
@@ -133,7 +136,7 @@ private:
     std::wstring rowsFile_, rowsMod_;
     int setSel_ = 0;
     std::wstring status_;
-    D2D1_COLOR_F statusColor_{};
+    Tone statusTone_{};
     int deleteArmed_ = -1;
     bool isOpen_ = false, ended_ = false;
     std::wstring resumeMod_;
@@ -145,8 +148,11 @@ private:
     double reloadAt_ = -1, reloadSentAt_ = -1;
     bool safeStart_ = true, resumeToast_ = false;
     std::map<std::wstring, bool> resumeStarted_;  // layer mods switched in this game, carried over a reload
-    std::wstring toastTitle_, toastSub_;
-    double toastAt_ = -10;
+    Notices notices_;
+    std::vector<Message> history_;
+    bool startup_ = true, banner_ = false, bannerWarning_ = false;
+    double bannerAt_ = -1;
+    std::wstring bannerInfo_, bannerKeys_;
 
     Kit kit_;
     CardLock cardLock_{1};

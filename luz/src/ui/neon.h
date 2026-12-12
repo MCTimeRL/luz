@@ -33,6 +33,7 @@ struct Font {
     float size = 20;      // px
     float spacing = 0;    // px after every character
     float maxWidth = 0;   // >0: cut with an ellipsis past this (or wrap there)
+    float maxHeight = 0;  // Limit wrapped text and trim the last visible line.
     bool wrap = false;    // wrap at maxWidth instead of cutting
 };
 
@@ -51,6 +52,10 @@ struct Glow {
     float s = 1;
     bool darkTube = true;  // also bake the dark tube
 };
+
+// The header illustration, rendered once per device and scale.
+enum class Sky;
+Microsoft::WRL::ComPtr<ID2D1Bitmap1> bakeHorizon(Gfx& g, float scale, Sky sky, float wind = 0);
 
 // Bakes TEXT in FONT.
 bool bakeText(Gfx& g, const std::wstring& text, const Font& font, const Glow& glow, Sign& out, int kernAt = -1,

@@ -1,4 +1,4 @@
-// Renders Luz's screen with its real drawing code, off screen, into PNGs: no game, no window.
+// Renders Luz's screen with its real drawing code, off screen, into PNGs: no game, no visible window.
 //   uishot.exe <background.png> <out-prefix>
 // walks through Luz (safe start, the mods, LuzMenu's settings, a key conflict, profiles, Luz's settings, the profile
 // toast) and writes a picture of each, <out-prefix>-safe.png and so on, at 2560x1440 over the background, from a mods
@@ -6,6 +6,8 @@
 #include <windows.h>
 
 #include <d3d11.h>
+#include <dcomp.h>
+#include <roapi.h>
 #include <wincodec.h>
 #include <wrl/client.h>
 
@@ -158,9 +160,10 @@ int wmain(int argc, wchar_t** argv) {
     ComPtr<ID2D1Bitmap1> target;
     dc->CreateBitmap(D2D1::SizeU(W, H), nullptr, 0, &props, &target);
 
-    luz::ui::Screen screen(dir, L"LuzHook.dll", L"Luz.asi", L"LuzHook", L"0.1.0");
+    luz::ui::Screen screen(dir, L"LuzHook.dll", L"Luz.asi", L"LuzHook", L"1.0.0");
     luz::ui::Gfx g{d2d.Get(), dc.Get(), dw.Get()};
     double t = 10;
+    bool frameFailed = false;
     auto frame = [&] {
         dc->SetTarget(target.Get());
         dc->BeginDraw();
@@ -169,7 +172,7 @@ int wmain(int argc, wchar_t** argv) {
         screen.tick(t);
         screen.paint(g, static_cast<float>(W), static_cast<float>(H), t);
         HRESULT hr = dc->EndDraw();
-        if (FAILED(hr)) fwprintf(stderr, L"EndDraw: 0x%08lx\n", hr);
+        if (FAILED(hr)) { frameFailed = true; fwprintf(stderr, L"EndDraw: 0x%08lx\n", hr); }
         t += 1 / 60.0;
     };
     auto run = [&](double seconds) {
@@ -190,6 +193,11 @@ int wmain(int argc, wchar_t** argv) {
         wchar_t v[32];
         GetPrivateProfileStringW(sec, key, L"", v, 32, ini.c_str());
         return std::wstring(v);
+    };
+    auto luzVal = [&](const wchar_t* sec, const wchar_t* key) {
+        wchar_t value[64]{};
+        GetPrivateProfileStringW(sec, key, L"", value, 64, (set + L"\\Luz.ini").c_str());
+        return std::wstring(value);
     };
     auto exists = [&](const wchar_t* n) { return GetFileAttributesW((dir + L"\\" + n).c_str()) != INVALID_FILE_ATTRIBUTES; };
 
@@ -214,6 +222,13 @@ int wmain(int argc, wchar_t** argv) {
     press(Key::Switch);
     run(0.6);
     shot(L"-switched.png");
+    press(Key::Left);
+    run(0.21);
+    shot(L"-favorite.png");
+    check(luzVal(L"favorites",L"NightCruise.asi")==L"1",L"favorite persists under the original filename");
+    press(Key::Left);
+    run(0.3);
+    check(luzVal(L"favorites",L"NightCruise.asi")==L"0",L"favorite follows selection after sorting");
     check(exists(L"NightCruise.asi"), L"switched NightCruise on by renaming it");
     press(Key::Up);  // LuzMenu
     press(Key::Right);
@@ -227,21 +242,127 @@ int wmain(int argc, wchar_t** argv) {
     press(Key::Down, 11);  // Keys: Open LuzMenu, F8 like worldsmith's
     run(0.6);
     shot(L"-conflict.png");
+    press(Key::Switch);
+    run(0.3);
+    shot(L"-capture.png");
+    screen.key(Key::Capture, VK_ESCAPE);
+    run(0.1);
     press(Key::TabNext);  // Profiles
     run(0.4);
     press(Key::Switch);  // save the mods that are on now
     run(0.8);
     shot(L"-profiles.png");
+    press(Key::Delete);
+    run(0.3);
+    shot(L"-confirm.png");
     check(GetFileAttributesW((set + L"\\profiles.txt").c_str()) != INVALID_FILE_ATTRIBUTES, L"a profile saved");
     press(Key::TabNext);  // Luz
     run(0.8);
     shot(L"-luz.png");
+    using namespace luz::ui;
+    check(skyAt(4)==Sky::Night && skyAt(5)==Sky::Dawn && skyAt(8)==Sky::Day && skyAt(17)==Sky::Sunset &&
+          skyAt(20)==Sky::Dusk && skyAt(23)==Sky::Night && skyAt(-1)==Sky::Sunset,L"clock boundaries and fallback");
+    press(Key::Down,3);
+    run(0.5);
+    for (auto scene : {std::pair{6,L"-dawn.png"}, {12,L"-day.png"}, {18,L"-sunset.png"}, {21,L"-dusk.png"}, {0,L"-night.png"}}) {
+        feed().hour=scene.first;
+        run(0.15);
+        shot(scene.second);
+    }
+    press(Key::Right);
+    run(0.3);
+    check(luzVal(L"ui",L"design")==L"dawn",L"manual design saved");
+    press(Key::Left);
+    press(Key::Down);
+    press(Key::Right);
+    run(0.4);
+    check(luzVal(L"ui",L"transparency")==L"25",L"transparency saved");
+    press(Key::Down);
+    press(Key::Right);
+    run(0.5);
+    check(g.glass.strength>0.49f && g.glass.strength<0.51f,L"blur strength passed to compositor");
+    shot(L"-appearance.png");
+    press(Key::TabNext);
+    run(0.5);
+    shot(L"-history.png");
     press(Key::Back);  // close
     run(0.5);
     press(Key::TabPrev);  // ignored while closed
     screen.key(Key::NextProfile);
     run(0.9);
     shot(L"-toast.png");
+    auto& journal=feed();
+    journal.post(L"LUZMENU",L"Gesundheit wiederhergestellt  ·  132 → 200",Tone::Success,Icon::Health);
+    journal.post(L"LUZMENU",L"Gesundheit wiederhergestellt  ·  132 → 200",Tone::Success,Icon::Health);
+    run(0.6);
+    check(Notices::history().front().count==2,L"duplicate notifications merge");
+    journal.post(L"LUZ",L"F8 ist doppelt belegt",Tone::Warning,Icon::Conflict);
+    run(0.6);
+    shot(L"-stack.png");
+    run(3.0);
+    check(!screen.active(),L"stack expires");
+    check(!frameFailed, L"all frames completed");
+    screen.onStop();
+    screen.onDeviceLost();
+    // Fresh hook session without a crash or a conflicting key.
+    journal.greeted=0;
+    journal.hour=18;
+    WritePrivateProfileStringW(L"keys",L"open",L"F2",ini.c_str());
+    Screen fresh(dir,L"LuzHook.dll",L"Luz.asi",L"LuzHook",L"1.0.0");
+    auto bannerFrame=[&](double when) {
+        dc->SetTarget(target.Get());
+        dc->BeginDraw();
+        dc->DrawBitmap(bg.Get(),D2D1::RectF(0,0,float(W),float(H)));
+        fresh.tick(when);
+        fresh.paint(g,float(W),float(H),when);
+        check(SUCCEEDED(dc->EndDraw()),L"banner renders");
+    };
+    bannerFrame(0);
+    bannerFrame(1);
+    check(fresh.active(),L"banner shown once");
+    shot(L"-welcome.png");
+    fresh.tick(6);
+    check(!fresh.active(),L"banner expires");
+    fresh.onStop();
+    Screen reloaded(dir,L"LuzHook.dll",L"Luz.asi",L"LuzHook",L"1.0.0");
+    reloaded.tick(0);
+    check(!reloaded.active(),L"no repeat on plugin reload");
+    reloaded.onStop();
+
+    Kit sample;
+    dc->BeginDraw();
+    sample.prepare(g, H);
+    check(sample.logo(g, argv[1], 100, 100, true), L"decode and draw a local logo");
+    check(!sample.logo(g, dir + L"\\missing.png", 100, 100, true), L"missing logo falls back to monogram");
+    dc->Clear(D2D1::ColorF(0x171427));
+    for (int i = 0; i < 11; ++i)
+        sample.icon(g, static_cast<Icon>(i), W - 1050.f + i * 100, 55, 55,
+                    D2D1::ColorF(i % 2 ? 0x60efda : 0xff97af));
+    check(SUCCEEDED(dc->EndDraw()), L"render all category icons");
+    shot(L"-icons.png");
+
+    // Exercise both composition targets on an invisible window, including safe fallback on older hosts.
+    if (SUCCEEDED(RoInitialize(RO_INIT_MULTITHREADED))) {
+        HWND hwnd = CreateWindowExW(WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW |
+                                    WS_EX_TOPMOST | WS_EX_NOREDIRECTIONBITMAP, L"STATIC", L"Luz test",
+                                    WS_POPUP, 0, 0, 800, 600, nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
+        ComPtr<IDCompositionDevice> compositor;
+        ComPtr<IDCompositionTarget> front;
+        bool ready = hwnd && SetLayeredWindowAttributes(hwnd, 0, 255, LWA_ALPHA) &&
+                     SUCCEEDED(DCompositionCreateDevice(dxgi.Get(), IID_PPV_ARGS(&compositor))) &&
+                     SUCCEEDED(compositor->CreateTargetForHwnd(hwnd, TRUE, &front));
+        if (ready && updateGlass(hwnd, {20, 20, 400, 480, 18, 0.45f})) {
+            check(updateGlass(hwnd, {30, 20, 410, 480, 18, 0.8f}) && updateGlass(hwnd, {}),
+                  L"composition backdrop initialized, changed and hidden");
+        } else {
+            wprintf(L"backdrop unavailable, using transparent fallback\n");
+        }
+        closeGlass();
+        front.Reset();
+        compositor.Reset();
+        if (hwnd) DestroyWindow(hwnd);
+        RoUninitialize();
+    }
     wprintf(L"%s: pictures written\n", failed ? L"FAIL" : L"pass");
     return failed ? 1 : 0;
 }

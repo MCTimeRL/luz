@@ -37,6 +37,7 @@ void scriptMain() {
     if (!luz::ui::start(g_screen.get(), 0.45f)) vh->logLine("Luz: could not start its renderer");
     vh->logLine("Luz: ready");
     for (;;) {
+        luz::hook::updateClock(*vh, true);
         if (g_screen->open()) vh->blockGameInput(luz::hook::kBlockPadNav);
         vh->scriptWait(0);
     }

@@ -100,6 +100,13 @@ struct Snapshot {
     bool otherAvailable = false;  // the character you don't play is in the world
     bool hasNatives = false;      // LuzHook gave LuzMenu its native exports
     bool hasCashCheat = false;    // ... and addStoryCash
+    // For the HUD.
+    bool posKnown = false;
+    float x = 0, y = 0, z = 0, heading = 0;
+    double tripMetres = 0;        // since entering the vehicle or starting on foot
+    float speed = -1;             // m/s, smoothed; -1 not known
+    bool inVehicle = false;
+    float fps = 0;                // the game's frames a second; 0 not known
 };
 
 // A live value from the snapshot, in its unit; -1 when the game gave none.

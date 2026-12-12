@@ -122,7 +122,7 @@ int wmain(int argc, wchar_t** argv) {
         wprintf(L"%s: %s\n", ok ? L"pass" : L"FAIL", what);
         failed += !ok;
     };
-    luz::menu::MenuScreen screen(dir, L"LuzHook", L"0.1.0", &shared);
+    luz::menu::MenuScreen screen(dir, L"LuzHook", L"1.0.0", &shared);
     check(shared.want[m::kRunRate] == 200 && shared.pinned[m::kStamina] == 1000 && shared.want[m::kGod] == 0,
           L"start: running speed and the stamina pin restored from LuzMenu.ini");
     luz::ui::Gfx g{d2d.Get(), dc.Get(), dw.Get()};
@@ -135,7 +135,7 @@ int wmain(int argc, wchar_t** argv) {
         screen.tick(t);
         screen.paint(g, static_cast<float>(W), static_cast<float>(H), t);
         HRESULT hr = dc->EndDraw();
-        if (FAILED(hr)) fwprintf(stderr, L"EndDraw: 0x%08lx\n", hr);
+        if (FAILED(hr)) { ++failed; fwprintf(stderr, L"EndDraw: 0x%08lx\n", hr); }
         t += 1 / 60.0;
     };
     auto run = [&](double seconds) {
@@ -293,6 +293,14 @@ int wmain(int argc, wchar_t** argv) {
     for (int l = 0; l < m::kLiveCount; l++) allGame &= shared.pinned[l] == m::kUnpinned;
     check(allGame && iniVal("player.god") == "0" && iniVal("pin.wanted").empty(), L"reset: every value the game's, no pin");
     shot(L"-reset.png");
+    press(Key::TabNext);  // HUD
+    run(0.6);
+    shot(L"-hud-tab.png");
+    press(Key::Select);
+    run(0.3);
+    check(iniVal("hud.speed") == "1", L"HUD tab: 5 switches the speedometer on");
+    press(Key::Select);
+    run(0.2);
     press(Key::TabNext);  // Settings
     run(0.6);
     shot(L"-settings.png");
@@ -307,9 +315,85 @@ int wmain(int argc, wchar_t** argv) {
     // An action's result while the card is closed: the toast.
     press(Key::Open);
     run(0.5);
-    shared.addResult({"Healed"});
+    shared.addResult({"Healed",true,132,200});
     run(0.6);
     shot(L"-toast.png");
+    shared.addResult({"The cash cheat did not run (LuzHook.log says why)", false});
+    run(0.5);
+    shot(L"-toast-error.png");
+    run(3.0);
+    check(!screen.active(), L"toast: stacked success and error expire");
+
+    // The HUD, every display on, while the card is closed: a chase in a car.
+    Sleep(20);
+    for (const char* k : {"hud.speed", "hud.coords", "hud.fps", "hud.wanted", "hud.pins", "hud.vitals"}) luz::iniSet(ini, k, "1");
+    run(0.7);
+    snap.posKnown = true;
+    snap.x = -312.46f, snap.y = 1245.9f, snap.z = 18.2f, snap.heading = 37;
+    snap.speed = 41.4f;
+    snap.tripMetres = 3742;
+    snap.wanted = 3;
+    shared.pinned[m::kWanted] = m::kUnpinned;
+    shared.pinned[m::kStamina] = 1000;
+    shared.pinned[m::kHealth] = 132;
+    snap.inVehicle = true;
+    snap.fps = 61.7f;
+    snap.stamina = 100;
+    shared.setSnapshot(snap);
+    t += 82.0;  // advance the test clock without drawing thousands of identical frames
+    run(1.0);
+    check(screen.active(), L"HUD: shown while the card is closed");
+    for (float fps : {57.f,56.f,60.f,58.f,55.f,51.f,55.f,58.f,60.f,61.f,60.f,58.f,55.f,51.f,57.f,61.f,60.f,58.f,64.f,60.f,62.f,63.f,59.f}) {
+        snap.fps = fps;
+        shared.setSnapshot(snap);
+        t += 0.51;
+        run(0.01);
+    }
+    shot(L"-hud.png");
+    shared.addResult({"Healed",true,132,200});
+    run(0.6);
+    shot(L"-hud-notice.png");
+    for (int i=0; i<3; ++i) {
+        const auto label = L"Test " + std::to_wstring(i+1);
+        luz::ui::feed().post(L"LUZ", label.c_str(), luz::ui::Tone::Info, luz::ui::Icon::Settings);
+    }
+    run(0.5);
+    check(luz::ui::feed().reservedHeight > 450, L"HUD: four notices reserve the upper right");
+    shot(L"-hud-stack.png");
+    run(3.0);
+    snap.wanted = 0;
+    snap.inVehicle = false;
+    snap.speed = 5.1f;
+    snap.tripMetres = 62;
+    snap.heading = 271;
+    snap.fps = 41;
+    shared.setSnapshot(snap);
+    Sleep(20);
+    luz::iniSet(ini, "hud.place", "bottom");
+    luz::iniSet(ini, "hud.unit", "mph");
+    luz::iniSet(ini, "hud.size", "large");
+    luz::iniSet(ini, "hud.dial", "compact");
+    run(1.0);
+    shot(L"-hud-escaped.png");
+    Sleep(20);
+    for (const char* k : {"hud.speed", "hud.coords", "hud.fps", "hud.wanted", "hud.pins", "hud.vitals"}) luz::iniSet(ini, k, "0");
+    run(1.0);
+    check(!screen.active(), L"HUD: all off, nothing drawn");
+    Sleep(20);
+    luz::iniSet(ini, "hud.speed", "1");
+    luz::iniSet(ini, "hud.vehiclesOnly", "1");
+    run(0.7);
+    shot(L"-hud-hidden.png");
+    snap.inVehicle = true;
+    shared.setSnapshot(snap);
+    run(0.5);
+    shot(L"-hud-vehicle.png");
+    snap.inWorld = false;
+    shared.setSnapshot(snap);
+    press(Key::Open);
+    press(Key::TabPrev,2);
+    run(0.6);
+    shot(L"-waiting.png");
     wprintf(L"%s: pictures written\n", failed ? L"FAIL" : L"pass");
     return failed ? 1 : 0;
 }

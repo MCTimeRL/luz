@@ -44,6 +44,7 @@ public:
     bool active() override;
     void tick(double t) override;
     void paint(ui::Gfx& g, float w, float h, double t) override;
+    void onStop() override { notices_.stop(); }
     void onDeviceLost() override { kit_.drop(); }
 
 private:
@@ -60,12 +61,13 @@ private:
         int page = -1;                   // Page: which
         std::string setting;             // Choice, KeyBind, Toggle on the settings tab: "section.key"
         std::vector<std::wstring> options;
+        std::vector<std::string> values;  // Choice on a settings tab: what each option writes (empty: the language's)
         int last = -1;                   // Slider, Stars: the value 5 switches back to from the game's
         float knob = 0, shown = 0;
     };
     struct Tab {
         std::wstring name;
-        wchar_t icon;
+        ui::Icon icon;
         std::vector<Row> rows;
     };
 
@@ -94,7 +96,7 @@ private:
     // up (in VODKA, all six), and the page row then stays closed.
     bool vitalsKnown() const;
     std::wstring valueText(const Row& r, int v) const;
-    void say(const std::wstring& text, D2D1_COLOR_F color, double t);
+    void say(const std::wstring& text, ui::Tone tone, double t);
     void writeIni(const std::string& key, const std::string& v);
     void paintCard(ui::Gfx& g, float w, float h, double t, double dt);
     void paintStatus(ui::Gfx& g, const ui::Card& c);
@@ -103,6 +105,10 @@ private:
     void pinMark(ui::Gfx& g, float right, float cy, bool hl);
     void stars(ui::Gfx& g, float right, float cy, int lit, float size, float alpha, bool onLight, int mark = -1);
     void bar(ui::Gfx& g, float x, float cy, float w, float h, float v, D2D1_COLOR_F fill, D2D1_COLOR_F track);
+    // The HUD (hud.cpp): small displays at the right edge while the card is closed, each switched on the HUD tab.
+    void paintHud(ui::Gfx& g, float w, float h, double t, float alpha);
+    void trackWanted(double t);
+    bool hudOn() const { return hud_.speed || hud_.coords || hud_.fps || hud_.wanted || hud_.pins || hud_.vitals; }
 
     // Fixed at start.
     std::wstring dir_, ini_, hostName_, hostVersion_;
@@ -120,6 +126,20 @@ private:
     // Render thread.
     std::string lang_ = "en", langSetting_ = "auto";
     bool restore_ = true;
+    struct HudConfig {
+        bool speed = false, coords = false, fps = false, wanted = false, pins = false;
+        bool vitals = false, vehiclesOnly = false;
+        int dial = 0;
+        int unit = 0;   // 0 km/h, 1 mph
+        int place = 0;  // 0 top, 1 middle, 2 bottom
+        int size = 1;   // 0 small, 1 normal, 2 large
+    } hud_;
+    std::atomic<bool> hudAny_{false};  // hudOn(), for active() on any thread
+    float hudShown_ = 0;
+    float fpsHistory_[24]{};
+    double fpsSampleAt_ = -1;
+    int wantedSeen_ = 0;
+    double wantedSince_ = -1, escapedAt_ = -10, escapedAfter_ = 0;
     std::vector<Tab> tabs_, pages_;
     int tab_ = 0, sel_ = 1;
     int page_ = -1, pageSel_ = 0;  // the page open (-1: the tab's list), and the row that opened it
@@ -131,16 +151,16 @@ private:
     int nudgeRow_ = -1, nudges_ = 0;
     double nudgeAt_ = -10;
     std::wstring status_;
-    D2D1_COLOR_F statusColor_{};
+    ui::Tone statusTone_{};
     double statusAt_ = -10;
-    std::wstring toastTitle_, toastSub_;
-    double toastAt_ = -10;
+    ui::Notices notices_;
+    double nextLook_ = 0;
+    ULONGLONG lookTime_ = 0;
     long long cashBefore_ = -1, cashAfter_ = -1;
     bool isOpen_ = false;
     float amount_ = 0;
     double openedAt_ = 0, last_ = 0, pageAt_ = -10;
     int pageDir_ = 1;
-    float tabScroll_ = 0;
     ui::ListMotion list_;
     double nextWatch_ = 0;
     ULONGLONG iniTime_ = 0;

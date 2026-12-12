@@ -6,6 +6,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <cwctype>
 #include <set>
 
 #include "core/keys.h"
@@ -15,7 +16,7 @@ using Microsoft::WRL::ComPtr;
 namespace luz::ui {
 namespace {
 
-constexpr const wchar_t* kLuzVersion = L"0.3";
+constexpr const wchar_t* kLuzVersion = L"1.0.0";
 
 // How long after the last change Luz has the plugins reloaded, so a run of changes is one reload.
 constexpr double kReloadDelay = 0.9;
@@ -48,11 +49,17 @@ std::string fallbackOf(const Setting& it) {
 const std::map<std::wstring, std::wstring>& german() {
     static const std::map<std::wstring, std::wstring> t = {
         {L"MODS", L"MODS"},
+        {L"HISTORY",L"VERLAUF"}, {L"FAVORITE",L"FAVORIT"}, {L"UNSTAR",L"LÖSEN"},
+        {L"Added to favorites",L"Als Favorit angeheftet"}, {L"Removed from favorites",L"Favorit gelöst"},
+        {L"Could not save favorite",L"Favorit konnte nicht gespeichert werden"},
+        {L"No notifications yet",L"Noch keine Meldungen"},
+        {L"Welcome back",L"Willkommen zurück"}, {L" active",L" aktiv"}, {L" conflicts",L" Konflikte"},
+        {L"Check your keys",L"Tasten prüfen"}, {L"Session history",L"In dieser Sitzung"},
         {L"PROFILES", L"PROFILE"},
         {L"LUZ", L"LUZ"},
         {L"SAFE START", L"SICHERER START"},
         {L" OF ", L" VON "},
-        {L" ON", L" AN"},
+        {L" ON", L" AKTIV"},
         {L"Plugin", L"Plugin"},
         {L"Layer mod", L"Layer-Mod"},
         {L"Hook  ·  always on", L"Hook  ·  immer an"},
@@ -78,7 +85,7 @@ const std::map<std::wstring, std::wstring>& german() {
         {L"Saved: applies at the next game start", L"Gespeichert: wirkt beim nächsten Spielstart"},
         {L"Could not write ", L"Konnte nicht schreiben: "},
         {L"Press the key to use. Esc keeps the one it has.", L"Drück die neue Taste. Esc behält die alte."},
-        {L" is also: ", L" ist auch: "},
+        {L" is also: ", L" ist bereits belegt von "},
         {L"Key conflict: ", L"Tastenkonflikt: "},
         {L"SETTINGS", L"EINSTELLUNGEN"},
         {L"SWITCH", L"SCHALTEN"},
@@ -103,20 +110,21 @@ const std::map<std::wstring, std::wstring>& german() {
          L"from anywhere in the game, without opening Luz.",
          L"Sichert, welche Mods gerade an sind. Num 5 auf einem Profil schaltet alle Mods so; die Profil-Taste macht "
          L"das überall im Spiel, ohne Luz zu öffnen."},
-        {L"Press again to delete it", L"Nochmal drücken zum Löschen"},
+        {L"Press again to delete it", L"Zum Löschen erneut Entf drücken"},
         {L"Profile saved", L"Profil gesichert"},
         {L"Profile deleted", L"Profil gelöscht"},
         {L"Could not save profiles.txt", L"profiles.txt ließ sich nicht schreiben"},
         {L"PROFILE", L"PROFIL"},
         {L" on, ", L" an, "},
         {L" off", L" aus"},
-        {L"Already like this", L"Schon so"},
+        {L"Could not apply all changes", L"Nicht alle Änderungen konnten übernommen werden."},
+        {L"Already like this", L"Profil ist bereits aktiv"},
         {L"No profiles yet: open Luz, Profiles", L"Noch keine Profile: Luz öffnen, Profile"},
         {L"CHANGES APPLIED", L"ÄNDERUNGEN ÜBERNOMMEN"},
         {L"The plugins were reloaded", L"Die Plugins wurden neu geladen"},
-        {L"Could not reload the plugins: press Insert", L"Plugins nicht neu geladen: Einfg drücken"},
-        {L"LuzHook always stays on: it loads the plugins", L"LuzHook bleibt immer an: Es lädt die Plugins"},
-        {L"The last game did not close normally", L"Das letzte Spiel wurde nicht normal beendet"},
+        {L"Could not reload the plugins: press Insert", L"Neuladen fehlgeschlagen. Mit Einfg erneut versuchen."},
+        {L"LuzHook always stays on: it loads the plugins", L"LuzHook lädt die Plugins und bleibt immer aktiv."},
+        {L"The last game did not close normally", L"Das Spiel wurde unerwartet beendet"},
         {L"Undo these changes", L"Rückgängig machen"},
         {L"switches the mods back, writes the old settings", L"schaltet die Mods zurück, schreibt die alten Werte"},
         {L"Keep them", L"Behalten"},
@@ -124,7 +132,7 @@ const std::map<std::wstring, std::wstring>& german() {
         {L" switched on", L" eingeschaltet"},
         {L" switched off", L" ausgeschaltet"},
         {L"Changed in Luz during the last game, which then crashed. If one of them caused it, undo them.",
-         L"Im letzten Spiel in Luz geändert, danach stürzte es ab. War eine davon schuld: rückgängig machen."},
+         L"Diese Änderungen waren vor dem Absturz aktiv. Du kannst sie zurücknehmen oder mit denselben Einstellungen weiterspielen."},
         {L"Undone", L"Rückgängig gemacht"},
         {L"TABS", L"TABS"},
     };
@@ -178,9 +186,43 @@ Screen::Screen(std::wstring dir, std::wstring host, std::wstring self, std::wstr
     keys.items.push_back(make(SettingType::Key, "Open Luz", "keys.open", "Opens and closes Luz.", "F3"));
     keys.items.push_back(make(SettingType::Key, "Next profile", "keys.profile",
                               "Switches every mod to the next profile, from anywhere in the game.", "F7"));
-    m.pages = {general, keys};
+    Page appearance{"Appearance",{}};
+    auto design=make(SettingType::Choice,"Design","ui.design",
+                     "Automatic follows the game clock. Vice Sunset is used when the clock is unavailable.","auto");
+    design.options={{"auto","Automatic"},{"dawn","Dawn"},{"day","Day"},{"sunset","Vice Sunset"},{"dusk","Dusk"},{"night","Night"}};
+    appearance.items.push_back(design);
+    auto slider=[&](const char* label,const char* key,const char* help,const char* def,int maximum) {
+        auto row=make(SettingType::Slider,label,key,help,def);
+        row.max=maximum;
+        row.step=5;
+        row.format="%.0f %%";
+        appearance.items.push_back(row);
+    };
+    slider("Transparency","ui.transparency","How much of the game shows through the list.","20",45);
+    slider("Backdrop blur","ui.blur","Blends in the Windows backdrop behind the card when supported. Set to zero to disable.","45",100);
+    slider("Neon intensity","ui.neon","Adjusts the glow of the Luz sign.","65",100);
+    appearance.items.push_back(make(SettingType::Toggle,"Animations","ui.animations","Animate the card, skyline and messages.","1"));
+    appearance.items.push_back(make(SettingType::Toggle,"Reduced motion","ui.reduced","Keep short fades and stop sliding, pulsing and scenery movement.","0"));
+    appearance.items.push_back(make(SettingType::Toggle,"Welcome banner","ui.banner","Show active mods and shortcuts once per game session.","1"));
+    appearance.items.push_back(make(SettingType::Toggle,"Notification sounds","ui.sound","Play a quiet two-note cue for new notifications.","0"));
+    m.pages = {general, appearance, keys};
     m.i18n["de"] = {
         {"General", "Allgemein"},
+        {"Appearance","Erscheinungsbild"}, {"Dawn","Morgenrot"}, {"Day","Tag"}, {"Dusk","Abendrot"}, {"Night","Nacht"},
+        {"Automatic follows the game clock. Vice Sunset is used when the clock is unavailable.",
+         "Automatisch folgt der Spielzeit. Ohne Uhrzeit wird Vice Sunset angezeigt."},
+        {"Transparency","Transparenz"}, {"How much of the game shows through the list.","Bestimmt, wie stark die Spielwelt durch die Liste scheint."},
+        {"Backdrop blur","Hintergrundunschärfe"},
+        {"Blends in the Windows backdrop behind the card when supported. Set to zero to disable.",
+         "Mischt den weichgezeichneten Windows-Hintergrund bei, sofern verfügbar. Mit 0 ausschalten."},
+        {"Neon intensity","Neonstärke"}, {"Adjusts the glow of the Luz sign.","Regelt das Leuchten des Luz-Schriftzugs."},
+        {"Animations","Animationen"}, {"Animate the card, skyline and messages.","Animiert das Menü, die Skyline und Meldungen."},
+        {"Reduced motion","Weniger Bewegung"},
+        {"Keep short fades and stop sliding, pulsing and scenery movement.","Nur sanftes Ein- und Ausblenden. Die Skyline bleibt ruhig."},
+        {"Welcome banner","Startbanner"}, {"Show active mods and shortcuts once per game session.",
+         "Zeigt beim Spielstart einmal die Anzahl aktiver Mods und die Menütasten."},
+        {"Notification sounds","Hinweistöne"}, {"Play a quiet two-note cue for new notifications.",
+         "Spielt bei neuen Meldungen einen leisen Zweiklang."},
         {"Keys", "Tasten"},
         {"Language", "Sprache"},
         {"The language of Luz. Automatic follows Windows.", "Die Sprache von Luz. Automatisch folgt Windows."},
@@ -247,6 +289,7 @@ Screen::Screen(std::wstring dir, std::wstring host, std::wstring self, std::wstr
 
 void Screen::loadLuzSettings() {
     const std::wstring ini = luzIni();
+    kit_.look.load(ini);
     std::string l = iniGet(ini, "luz.language", "auto");
     if (l == "auto") l = PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_GERMAN ? "de" : "en";
     lang_ = l;
@@ -279,7 +322,7 @@ void Screen::key(Key k, int vk) {
     wake();
 }
 
-bool Screen::active() { return want_ || amount_ > 0 || last_ < toastAt_ + 3.2; }
+bool Screen::active() { return want_ || amount_ > 0 || notices_.active() || banner_ || startup_; }
 
 void Screen::onDeviceLost() { drop(); }
 
@@ -291,7 +334,7 @@ void Screen::onGameClosed() {
 
 void Screen::processExit() { onGameClosed(); }
 
-void Screen::onStop() {}
+void Screen::onStop() { notices_.stop(); }
 
 void Screen::drop() { kit_.drop(); }
 
@@ -299,6 +342,7 @@ void Screen::drop() { kit_.drop(); }
 
 void Screen::rescan() {
     std::wstring selName = sel_ < static_cast<int>(mods_.size()) ? mods_[sel_].mod.name : L"";
+    kit_.clearLogos();
     mods_.clear();
     locked_.clear();
     for (ModFile& m : scanMods(dir_, modsDir_, host_, self_)) {
@@ -314,18 +358,33 @@ void Screen::rescan() {
         const ManifestInfo& info = r.manifest.info;
         r.name = r.hasManifest && !info.name.empty() ? wide(info.name) : m.stem();
         r.sub = m.locked ? tr(L"Hook  ·  always on") : m.kind == ModKind::HookPlugin ? tr(L"Plugin") : tr(L"Layer mod");
-        if (r.hasManifest && !info.version.empty()) r.sub += L"  ·  " + wide(info.version);
+        r.favorite = iniGet(luzIni(),"favorites."+utf8(m.name),"0")=="1";
+        std::wstring file = wide(r.manifest.logo);
+        if (file.empty() || file.find_first_of(L"\\/:")!=std::wstring::npos || file==L".." || file==L".")
+            file=m.stem()+L".png";
+        const std::wstring base = mp.empty() ? dir_ : mp.substr(0,mp.find_last_of(L"\\"));
+        r.logo=base+L"\\"+file;
+        if (GetFileAttributesW(r.logo.c_str())==INVALID_FILE_ATTRIBUTES) r.logo=m.dir+L"\\"+m.stem()+L".png";
         if (r.hasManifest && !r.manifest.pages.empty()) r.sub += L"  ·  " + tr(L"Settings");
         r.meta = m.name;
         if (r.hasManifest && !info.author.empty()) r.meta += L"  ·  " + tr(L"by ") + wide(info.author);
         r.desc = r.hasManifest ? trm(r.manifest, info.description) : L"";
-        r.color = static_cast<int>(mods_.size()) % 5;
+        unsigned hash=2166136261u;
+        for (auto ch : m.name) hash=(hash^towlower(ch))*16777619u;
+        r.color=static_cast<int>(hash%5);
+        for (size_t j=0; j<r.name.size() && r.monogram.size()<2; ++j) {
+            const auto ch=r.name[j];
+            if (iswalnum(ch) && (!j || !iswalnum(r.name[j-1]) || (iswupper(ch) && iswlower(r.name[j-1]))))
+                r.monogram+=towupper(ch);
+        }
+        if (r.monogram.empty()) r.monogram=upper(r.name.substr(0,1));
         auto it = startedOn_.find(m.name);
         if (it == startedOn_.end()) it = startedOn_.emplace(m.name, m.enabled).first;
         r.startedOn = it->second;
         r.knob = m.enabled ? 1.f : 0.f;
         mods_.push_back(std::move(r));
     }
+    std::stable_partition(mods_.begin(),mods_.end(),[](const ModRow& r){return r.favorite;});
     sel_ = 0;
     for (int i = 0; i < static_cast<int>(mods_.size()); i++)
         if (mods_[i].mod.name == selName) sel_ = i;
@@ -444,6 +503,41 @@ void Screen::buildProfiles() {
     rows_.push_back(add);
 }
 
+void Screen::favorite(ModRow& row) {
+    const bool pin = !row.favorite;
+    if (!iniSet(luzIni(),"favorites."+utf8(row.mod.name),pin?"1":"0")) {
+        status_=tr(L"Could not save favorite");
+        statusTone_=Tone::Error;
+        return;
+    }
+    const auto name=row.name;
+    rescan();
+    list_.reset();
+    status_=tr(pin ? L"Added to favorites" : L"Removed from favorites");
+    statusTone_=pin ? Tone::Pin : Tone::Info;
+    feed().post(name.c_str(),status_.c_str(),statusTone_,Icon::Star,false);
+}
+
+void Screen::buildHistory() {
+    rows_.clear();
+    rowsManifest_=nullptr;
+    history_=Notices::history();
+    for (const auto& m : history_) {
+        SetRow row;
+        row.action=true;
+        row.title=m.data.message[0]?m.data.message:m.data.source;
+        row.sub = m.data.when;
+        if (m.data.message[0]) row.sub += std::wstring(L"  \u00b7  ") + m.data.source;
+        if (m.count>1) row.sub+=L"  ×"+std::to_wstring(m.count);
+        rows_.push_back(std::move(row));
+    }
+    if (rows_.empty()) {
+        SetRow empty;
+        empty.title=tr(L"No notifications yet");
+        rows_.push_back(empty);
+    }
+}
+
 void Screen::buildSafe() {
     rows_.clear();
     rowsManifest_ = nullptr;
@@ -507,6 +601,7 @@ void Screen::showView(View v, double t, int dir) {
     setSel_ = 0;
     if (v == View::Profiles) buildProfiles();
     else if (v == View::Safe) buildSafe();
+    else if (v == View::History) buildHistory();
     else if (v == View::Luz) buildSettings(luzManifest_, luzIni(), self_);
     while (setSel_ < static_cast<int>(rows_.size()) && !selectable(rows_[setSel_])) setSel_++;
 }
@@ -529,10 +624,9 @@ void Screen::moveSel(int dir) {
     }
 }
 
-void Screen::toast(const std::wstring& title, const std::wstring& sub, double t) {
-    toastTitle_ = title;
-    toastSub_ = sub;
-    toastAt_ = t;
+void Screen::toast(const std::wstring& title, const std::wstring& sub, double t, Tone tone) {
+    (void)t;
+    feed().post(title.c_str(),sub.c_str(),tone,title.starts_with(tr(L"PROFILE"))?Icon::Profile:Icon::Settings,!want_);
     wake();
 }
 
@@ -565,7 +659,7 @@ void Screen::reloadNow(double t) {
     auto fn = hook ? reinterpret_cast<ReloadFn>(GetProcAddress(hook, "pluginsReload")) : nullptr;
     if (!fn) {
         status_ = tr(L"Could not reload the plugins: press Insert");
-        statusColor_ = red();
+        statusTone_ = Tone::Error;
         return;
     }
     saveResume();
@@ -575,10 +669,25 @@ void Screen::reloadNow(double t) {
 
 void Screen::write(SetRow& r, const std::string& before, double t) {
     const Manifest& m = *rowsManifest_;
+    const auto label = trm(m, r.item->label);
+    auto describe = [&](const std::string& value) {
+        const auto& it = *r.item;
+        if (it.type == SettingType::Toggle) return tr(value == it.on ? L"On" : L"Off");
+        for (const auto& opt : it.options)
+            if (opt.value == value) return trm(m, opt.label);
+        return wide(value) + (it.setting == "ui.blur" || it.setting == "ui.neon" || it.setting == "ui.transparency"
+                                ? L" %" : L"");
+    };
+    const auto change = describe(before) + L"  \u2192  " + describe(r.value);
+    auto remember = [&] {
+        const auto& text = statusTone_ == Tone::Success ? change : status_;
+        feed().post(label.c_str(), text.c_str(), statusTone_, Icon::Settings, false);
+    };
     if (rowsFile_.empty() || !settingSet(m, rowsFile_, r.item->setting, r.value)) {
         status_ = tr(L"Could not write ") +
                   (rowsFile_.empty() ? wide(m.settingsFile) : rowsFile_.substr(rowsFile_.find_last_of(L'\\') + 1));
-        statusColor_ = red();
+        statusTone_ = Tone::Error;
+        remember();
         return;
     }
     if (view_ == View::Luz) {
@@ -591,7 +700,8 @@ void Screen::write(SetRow& r, const std::string& before, double t) {
             rescan();
         }
         status_ = tr(L"Applied");
-        statusColor_ = green();
+        statusTone_ = Tone::Success;
+        remember();
         return;
     }
     if (safeStart_) recordChange(luzDir_ + L"\\session.txt", {rowsMod_, r.item->setting, before, r.value});
@@ -599,15 +709,16 @@ void Screen::write(SetRow& r, const std::string& before, double t) {
     const std::string& a = m.applies;
     if (a == "live") {
         status_ = tr(L"Applied");
-        statusColor_ = green();
+        statusTone_ = Tone::Success;
     } else if (a == "reload") {
         status_ = live_ ? tr(L"Applying…") : tr(L"Saved: press Insert to apply");
-        statusColor_ = amber();
+        statusTone_ = Tone::Warning;
         scheduleReload(t);
     } else {
         status_ = tr(L"Saved: applies at the next game start");
-        statusColor_ = amber();
+        statusTone_ = Tone::Warning;
     }
+    remember();
 }
 
 void Screen::change(SetRow& r, int dir, double t) {
@@ -661,21 +772,27 @@ void Screen::applyProfile(int i, double t) {
     if (i < 0 || i >= static_cast<int>(profiles_.size())) return;
     const Profile& p = profiles_[i];
     int on = 0, off = 0;
+    bool failed = false;
     for (ModRow& r : mods_) {
         if (r.mod.locked) continue;
         const bool want = std::find(p.on.begin(), p.on.end(), r.mod.name) != p.on.end();
         if (r.mod.enabled == want) continue;
         switchMod(r, want, t);
         if (r.mod.enabled == want) (want ? on : off)++;
+        else failed = true;
     }
     findConflicts();
     std::wstring sub = on || off ? std::to_wstring(on) + tr(L" on, ") + std::to_wstring(off) + tr(L" off")
                                  : tr(L"Already like this");
-    if (want_ && view_ == View::Profiles) {
+    if (failed) sub = tr(L"Could not apply all changes");
+    const auto tone = failed ? Tone::Error : on || off ? Tone::Success : Tone::Info;
+    if (want_) {
+        feed().post(p.name.c_str(),sub.c_str(),tone,Icon::Profile,false);
         status_ = sub;
-        statusColor_ = green();
+        statusTone_ = tone;
+    } else {
+        toast(tr(L"PROFILE") + L"  ·  " + upper(p.name), sub, t, tone);
     }
-    toast(tr(L"PROFILE") + L"  ·  " + upper(p.name), sub, t);
 }
 
 void Screen::undoCrashed(double t) {
@@ -723,7 +840,7 @@ void Screen::openNow(double t) {
         view_ = v;
         if (resumeRow_ >= 0 && resumeRow_ < static_cast<int>(rows_.size()) && selectable(rows_[resumeRow_]))
             setSel_ = resumeRow_;
-    } else if (v == View::Profiles || v == View::Luz) {
+    } else if (v == View::Profiles || v == View::Luz || v == View::History) {
         showView(v, t, 1);
         if (resumeRow_ >= 0 && resumeRow_ < static_cast<int>(rows_.size()) && selectable(rows_[resumeRow_]))
             setSel_ = resumeRow_;
@@ -740,7 +857,13 @@ void Screen::onKey(Key k, int vk, double t) {
     if (k == Key::NextProfile) {
         if (!isOpen_) rescan();
         if (profiles_.empty()) {
-            toast(tr(L"PROFILE"), tr(L"No profiles yet: open Luz, Profiles"), t);
+            const auto hint = tr(L"No profiles yet: open Luz, Profiles");
+            if (want_) {
+                status_ = hint;
+                statusTone_ = Tone::Info;
+            } else {
+                toast(tr(L"PROFILE"), hint, t, Tone::Info);
+            }
             return;
         }
         int active = -1;
@@ -757,10 +880,10 @@ void Screen::onKey(Key k, int vk, double t) {
     if (!isOpen_) return;
     // The tabs: Mods, Profiles, Luz.
     if ((k == Key::TabPrev || k == Key::TabNext) && view_ != View::Safe && !capturing_) {
-        static const View tabs[] = {View::Mods, View::Profiles, View::Luz};
-        int cur = view_ == View::Profiles ? 1 : view_ == View::Luz ? 2 : 0;
-        int next = (cur + (k == Key::TabNext ? 1 : 2)) % 3;
-        if (view_ == View::ModSettings) next = k == Key::TabNext ? 1 : 2;
+        static const View tabs[] = {View::Mods, View::Profiles, View::Luz, View::History};
+        int cur = view_ == View::Profiles ? 1 : view_ == View::Luz ? 2 : view_ == View::History ? 3 : 0;
+        int next = (cur + (k == Key::TabNext ? 1 : 3)) % 4;
+        if (view_ == View::ModSettings) next = k == Key::TabNext ? 1 : 3;
         showView(tabs[next], t, k == Key::TabNext ? 1 : -1);
         return;
     }
@@ -769,6 +892,7 @@ void Screen::onKey(Key k, int vk, double t) {
         switch (k) {
         case Key::Up: moveSel(-1); break;
         case Key::Down: moveSel(1); break;
+        case Key::Left: if (r) favorite(*r); break;
         case Key::Right:
             if (r && r->hasManifest && !r->manifest.pages.empty()) {
                 showView(View::ModSettings, t, 1);
@@ -781,6 +905,9 @@ void Screen::onKey(Key k, int vk, double t) {
         case Key::Switch:
             if (r) {
                 switchMod(*r, !r->mod.enabled, t);
+                const auto message = r->error.empty() ? tr(r->mod.enabled ? L"On" : L"Off") : r->error;
+                feed().post(r->name.c_str(), message.c_str(), r->error.empty() ? Tone::Info : Tone::Error,
+                            Icon::Mods, false);
                 findConflicts();
             }
             break;
@@ -842,21 +969,24 @@ void Screen::onKey(Key k, int vk, double t) {
             buildProfiles();
             setSel_ = static_cast<int>(profiles_.size()) - 1;
             status_ = ok ? tr(L"Profile saved") : tr(L"Could not save profiles.txt");
-            statusColor_ = ok ? green() : red();
+            statusTone_ = ok ? Tone::Success : Tone::Error;
+            feed().post(name.c_str(), status_.c_str(), statusTone_, Icon::Profile, false);
         } else if (k == Key::Delete && r.index >= 0) {
             if (deleteArmed_ != r.index) {
                 deleteArmed_ = r.index;
                 status_ = tr(L"Press again to delete it");
-                statusColor_ = amber();
+                statusTone_ = Tone::Warning;
                 return;
             }
+            const auto removed = profiles_[r.index].name;
             profiles_.erase(profiles_.begin() + r.index);
-            saveProfiles(luzDir_ + L"\\profiles.txt", profiles_);
+            const bool ok = saveProfiles(luzDir_ + L"\\profiles.txt", profiles_);
             buildProfiles();
             setSel_ = std::min(setSel_, static_cast<int>(rows_.size()) - 1);
             deleteArmed_ = -1;
-            status_ = tr(L"Profile deleted");
-            statusColor_ = green();
+            status_ = ok ? tr(L"Profile deleted") : tr(L"Could not save profiles.txt");
+            statusTone_ = ok ? Tone::Success : Tone::Error;
+            feed().post(removed.c_str(), status_.c_str(), statusTone_, Icon::Profile, false);
         }
         return;
     }
@@ -880,6 +1010,26 @@ void Screen::onKey(Key k, int vk, double t) {
 }
 
 void Screen::tick(double t) {
+    if (startup_) {
+        startup_=false;
+        notices_.start(true);
+        banner_=!InterlockedExchange(&feed().greeted,1) && kit_.look.banner && !want_ && resumeView_<0 && !resumeToast_;
+        if (banner_) {
+            rescan();
+            int enabled=static_cast<int>(locked_.size());
+            bool menu=false;
+            for (const auto& mod : mods_) {
+                if (mod.mod.enabled) ++enabled;
+                if (mod.mod.enabled && !_wcsicmp(mod.mod.name.c_str(),L"LuzMenu.asi")) menu=true;
+            }
+            bannerWarning_=!conflicts_.empty();
+            bannerInfo_=std::to_wstring(enabled)+L" Mods"+tr(L" active");
+            const auto menuKey=vkFromName(iniGet(luzDir_+L"\\LuzMenu.ini","keys.open","F2"));
+            if (menu) bannerKeys_=wide(vkLabel(menuKey))+L"   LUZMENU        ·        ";
+            bannerKeys_+=wide(vkLabel(openVk_))+L"   MANAGER";
+        }
+    }
+    if (want_ || feed().card==2 || (bannerAt_>=0 && t-bannerAt_>=5)) banner_=false;
     if (want_ && !isOpen_) {
         openNow(t);
         cardLock_.claim();  // LuzMenu closes
@@ -912,9 +1062,10 @@ void Screen::tick(double t) {
         reloadSentAt_ = -1;
         DeleteFileW((luzDir_ + L"\\resume.txt").c_str());
         status_ = tr(L"Could not reload the plugins: press Insert");
-        statusColor_ = red();
-        toast(L"LUZ", status_, t);
+        statusTone_ = Tone::Error;
+        toast(L"LUZ", status_, t, Tone::Error);
     }
+    notices_.tick(t,want_,kit_.look);
 }
 
 // ---- Paint ------------------------------------------------------------------------------------------------------
@@ -922,23 +1073,34 @@ void Screen::tick(double t) {
 void Screen::paint(Gfx& g, float w, float h, double t) {
     const double dt = std::min(0.1, std::max(0.0, t - last_));
     last_ = t;
-    amount_ = clamp01(amount_ + (want_ ? dt / 0.28 : -dt / 0.2));
+    amount_ = kit_.look.animate ? clamp01(amount_ + (want_ ? dt / 0.28 : -dt / 0.2)) : (want_ ? 1.f : 0.f);
     kit_.prepare(g, h);
-    if (amount_ > 0) paintCard(g, w, h, t, dt);
-    kit_.toast(g, w, t - toastAt_, toastTitle_, toastSub_, amount_);
+    if (amount_ > 0) paintCard(g, w, h, t, kit_.look.motion() ? dt : 5.0);
+    if (banner_) {
+        if (bannerAt_<0) bannerAt_=t;
+        kit_.welcome(g,w,t-bannerAt_,tr(bannerWarning_?L"Check your keys":L"Welcome back"),bannerInfo_,bannerKeys_,bannerWarning_);
+    }
+    notices_.paint(kit_,g,w,t,amount_,banner_ ? 220*kit_.scale() : 0);
 }
 
 void Screen::paintCard(Gfx& g, float w, float h, double t, double dt) {
-    const Card c = kit_.beginCard(g, w, h, amount_, t - openedAt_);
+    const Card c = kit_.beginCard(g, w, h, amount_, t - openedAt_, L"MANAGER");
     const float s = c.s, x0 = c.x0, x1 = c.x1;
     const double since = c.since;
 
     // How many mods are lit.
     int lit = static_cast<int>(locked_.size()), total = static_cast<int>(mods_.size() + locked_.size());
     for (const auto& m : mods_) lit += m.mod.enabled;
-    const Font countF = font(L"Bahnschrift", 21 * s, DWRITE_FONT_WEIGHT_SEMI_LIGHT, DWRITE_FONT_STRETCH_NORMAL, 3 * s);
-    kit_.textMid(g, std::to_wstring(lit) + tr(L" OF ") + std::to_wstring(total) + tr(L" ON"), countF, x1,
-                 c.y + 84 * s, white(0.55f), 2);
+    const auto summary = std::to_wstring(lit) + tr(L" OF ") + std::to_wstring(total) + tr(L" ON");
+    kit_.textMid(g, summary, heading(26, s), x1, c.y + 54 * s, white(), 2);
+    const int segments = std::clamp(total, 1, 16);
+    const float step = 166 * s / segments;
+    for (int i = 0; i < segments; ++i) {
+        float x = x1 - (segments - i) * step;
+        bool on = i * total < lit * segments;
+        g.dc->FillRoundedRectangle(D2D1::RoundedRect({x + 3 * s, c.y + 81 * s, x + step, c.y + 89 * s},
+                                                     3 * s, 3 * s), kit_.solid(on ? green() : white(0.23f)));
+    }
 
     // The page: it slides in from the side it was entered from.
     kit_.beginPage(g, c, t - pageAt_, pageDir_);
@@ -954,10 +1116,14 @@ void Screen::paintCard(Gfx& g, float w, float h, double t, double dt) {
         }
         kit_.backTitle(g, c, upper(cur->name), file);
     } else if (view_ == View::Safe) {
-        kit_.textMid(g, tr(L"SAFE START"), heading(34, s), x0, titleCy, amber());
+        kit_.icon(g,Icon::System,x0+16*s,titleCy,34*s,amber());
+        kit_.textMid(g,tr(L"SAFE START"),heading(32,s),x0+46*s,titleCy,amber());
+        kit_.textMid(g,std::to_wstring(safe_.size())+(lang_=="de"?L" ÄNDERUNGEN":L" CHANGES"),
+                     heading(22,s),x1,titleCy,muted(),2);
     } else {
-        const int active = view_ == View::Profiles ? 1 : view_ == View::Luz ? 2 : 0;
-        kit_.tabs(g, c, {tr(L"MODS"), tr(L"PROFILES"), tr(L"LUZ")}, active, t);
+        const int active = view_ == View::Profiles ? 1 : view_ == View::Luz ? 2 : view_ == View::History ? 3 : 0;
+        kit_.tabs(g,c,{{tr(L"MODS"),Icon::Mods},{tr(L"PROFILES"),Icon::Profile},
+                       {tr(L"LUZ"),Icon::Settings},{tr(L"HISTORY"),Icon::History}},active,t);
     }
 
     // The list.
@@ -1005,24 +1171,44 @@ void Screen::paintCard(Gfx& g, float w, float h, double t, double dt) {
             const float y = top + geo[i].y - scroll, rh = geo[i].h, cy = y + rh / 2;
             if (y > bottom || y + rh < top) continue;
             const bool hl = onLightAt(y, rh);
-            const float cs = kit_.letterChip(g, x0, cy, r.color, r.knob, hl, upper(r.name.substr(0, 1)),
-                                             ignite(since - (0.15 + 0.05 * i)));
-            const float tx = x0 + cs + 20 * s;
-            kit_.textMid(g, r.name, nameF, tx, cy - 13 * s, hl ? ink() : white());
+            const auto fg=hl ? ink() : white();
+            const auto dim=hl ? ink(0.7f) : muted();
+            const float light=kit_.look.motion() ? ignite(since-(0.15+0.04*std::min<size_t>(i,5))) : 1;
+            if (!kit_.logo(g,r.logo,x0,cy,r.mod.enabled)) {
+                if (r.mod.locked || !_wcsicmp(r.mod.name.c_str(),L"LuzMenu.asi")) {
+                    kit_.letterChip(g,x0,cy,r.mod.locked?1:0,r.knob,hl,L"",light);
+                    kit_.icon(g,r.mod.locked?Icon::System:Icon::Hud,x0+23*s,cy,30*s,r.mod.enabled?ink():white());
+                } else kit_.letterChip(g,x0,cy,r.color,r.knob,hl,r.monogram,light);
+            }
+            const float tx=x0+66*s;
+            Font ver=font(kUi,18*s,DWRITE_FONT_WEIGHT_SEMI_BOLD);
+            ver.maxWidth=105*s;
+            const auto version=wide(r.manifest.info.version);
+            Font label=nameF;
+            label.maxWidth=std::min(label.maxWidth,x1-tx-170*s-kit_.size(g,version,ver).width);
+            kit_.textMid(g,r.name,label,tx,cy-13*s,fg);
+            float after=tx+kit_.size(g,r.name,label).width+14*s;
+            if (!version.empty()) {
+                kit_.textMid(g,version,ver,after,cy-12*s,dim);
+                after+=kit_.size(g,version,ver).width+12*s;
+            }
+            if (r.favorite) kit_.icon(g,Icon::Star,after+11*s,cy-13*s,22*s,hl?rgba(171,86,0):amber(),true);
             const auto* clash = r.mod.enabled ? conflictOf(r.mod.name, "") : nullptr;
             if (clash) {
                 std::wstring k = wide(vkLabel(clash->first.vk));
-                kit_.textMid(g, tr(L"Key conflict: ") + k + L"  ·  " + clash->second.owner, subF, tx, cy + 16 * s,
-                             hl ? rgba(190, 110, 0) : amber());
+                kit_.icon(g,Icon::Conflict,tx+10*s,cy+17*s,20*s,hl?rgba(139,66,0):amber());
+                kit_.textMid(g, tr(L"Key conflict: ") + k + L"  ·  " + clash->second.owner, subF, tx+28*s, cy + 16 * s,
+                             hl ? rgba(139, 66, 0) : amber());
             } else {
-                kit_.textMid(g, r.sub, subF, tx, cy + 16 * s, hl ? ink(0.6f) : white(0.5f));
+                kit_.textMid(g, r.sub, subF, tx, cy + 16 * s, hl ? ink(0.74f) : muted());
             }
-            kit_.toggle(g, x1, cy, r.knob, hl);
+            if (r.mod.locked) kit_.textMid(g,L"SYSTEM",heading(21,s),x1,cy,hl?ink(0.72f):green(),2);
+            else kit_.toggle(g,x1,cy,r.knob,hl);
             if (!r.manifest.pages.empty()) kit_.chevron(g, x1 - 64 * s - 26 * s, cy, hl ? ink(0.45f) : white(0.4f));
             if (i + 1 < mods_.size() && !hl && !onLightAt(y + rh, rh)) kit_.separator(g, x0, x1, y + rh);
         }
     } else {
-        const Font labelF = font(kUi, 27 * s, DWRITE_FONT_WEIGHT_NORMAL, DWRITE_FONT_STRETCH_NORMAL, 0, 380 * s);
+        const Font labelF = font(kUi, 27 * s, DWRITE_FONT_WEIGHT_NORMAL, DWRITE_FONT_STRETCH_NORMAL, 0, 342 * s);
         const Font valueF = font(kUi, 25 * s);
         const Font dimF = font(kUi, 22 * s, DWRITE_FONT_WEIGHT_NORMAL, DWRITE_FONT_STRETCH_NORMAL, 0, x1 - x0);
         // The profile that matches the mods that are on now.
@@ -1034,44 +1220,66 @@ void Screen::paintCard(Gfx& g, float w, float h, double t, double dt) {
             const float y = top + geo[i].y - scroll, rh = geo[i].h, cy = y + rh / 2;
             if (y > bottom || y + rh < top) continue;
             if (r.header) {
-                kit_.text(g, r.title, heading(27, s), x0, y + rh - 40 * s, view_ == View::Safe ? amber() : white(0.92f));
+                kit_.section(g, c, r.title, y + rh - 25 * s, view_ == View::Safe);
                 continue;
             }
             const bool hl = onLightAt(y, rh);
-            const D2D1_COLOR_F fg = hl ? ink() : white(), dim = hl ? ink(0.55f) : white(0.55f);
+            const D2D1_COLOR_F fg = hl ? ink() : white(), dim = hl ? ink(0.7f) : muted();
             if (r.action) {
-                bool isActive = false;
-                int color = 0;
-                std::wstring letter = L"+";
-                float k = 0.35f;
-                if (view_ == View::Profiles && r.index >= 0) {
-                    const Profile& p = profiles_[r.index];
-                    isActive = std::set<std::wstring>(p.on.begin(), p.on.end()) == have;
-                    color = (r.index + 1) % 5;
-                    letter = upper(p.name.substr(0, 1));
-                    k = isActive ? 1.f : 0.25f;
-                } else if (view_ == View::Safe) {
-                    color = r.index == 0 ? 2 : 1;
-                    letter = r.index == 0 ? L"←" : L"✓";
-                    k = 1;
+                if (view_==View::History) {
+                    const auto& item=history_[i];
+                    const auto col=toneColor(item.data.tone);
+                    kit_.icon(g,item.data.icon,x0+22*s,cy,36*s,hl?ink():col);
+                    Font line=font(kUi,24*s,DWRITE_FONT_WEIGHT_SEMI_BOLD);
+                    line.maxWidth=x1-x0-110*s;
+                    kit_.textMid(g,r.title,line,x0+60*s,cy-13*s,fg);
+                    line.size = subF.size;
+                    kit_.textMid(g,r.sub,line,x0+60*s,cy+17*s,dim);
+                    noticeMark(g.dc,kit_.solid(col),x1-15*s,cy,14*s,item.data.tone);
+                    continue;
                 }
-                const float cs = kit_.letterChip(g, x0, cy, color, k, hl, letter, ignite(since - 0.1));
+                bool isActive=false;
+                int color=0;
+                Icon id=Icon::Plus;
+                if (view_==View::Profiles && r.index>=0) {
+                    const Profile& p=profiles_[r.index];
+                    isActive=std::set<std::wstring>(p.on.begin(),p.on.end())==have;
+                    static constexpr Icon symbols[]={Icon::World,Icon::Conflict,Icon::Car,Icon::Camera,Icon::Place,
+                                                     Icon::Star,Icon::Weather,Icon::Clock,Icon::Player,Icon::Profile};
+                    unsigned hash = 2166136261u;
+                    for (auto ch : p.name) hash = (hash ^ towlower(ch)) * 16777619u;
+                    unsigned slot = p.name == L"Story" ? 0 : p.name == L"Chaos" ? 1 :
+                                    p.name == L"Cruise" ? 2 : p.name == L"Showcase" ? 3 : 4 + hash % 6;
+                    id = symbols[slot];
+                    color = slot < 4 ? (1 + slot * 3) % 5 : (hash / 6) % 5;
+                } else if (view_==View::Safe) {
+                    color=r.index==0?2:1;
+                    id=r.index==0 ? Icon::Undo : Icon::Check;
+                }
+                const float cs=kit_.letterChip(g,x0,cy,color,1,hl,L"",kit_.look.motion()?ignite(since-0.1):1);
+                kit_.icon(g,id,x0+cs/2,cy,30*s,ink());
                 const float tx = x0 + cs + 20 * s;
                 Font wideName = nameF;
                 wideName.maxWidth = x1 - tx - (isActive ? 110 : 0) * s;
                 kit_.textMid(g, r.title, wideName, tx, cy - 13 * s, fg);
-                kit_.textMid(g, r.sub, subF, tx, cy + 16 * s, hl ? ink(0.6f) : white(0.5f));
+                kit_.textMid(g, r.sub, subF, tx, cy + 16 * s, hl ? ink(0.74f) : muted());
                 if (isActive) kit_.chip(g, tr(L"ACTIVE"), x1, cy, hl ? kChipLight : kChipCard, t);
                 continue;
             }
             if (!r.item) {  // a line of text (safe start: what was changed)
-                kit_.textMid(g, r.title, dimF, x0, cy, white(0.75f));
+                if (view_==View::Safe) {
+                    g.dc->DrawLine({x0+18*s,y},{x0+18*s,y+rh},kit_.solid(amber(0.36f)),2*s);
+                    g.dc->FillEllipse(D2D1::Ellipse({x0+18*s,cy},5*s,5*s),kit_.solid(amber()));
+                }
+                auto info=dimF;
+                info.maxWidth-=48*s;
+                kit_.textMid(g,r.title,info,x0+42*s,cy,white(0.86f));
                 continue;
             }
             const Setting& it = *r.item;
             const Manifest& m = *rowsManifest_;
             if (it.type == SettingType::Info) {
-                kit_.textMid(g, trm(m, it.label), dimF, x0, cy, white(0.5f));
+                kit_.textMid(g, trm(m, it.label), dimF, x0, cy, muted());
                 continue;
             }
             kit_.textMid(g, trm(m, it.label), labelF, x0 + 4 * s, cy, fg);
@@ -1124,7 +1332,7 @@ void Screen::paintCard(Gfx& g, float w, float h, double t, double dt) {
 
     // What the chosen row is.
     std::wstring title, meta, body, status = status_;
-    D2D1_COLOR_F statusC = statusColor_;
+    Tone tone = statusTone_;
     auto clashText = [&](const std::pair<KeyUse, KeyUse>& p) {
         return wide(vkLabel(p.first.vk)) + tr(L" is also: ") + p.second.owner + L"  ·  " + p.second.what;
     };
@@ -1135,10 +1343,10 @@ void Screen::paintCard(Gfx& g, float w, float h, double t, double dt) {
                                   : tr(L"No description yet: a .luz.json manifest in mods\\Luz can describe it and its settings.");
         if (!cur->error.empty()) {
             status = cur->error;
-            statusC = red();
+            tone = Tone::Error;
         } else if (cur->mod.enabled != cur->startedOn) {
             const bool on = cur->mod.enabled;
-            statusC = amber();
+            tone = Tone::Warning;
             if (cur->mod.kind == ModKind::HookPlugin)
                 status = live_ ? tr(on ? L"Switching on now…" : L"Switching off now…")
                                : tr(on ? L"Switched on: press Insert to load it" : L"Switched off: press Insert to unload it");
@@ -1146,7 +1354,7 @@ void Screen::paintCard(Gfx& g, float w, float h, double t, double dt) {
                 status = tr(on ? L"Loads at the next game start" : L"Unloads at the next game start");
         } else if (const auto* cl = cur->mod.enabled ? conflictOf(cur->mod.name, "") : nullptr) {
             status = clashText(*cl);
-            statusC = amber();
+            tone = Tone::Warning;
         }
     } else if ((view_ == View::ModSettings || view_ == View::Luz) && rowsManifest_ && selIdx >= 0 && rows_[selIdx].item) {
         const Setting& it = *rows_[selIdx].item;
@@ -1158,11 +1366,11 @@ void Screen::paintCard(Gfx& g, float w, float h, double t, double dt) {
         body = trm(m, it.help);
         if (capturing_) {
             status = tr(L"Press the key to use. Esc keeps the one it has.");
-            statusC = white(0.7f);
+            tone = Tone::Info;
         } else if (status.empty() && it.type == SettingType::Key) {
             if (const auto* cl = conflictOf(rowsMod_, it.setting)) {
                 status = clashText(*cl);
-                statusC = amber();
+                tone = Tone::Warning;
             }
         }
     } else if (view_ == View::Profiles && selIdx >= 0) {
@@ -1185,12 +1393,17 @@ void Screen::paintCard(Gfx& g, float w, float h, double t, double dt) {
             body = tr(L"Saves which mods are on now. Num 5 on a profile switches every mod to it; the profile key does "
                       L"the same from anywhere in the game, without opening Luz.");
         }
+    } else if (view_==View::History && selIdx>=0) {
+        const auto& item=history_[selIdx];
+        title=item.data.source;
+        meta=tr(L"Session history")+L"  ·  "+std::to_wstring(selIdx+1)+L" / "+std::to_wstring(history_.size());
+        body=item.data.message;
     } else if (view_ == View::Safe) {
         title = tr(L"SAFE START");
         meta = L"Luz\\session.txt";
         body = tr(L"Changed in Luz during the last game, which then crashed. If one of them caused it, undo them.");
     }
-    kit_.detail(g, c, title, meta, body, status, statusC);
+    kit_.detail(g, c, title, meta, body, status, tone);
 
     kit_.endPage(g);
 
@@ -1201,13 +1414,16 @@ void Screen::paintCard(Gfx& g, float w, float h, double t, double dt) {
         hints.push_back({tr(L"KEEP"), L"ESC"});
     } else if (mods) {
         if (cur && !cur->manifest.pages.empty()) hints.push_back({tr(L"SETTINGS"), L"6"});
-        if (cur) hints.push_back({tr(L"SWITCH"), L"5"});
+        if (cur && !cur->mod.locked) hints.push_back({tr(L"SWITCH"),L"5"});
+        if (cur) hints.push_back({tr(cur->favorite?L"UNSTAR":L"FAVORITE"),L"4"});
         hints.push_back({tr(L"CLOSE"), openKey});
     } else if (view_ == View::Profiles) {
         const bool onProfile = selIdx >= 0 && rows_[selIdx].index >= 0;
         hints.push_back({onProfile ? tr(L"APPLY") : tr(L"SAVE"), L"5"});
         if (onProfile) hints.push_back({tr(L"DELETE"), L"DEL"});
         hints.push_back({tr(L"CLOSE"), openKey});
+    } else if (view_==View::History) {
+        hints.push_back({tr(L"CLOSE"),openKey});
     } else if (view_ == View::Safe) {
         hints.push_back({tr(L"CHOOSE"), L"5"});
     } else {

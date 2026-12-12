@@ -54,6 +54,7 @@ void scriptMain() {
     host.log = logLine;
     g_vh->logLine(lh::g_native.ready() ? "LuzMenu: ready" : "LuzMenu: ready, but this LuzHook has no native exports");
     for (;;) {
+        luz::hook::updateClock(*g_vh, false);
         if (g_screen->open()) {
             g_vh->blockGameInput(luz::hook::kBlockPadNav);
             if (g_vh->blockGameKey)

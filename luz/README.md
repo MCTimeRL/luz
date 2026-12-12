@@ -3,19 +3,37 @@
 Two LuzHook plugins in `mods\Luz`, on one look (luzui: a card of night-blue glass on the right of the screen, Luz's
 pink, the neon "luz"). Only one card is open at a time; opening one closes the other. *Luz* is Spanish for light.
 
-![Luz: the mods and their settings, drawn by Luz's own renderer (tests/uishot.cpp)](docs/luz-ingame-render.png)
+[Manager gallery](https://acuteflower.github.io/luz/) · [HUD gallery](https://acuteflower.github.io/luzmenu/)
 
 ## Luz: the mod manager (F3)
 
 F3 opens a list of your mods: switch them on and off, and change their settings, without leaving the game.
 
-Three tabs: **Mods**, **Profiles** and **Luz** (its own settings: language, keys, apply at once, safe start).
+The four tabs are **Mods**, **Profiles**, **Luz** and **History**. History keeps the last 32 events in memory for
+this session, grouping matching messages within 3.2 seconds. With the menus closed, up to four notifications appear
+in the upper right. While a menu is open, action feedback appears inside the card.
+
+### Appearance
+
+F3 → Luz → Appearance controls both cards. Automatic follows the game clock when available. Choose Dawn, Day,
+Vice Sunset, Dusk or Night to keep one sky. Vice Sunset is also the fallback when the clock is unavailable.
+Transparency starts at 20%, backdrop blur at 45% and neon intensity at 65%. The blur setting blends the Windows
+composition backdrop behind the rounded panel. Unsupported systems keep the translucent card. Zero disables the effect.
+Reduced motion keeps short fades. Animation, welcome banner and notification sounds have separate switches.
+The banner appears once per session, except during safe start. Sounds are off by default.
+
+### Mod artwork and shortcuts
+
+Place e.g. `NightCruise.png` beside `NightCruise.asi` or set the top-level field `"logo": "cover.png"` in its
+`.luz.json` file and put the image next to that manifest. Use a local filename, up to 4096 pixels per side. Missing
+or unreadable images fall back to initials or a built-in symbol. Pin a mod with Left. Favorites stay at the top
+across restarts and toggles. The star only changes the display order.
 
 | Key | Mods | Settings | Profiles |
 |---|---|---|---|
 | Num 8 / Num 2, ↑ ↓, d-pad | choose | choose | choose |
 | Num 5, Enter, A | switch the mod on or off | switch, next choice, or bind a key | apply it, or save a new one |
-| Num 6 / Num 4, → ←, d-pad | open its settings | change the value | |
+| Num 6 / Num 4, → ←, d-pad | right opens settings, left pins or unpins | change the value | |
 | Num 7 / Num 9, PgUp PgDn, LB RB | tabs | tabs | tabs |
 | Num ., Del, X | | | delete (press twice) |
 | Num 0, Backspace, Esc, B | close | back to the mods | close |
@@ -77,6 +95,10 @@ The same card with the game's features instead of mods. It replaces ViceHook's V
   LuzMenu holds it there. The wanted level pinned at no star is "never wanted"; pinned at three, the chase never ends.
 - Under the list, what the chosen row does, with the game's value beside yours; a pink dot marks what is on or
   pinned, an amber one a side effect.
+- **HUD** has six independent displays, initially off. Choose a dial or a compact speedometer, km/h or mph,
+  vehicle-only mode, size and position. The trip meter starts again when entering or leaving a vehicle.
+  Health and stamina, coordinates with compass, frame rate history, chase duration and pinned values share the
+  right edge with notifications. When space runs low, the dial temporarily switches to compact mode.
 - **Settings** tab: language, restore at start (values and pins), the key.
 - Settings and switches live in `settings\LuzMenu.ini`, read again when it changes, so Luz can show and change them.
 

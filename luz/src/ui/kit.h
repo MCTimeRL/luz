@@ -14,6 +14,7 @@
 #include "ui/neon.h"
 #include "ui/overlay.h"
 #include "ui/style.h"
+#include "ui/visuals.h"
 
 namespace luz::ui {
 
@@ -28,6 +29,11 @@ struct Card {
 // A key hint at the bottom: WHAT it does on KEY's cap.
 struct Hint {
     std::wstring what, key;
+};
+
+struct TabLabel {
+    std::wstring name;
+    Icon icon;
 };
 
 // Chip styles.
@@ -45,7 +51,13 @@ struct ListMotion {
 class Kit {
 public:
     // Builds what is drawn with when the scale or the card's height changed. Every paint, first.
+    Appearance look;
     void prepare(Gfx& g, float h);
+    void icon(Gfx& g, Icon id, float cx, float cy, float size, D2D1_COLOR_F color, bool filled = false);
+    bool logo(Gfx& g, const std::wstring& path, float x, float cy, bool enabled);
+    void clearLogos() { logos_.clear(); }
+    void welcome(Gfx& g, float w, double age, const std::wstring& title, const std::wstring& info,
+                 const std::wstring& keys, bool warning);
     // Releases everything made on the device.
     void drop();
     float scale() const { return s_; }
@@ -59,14 +71,15 @@ public:
 
     // The card: opacity AMOUNT (0..1, eased in here), slid in from the right; shadow, glass, the sign's light and
     // the neon "luz". Pushes a layer: end with endCard.
-    Card beginCard(Gfx& g, float w, float h, float amount, double since);
+    Card beginCard(Gfx& g, float w, float h, float amount, double since, const std::wstring& label);
     void endCard(Gfx& g);
     // The page inside the card: slides in from DIR's side over 0.24 s after it was entered (AGE seconds ago).
     void beginPage(Gfx& g, const Card& c, double age, int dir);
     void endPage(Gfx& g);
 
     // The tab names on the title line, the active one white and underlined, with the 7 and 9 chips at the right.
-    void tabs(Gfx& g, const Card& c, const std::vector<std::wstring>& names, int active, double t);
+    void tabs(Gfx& g, const Card& c, const std::vector<TabLabel>& tabs, int active, double t);
+    void section(Gfx& g, const Card& c, const std::wstring& title, float y, bool caution = false);
     // A title with a back arrow ("‹ LUZMENU"), and RIGHT text at the right end.
     void backTitle(Gfx& g, const Card& c, const std::wstring& title, const std::wstring& right);
 
@@ -103,20 +116,22 @@ public:
 
     // Under the list: the chosen row's TITLE, underlined, META in small, BODY wrapped, STATUS at the bottom.
     void detail(Gfx& g, const Card& c, const std::wstring& title, const std::wstring& meta, const std::wstring& body,
-                const std::wstring& status, D2D1_COLOR_F statusC);
+                const std::wstring& status, Tone tone, float previewWidth = 0);
     // The key hints at the bottom right; ALWAYS (the hook's and the app's version) at the left when there is room.
     void footer(Gfx& g, const Card& c, const std::vector<Hint>& hints, const std::wstring& always, double t);
 
-    // The toast at the top right, AGE seconds after it was shown (gone after 3.2 s), faded by HIDE (0..1: the
-    // card's opening).
-    void toast(Gfx& g, float w, double age, const std::wstring& title, const std::wstring& sub, float hide);
+    float toast(Gfx& g, float w, float y, double t, const Message& message, float hide);
 
     // The baked glows, for app-specific pieces.
     const Sign& chipGlow(int color) const { return chipGlow_[color]; }
-    ID2D1LinearGradientBrush* underline() const { return underline_.Get(); }
 
 private:
-    float s_ = 0, shadowH_ = 0;
+    std::unordered_map<std::wstring, Microsoft::WRL::ComPtr<ID2D1Bitmap1>> logos_;
+    Sky sky_ = Sky::Sunset;
+    int alpha_ = -1;
+    Microsoft::WRL::ComPtr<ID2D1Bitmap1> wind_[9];
+    float s_ = 0, shadowH_ = 0, tabScroll_ = 0;
+    Microsoft::WRL::ComPtr<ID2D1Bitmap1> horizon_;
     D2D1_MATRIX_3X2_F base_{};
     Sign logo_, shadow_, chipGlow_[5], switchGlow_;
     Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush_;

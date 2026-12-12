@@ -3,6 +3,7 @@
 #include <windows.h>
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 
 #include "natives.h"
@@ -142,10 +143,12 @@ void applyPin(int l, int was, int now, Ped p, const int* want) {
 
 void doAction(const Action& a, Ped p, Shared& shared, const GameHost& host) {
     switch (a.act) {
-    case Act::Heal:
+    case Act::Heal: {
+        const int before = ENTITY::GET_ENTITY_HEALTH(p);
         fillUp(p);
-        shared.addResult({"Healed"});
+        shared.addResult({"Healed", true, before, ENTITY::GET_ENTITY_HEALTH(p)});
         break;
+    }
     case Act::Launch: launch(p, 0.f, 25.f); break;
     case Act::Clean:
         PED::CLEAR_PED_BLOOD_DAMAGE(p);
@@ -229,6 +232,7 @@ void gameTick(Shared& shared, const GameHost& host) {
     s.hasNatives = true;
     Ped p = me();
     if (!p.valid()) {
+        g_motion.known = false;
         shared.setSnapshot(s);  // actions wait for the player
         return;
     }
@@ -255,11 +259,50 @@ void gameTick(Shared& shared, const GameHost& host) {
     const Vector3 pos = ENTITY::GET_ENTITY_COORDS(p, FALSE);
     Vector3 vel{};
     const bool velKnown = g_motion.known && tickNow > g_motion.at && tickNow - g_motion.at < 200;
+    const float elapsed = velKnown ? (tickNow - g_motion.at) / 1000.f : 0;
     if (velKnown) {
-        const float dt = (tickNow - g_motion.at) / 1000.f;
+        const float dt = elapsed;
         vel = vec((pos.x - g_motion.pos.x) / dt, (pos.y - g_motion.pos.y) / dt, (pos.z - g_motion.pos.z) / dt);
     }
     g_motion = {pos, tickNow, true};
+    // Filter motion by elapsed time. Discard discontinuities such as teleports and loading screens.
+    static float s_speed = -1;
+    static double distance = 0;
+    static bool driving = false;
+    s.inVehicle = PED::IS_PED_IN_ANY_VEHICLE(p, FALSE, FALSE, FALSE);
+    if (!velKnown || driving != s.inVehicle) {
+        distance = 0;
+        s_speed = -1;
+    } else {
+        const float v = std::sqrt(vel.x * vel.x + vel.y * vel.y + vel.z * vel.z);
+        if (std::isfinite(v) && v < 200) {
+            if (v > 0.3f) distance += v * static_cast<double>(elapsed);
+            const float blend = 1.f - std::exp(-elapsed / 0.13f);
+            s_speed = s_speed < 0 ? v : s_speed + (v - s_speed) * blend;
+        } else s_speed = -1;
+    }
+    driving = s.inVehicle;
+    s.tripMetres = distance;
+    // The game's frame rate: its frame counter over the clock, every half second.
+    static ULONGLONG s_fpsAt;
+    static int s_fpsFrames;
+    static float s_fps;
+    const int frames = MISC::GET_FRAME_COUNT();
+    if (!s_fpsAt || frames < s_fpsFrames) {
+        s_fpsAt = tickNow;
+        s_fpsFrames = frames;
+    } else if (tickNow - s_fpsAt >= 500) {
+        s_fps = (frames - s_fpsFrames) * 1000.f / static_cast<float>(tickNow - s_fpsAt);
+        s_fpsAt = tickNow;
+        s_fpsFrames = frames;
+    }
+    s.posKnown = true;
+    s.x = pos.x;
+    s.y = pos.y;
+    s.z = pos.z;
+    s.heading = ENTITY::GET_ENTITY_HEADING(p);
+    s.speed = s_speed;
+    s.fps = s_fps > 0 && s_fps < 1000 ? s_fps : 0;
     if (want[kRunRate] != 100) PED::SET_PED_MOVE_RATE_OVERRIDE(p, want[kRunRate] / 100.f);
     if (want[kJump] > 10) jump(p, want[kJump]);
     if (want[kGlide] > 0 && velKnown) glide(p, glideCap(want[kGlide]), vel);

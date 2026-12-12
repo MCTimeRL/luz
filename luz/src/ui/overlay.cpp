@@ -2,6 +2,7 @@
 
 #include <d3d11.h>
 #include <dcomp.h>
+#include <roapi.h>
 #include <dxgi1_2.h>
 #include <wrl/client.h>
 
@@ -146,6 +147,7 @@ DWORD WINAPI run(void*) {
     if (!hwnd) FreeLibraryAndExitThread(g_self, 1);
     SetLayeredWindowAttributes(hwnd, 0, 255, LWA_ALPHA);
 
+    const HRESULT com = RoInitialize(RO_INIT_MULTITHREADED);
     Device dev;
     bool haveDevice = false, shown = false;
     HWND game = nullptr;
@@ -215,6 +217,8 @@ DWORD WINAPI run(void*) {
         g_painter->paint(g, static_cast<float>(gw), static_cast<float>(gh), t);
         dev.dc->SetTransform(D2D1::Matrix3x2F::Identity());
         HRESULT hr = dev.dc->EndDraw();
+        g.glass.x -= ox;
+        if (SUCCEEDED(com)) updateGlass(hwnd, g.glass);
         if (SUCCEEDED(hr)) hr = dev.swap->Present(1, 0);
         if (hr == D2DERR_RECREATE_TARGET || hr == DXGI_ERROR_DEVICE_REMOVED || hr == DXGI_ERROR_DEVICE_RESET) {
             g_painter->onDeviceLost();
@@ -225,12 +229,14 @@ DWORD WINAPI run(void*) {
     g_painter->onStop();
     g_painter->onDeviceLost();
     dev = Device{};
+    closeGlass();
     DestroyWindow(hwnd);
     UnregisterClassW(kClass, inst);
     CloseHandle(g_wake);
     g_wake = nullptr;
     g_d2d.Reset();
     g_dw.Reset();
+    if (SUCCEEDED(com)) RoUninitialize();
     FreeLibraryAndExitThread(g_self, 0);
 }
 

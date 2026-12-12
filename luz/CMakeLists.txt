@@ -9,9 +9,9 @@ target_include_directories(luzcore PUBLIC src)
 target_compile_options(luzcore PRIVATE /W4 /utf-8)
 
 # luzui: the Luz card's look and pieces (src/ui: renderer, neon signs, style, kit), shared by Luz and LuzMenu.
-add_library(luzui STATIC src/ui/overlay.cpp src/ui/neon.cpp src/ui/kit.cpp src/ui/cardlock.cpp)
+add_library(luzui STATIC src/ui/overlay.cpp src/ui/neon.cpp src/ui/kit.cpp src/ui/cardlock.cpp src/ui/icons.cpp src/ui/visuals.cpp src/ui/glass.cpp)
 target_include_directories(luzui PUBLIC src)
-target_link_libraries(luzui PUBLIC d3d11 dxgi d2d1 dwrite dcomp dxguid)
+target_link_libraries(luzui PUBLIC d3d11 dxgi d2d1 dwrite dcomp dxguid windowscodecs ole32 winmm dwmapi windowsapp CoreMessaging luzcore)
 target_compile_options(luzui PRIVATE /W4 /utf-8)
 
 # The in-game manager, a LuzHook plugin: mods\Luz\Luz.asi. LuzHook's exports are looked up at run time
@@ -24,7 +24,7 @@ target_compile_options(Luz PRIVATE /W4 /utf-8)
 
 # The trainer, a LuzHook plugin: mods\Luz\LuzMenu.asi, drawn with luzui. Natives through LuzHook's sdk/inc/natives.h,
 # bound at run time (LUZHOOK_RUNTIME: nativecaller.h calls through lh::g_native), so no LuzHook.lib either.
-add_library(menucard STATIC src/menu/menu.cpp)
+add_library(menucard STATIC src/menu/menu.cpp src/menu/hud.cpp)
 target_link_libraries(menucard PUBLIC luzcore luzui)
 target_compile_options(menucard PRIVATE /W4 /utf-8)
 add_library(LuzMenu SHARED src/plugin/luzmenu.cpp src/hosts/luzhook.cpp src/menu/game.cpp)

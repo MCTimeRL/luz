@@ -18,6 +18,7 @@
 #include <d2d1.h>
 #include <dwrite.h>
 #include <wincodec.h>
+#include <wrl/client.h>
 
 #include <algorithm>
 #include <atomic>
@@ -28,6 +29,7 @@
 #include <vector>
 
 #include "core.h"
+#include "../luz/src/ui/feed.h"
 #include "../sdk/inc/main.h"
 
 #pragma comment(lib, "d2d1.lib")
@@ -36,7 +38,7 @@
 
 namespace {
 
-enum Kind { RECT_, TEXT_, IMAGE_ };
+enum Kind { RECT_, TEXT_, IMAGE_, NOTICE_ };
 struct Item {
     Kind kind;
     float x, y, w, h;  // text: x, y, -, size
@@ -144,6 +146,42 @@ ID2D1Bitmap* texture(ID2D1RenderTarget* rt, IWICImagingFactory* wic, int id) {
     return bmp;
 }
 
+// Newest first, growing upwards. The two-line limit keeps five messages clear of the top of the screen.
+void paintNotice(ID2D1RenderTarget* rt, IDWriteFactory* dw, ID2D1SolidColorBrush* brush, const Item& it, int h,
+                 float& bottom) {
+    using Microsoft::WRL::ComPtr;
+    using luz::ui::Tone;
+    const float s = h / 1440.f, a = (it.rgba & 255) / 255.f;
+    auto layout = [&](const std::wstring& text, bool heading) {
+        ComPtr<IDWriteTextFormat> fmt;
+        ComPtr<IDWriteTextLayout> line;
+        if (FAILED(dw->CreateTextFormat(heading ? L"Bahnschrift" : L"Segoe UI Variable Text", nullptr,
+                                        DWRITE_FONT_WEIGHT_SEMI_BOLD, DWRITE_FONT_STYLE_NORMAL,
+                                        heading ? DWRITE_FONT_STRETCH_CONDENSED : DWRITE_FONT_STRETCH_NORMAL,
+                                        (heading ? 25 : 23) * s, userLocale(), &fmt))) return line;
+        ComPtr<IDWriteInlineObject> dots;
+        if (SUCCEEDED(dw->CreateEllipsisTrimmingSign(fmt.Get(), &dots))) {
+            const DWRITE_TRIMMING trim{DWRITE_TRIMMING_GRANULARITY_CHARACTER, 0, 0};
+            fmt->SetTrimming(&trim, dots.Get());
+        }
+        dw->CreateTextLayout(text.data(), static_cast<UINT32>(text.size()), fmt.Get(), 540 * s, 66 * s, &line);
+        return line;
+    };
+    auto title = layout(L"LUZHOOK", true), body = layout(it.str, false);
+    DWRITE_TEXT_METRICS m{};
+    if (!title || !body || FAILED(body->GetMetrics(&m))) return;
+    const float x = 48 * s, y = bottom - 68 * s - m.height;
+    const float width = std::max(320 * s, m.width + 112 * s);
+    luz::ui::noticeFrame(rt, brush, {x, y, x + width, bottom}, s, Tone::Info, a);
+    auto color = luz::ui::toneColor(Tone::Info);
+    color.a = a;
+    brush->SetColor(color);
+    rt->DrawTextLayout({x + 80 * s, y + 16 * s}, title.Get(), brush);
+    brush->SetColor(D2D1::ColorF(0xFFFFFF, a));
+    rt->DrawTextLayout({x + 80 * s, y + 47 * s}, body.Get(), brush);
+    bottom = y - 12 * s;
+}
+
 // Paints a draw list on a w x h target (between BeginDraw and EndDraw).
 void paint(ID2D1RenderTarget* rt, IDWriteFactory* dw, IWICImagingFactory* wic, const std::vector<Item>& items, int w,
            int h) {
@@ -151,7 +189,12 @@ void paint(ID2D1RenderTarget* rt, IDWriteFactory* dw, IWICImagingFactory* wic, c
     ID2D1SolidColorBrush* brush = nullptr;
     rt->CreateSolidColorBrush(D2D1::ColorF(1, 1, 1, 1), &brush);
     if (!brush) return;
+    float bottom = 0.9f * h;
     for (auto& it : items) {
+        if (it.kind == NOTICE_) {
+            paintNotice(rt, dw, brush, it, h, bottom);
+            continue;
+        }
         if (it.kind == IMAGE_) {
             ID2D1Bitmap* bmp = texture(rt, wic, it.align);
             if (!bmp) continue;
@@ -254,6 +297,7 @@ bool softTextBox(Soft& s, const Item& it, int* x, int* y, SIZE* ext) {
     else if (it.align == 2) x0 -= ext->cx;
     *x = x0;
     *y = static_cast<int>(it.y * s.fh + 0.5f) - 2;
+    if (it.w > 0) ext->cx = std::min(ext->cx, static_cast<LONG>(it.w * s.fw));
     ext->cx = std::min(static_cast<int>(ext->cx) + 4, s.fw);
     ext->cy = std::min(static_cast<int>(ext->cy) + 4, s.fh);
     return ext->cx > 0 && ext->cy > 0;
@@ -282,7 +326,12 @@ void softText(Soft& s, const Item& it) {
     for (int y = 0; y < th; y++) std::fill_n(s.scratchPx + static_cast<size_t>(y) * s.sw, tw, 0u);
     SetBkMode(s.dc, TRANSPARENT);
     SetTextColor(s.dc, RGB(255, 255, 255));
-    TextOutW(s.dc, 2, 2, it.str.c_str(), static_cast<int>(it.str.size()));
+    if (it.w > 0) {
+        RECT bounds{2, 2, tw - 2, th - 2};
+        DrawTextW(s.dc, it.str.c_str(), static_cast<int>(it.str.size()), &bounds, DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
+    } else {
+        TextOutW(s.dc, 2, 2, it.str.c_str(), static_cast<int>(it.str.size()));
+    }
     GdiFlush();
     const int x0 = tx - s.ox, y0 = ty - s.oy;
     for (int y = 0; y < th; y++) {
@@ -354,6 +403,12 @@ void softImageItem(Soft& s, IWICImagingFactory* wic, const Item& it) {
     }
 }
 
+// The GDI fallback uses a single-line message beneath the heading.
+D2D1_RECT_F noticeBox(const Item& it, int h) {
+    const float s = h / 1440.f, y = it.y * h;
+    return {48 * s, y, 700 * s, y + 100 * s};
+}
+
 // The box (window pixels) around everything the list draws, inside the window. False: nothing shows.
 bool softBounds(Soft& s, IWICImagingFactory* wic, const std::vector<Item>& items, RECT* box) {
     LONG l = LONG_MAX, t = LONG_MAX, r = LONG_MIN, b = LONG_MIN;
@@ -371,6 +426,9 @@ bool softBounds(Soft& s, IWICImagingFactory* wic, const std::vector<Item>& items
             SIZE ext{};
             if (softTextBox(s, it, &x, &y, &ext)) add(static_cast<float>(x), static_cast<float>(y),
                                                       static_cast<float>(x + ext.cx), static_cast<float>(y + ext.cy));
+        } else if (it.kind == NOTICE_) {
+            auto rect = noticeBox(it, s.fh);
+            add(rect.left, rect.top, rect.right, rect.bottom);
         } else if (Soft::Image* img = softImage(s, wic, it.align)) {
             const float bw = it.w * s.fw, bh = it.h > 0 ? it.h * s.fh : bw * img->h / img->w;
             add(it.x * s.fw, it.y * s.fh, it.x * s.fw + bw, it.y * s.fh + bh);
@@ -390,7 +448,15 @@ void softPaint(Soft& s, IWICImagingFactory* wic, const std::vector<Item>& items)
     for (auto& it : items) {
         if (it.kind == RECT_) softRect(s, it);
         else if (it.kind == TEXT_) softText(s, it);
-        else softImageItem(s, wic, it);
+        else if (it.kind == NOTICE_) {
+            const auto box = noticeBox(it, s.fh);
+            const float x = box.left / s.fw, w = (box.right - box.left) / s.fw;
+            const uint32_t a = it.rgba & 255;
+            softRect(s, {RECT_, x, it.y, w, 100 / 1440.f, 0x17142700 | (a * 235 / 255), 0, {}});
+            softRect(s, {RECT_, x, it.y, w * 0.01f, 100 / 1440.f, 0xC6B5FF00 | a, 0, {}});
+            softText(s, {TEXT_, x + w * 0.05f, it.y + 16 / 1440.f, w * 0.9f, 23 / 1440.f, 0xC6B5FF00 | a, 0, L"LUZHOOK"});
+            softText(s, {TEXT_, x + w * 0.05f, it.y + 50 / 1440.f, w * 0.9f, 23 / 1440.f, 0xFFFFFF00 | a, 0, it.str});
+        } else softImageItem(s, wic, it);
     }
 }
 
@@ -600,14 +666,11 @@ void overlayToasts() {
     ULONGLONG now = GetTickCount64();
     g_toasts.erase(std::remove_if(g_toasts.begin(), g_toasts.end(), [&](const Toast& t) { return now >= t.until; }),
                    g_toasts.end());
-    float y = 0.86f;
-    for (auto it = g_toasts.rbegin(); it != g_toasts.rend(); ++it, y -= 0.046f) {
-        ULONGLONG left = it->until - now;
-        float fade = left < kFadeMs ? static_cast<float>(left) / kFadeMs : 1.f;
-        auto alpha = [&](uint32_t rgba) { return (rgba & 0xFFFFFF00) | static_cast<uint32_t>((rgba & 0xFF) * fade); };
-        g_building.push_back({RECT_, 0.015f, y, 0.30f, 0.040f, alpha(0x0E1118E8), 0, {}});
-        g_building.push_back({RECT_, 0.015f, y, 0.004f, 0.040f, alpha(0xFF3E9AFF), 0, {}});
-        g_building.push_back({TEXT_, 0.026f, y + 0.009f, 0, 0.019f, alpha(0xF2F2F7FF), 0, it->text});
+    float y = 0.9f - 100 / 1440.f;
+    for (auto it = g_toasts.rbegin(); it != g_toasts.rend(); ++it, y -= 112 / 1440.f) {
+        const ULONGLONG left = it->until - now;
+        const auto alpha = static_cast<uint32_t>(left < kFadeMs ? left * 255 / kFadeMs : 255);
+        g_building.push_back({NOTICE_, 0, y, 0, 0, alpha, 0, it->text});
     }
 }
 
@@ -649,8 +712,18 @@ LH_API void drawImage(int texture, float x, float y, float w, float h, float opa
     g_building.push_back({IMAGE_, x, y, w, h, a, texture, {}});
 }
 
+LH_API luz::ui::Feed* luzUiFeedV1() {
+    static luz::ui::Feed journal;
+    return &journal;
+}
+
 LH_API void showNotification(const char* utf8) {
     if (!utf8 || !*utf8) return;
+    auto& journal = *luzUiFeedV1();
+    if (journal.managers || journal.menus) {
+        journal.post(L"LUZHOOK", wide(utf8).c_str(), luz::ui::Tone::Info, luz::ui::Icon::Mods);
+        return;
+    }
     std::lock_guard<std::mutex> lock(g_toastLock);
     if (g_toasts.size() >= 5) g_toasts.erase(g_toasts.begin());
     g_toasts.push_back({wide(utf8), GetTickCount64() + kToastMs});

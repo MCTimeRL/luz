@@ -1,4 +1,5 @@
 #include "ui/neon.h"
+#include "ui/visuals.h"
 
 #include <d2d1effects.h>
 
@@ -127,7 +128,7 @@ ComPtr<IDWriteTextLayout> layoutText(Gfx& g, const std::wstring& text, const Fon
         return nullptr;
     fmt->SetWordWrapping(font.wrap ? DWRITE_WORD_WRAPPING_WRAP : DWRITE_WORD_WRAPPING_NO_WRAP);
     const float maxW = font.maxWidth > 0 ? font.maxWidth : 8192.f;
-    if (font.maxWidth > 0 && !font.wrap) {
+    if (font.maxWidth > 0 && (!font.wrap || font.maxHeight > 0)) {
         ComPtr<IDWriteInlineObject> ellipsis;
         g.dw->CreateEllipsisTrimmingSign(fmt.Get(), &ellipsis);
         DWRITE_TRIMMING trim{DWRITE_TRIMMING_GRANULARITY_CHARACTER, 0, 0};
@@ -135,7 +136,7 @@ ComPtr<IDWriteTextLayout> layoutText(Gfx& g, const std::wstring& text, const Fon
     }
     ComPtr<IDWriteTextLayout> layout;
     if (FAILED(g.dw->CreateTextLayout(text.c_str(), static_cast<UINT32>(text.size()), fmt.Get(), maxW,
-                                      font.wrap ? font.size * 40 : font.size * 2, &layout)))
+                                      font.maxHeight > 0 ? font.maxHeight : font.wrap ? font.size * 40 : font.size * 2, &layout)))
         return nullptr;
     ComPtr<IDWriteTextLayout1> l1;
     if (SUCCEEDED(layout.As(&l1))) {
@@ -151,6 +152,116 @@ float textWidth(IDWriteTextLayout* layout, const Font& font) {
     DWRITE_TEXT_METRICS m{};
     if (!layout || FAILED(layout->GetMetrics(&m))) return 0;
     return std::max(0.f, m.widthIncludingTrailingWhitespace - font.spacing);
+}
+
+// A small print behind the wordmark and the live readout. Work in design coordinates so the
+// silhouettes and their fine details are rasterised at the actual display resolution.
+ComPtr<ID2D1Bitmap1> bakeHorizon(Gfx& g, float s, Sky sky, float wind) {
+    auto* dc = g.dc;
+    Saved saved(dc);
+    ComPtr<ID2D1SolidColorBrush> brush;
+    if (FAILED(dc->CreateSolidColorBrush(D2D1::ColorF(0), &brush))) return nullptr;
+    return drawInto(dc, 780 * s, 132 * s, [&] {
+        dc->SetTransform(D2D1::Matrix3x2F::Scale(s, s));
+        const auto night = D2D1::ColorF(0x17142C);
+        const auto sun = D2D1::Ellipse({398, 89}, 60, 60);
+        if (sky==Sky::Night || sky==Sky::Dusk) {
+            for (int i=0; i<36; ++i) {
+                const float r = (i%3==0 ? 1.4f : 0.8f);
+                brush->SetColor(D2D1::ColorF(0xE2EAFF,0.82f));
+                dc->FillEllipse(D2D1::Ellipse({240.f+(i*91)%322,9.f+(i*i*31)%64},r,r),brush.Get());
+            }
+        }
+        if (sky==Sky::Night) {
+            brush->SetColor(D2D1::ColorF(0xF5E9FF));
+            dc->FillEllipse(D2D1::Ellipse({396,48},26,26),brush.Get());
+            brush->SetColor(D2D1::ColorF(0x4C4389));
+            dc->FillEllipse(D2D1::Ellipse({407,41},22,22),brush.Get());
+        } else if (sky==Sky::Day) {
+            brush->SetColor(D2D1::ColorF(0xFFF0BC));
+            dc->FillEllipse(D2D1::Ellipse({394,49},29,29),brush.Get());
+            brush->SetColor(D2D1::ColorF(0xFFFFFF,0.5f));
+            for (int j=0; j<3; ++j)
+                dc->FillEllipse(D2D1::Ellipse({435.f+j*17,38.f+j%2*4},21,4),brush.Get());
+        } else {
+        // Stripes cut into the sun towards the water.
+        for (auto band : {D2D1::RectF(330, 28, 470, 66), D2D1::RectF(330, 68, 470, 78),
+                          D2D1::RectF(330, 81, 470, 89), D2D1::RectF(330, 93, 470, 99),
+                          D2D1::RectF(330, 104, 470, 109)}) {
+            float k = (band.top - 28) / 80;
+            brush->SetColor(D2D1::ColorF(1, 0.75f - k * 0.42f, 0.51f + k * 0.1f, 0.97f));
+            dc->PushAxisAlignedClip(band, D2D1_ANTIALIAS_MODE_ALIASED);
+            if (sky==Sky::Dawn) brush->SetColor(D2D1::ColorF(0xFFE0A6));
+            if (sky==Sky::Dusk) brush->SetColor(D2D1::ColorF(0xFF779B));
+            auto disc=sun;
+            if (sky==Sky::Dusk) disc.point.y+=38;
+            if (sky==Sky::Dawn) disc.point.y+=15;
+            dc->FillEllipse(disc, brush.Get());
+            dc->PopAxisAlignedClip();
+        }
+        }
+        // Two layers of towers, including the stepped crown and beacon.
+        dc->PushAxisAlignedClip({0, 0, 780, 115}, D2D1_ANTIALIAS_MODE_ALIASED);
+        for (int i = 0; i < 29; ++i) {
+            float x = 225.f + 11 * i, rise = static_cast<float>((i * 13 + 7) % 29);
+            float a = std::clamp(std::min(x - 225, 540 - x) / 80, 0.f, 1.f);
+            brush->SetColor(D2D1::ColorF(0x39234F, 0.62f * a));
+            dc->FillRectangle({x, 106 - rise * a, x + 12, 118}, brush.Get());
+        }
+        for (auto b : {D2D1::RectF(278, 99, 314, 126), D2D1::RectF(308, 89, 324, 127),
+                       D2D1::RectF(321, 110, 343, 126), D2D1::RectF(426, 96, 446, 125),
+                       D2D1::RectF(442, 73, 459, 125), D2D1::RectF(445, 66, 456, 75),
+                       D2D1::RectF(461, 84, 474, 127), D2D1::RectF(471, 106, 499, 125)}) {
+            brush->SetColor(night);
+            dc->FillRectangle(b, brush.Get());
+            brush->SetColor(D2D1::ColorF(0xFFAB91, sky==Sky::Day ? 0.18f : 0.72f));
+            for (float y = b.top + 4; y < 111; y += 9) dc->FillRectangle({b.left + 3, y, b.left + 7, y + 1.5f}, brush.Get());
+        }
+        brush->SetColor(night);
+        dc->DrawLine({451, 55}, {451, 70}, brush.Get(), 1.6f);
+        brush->SetColor(D2D1::ColorF(0xFF697F));
+        dc->FillEllipse(D2D1::Ellipse({451, 55}, 1.8f, 1.8f), brush.Get());
+
+        // Palm fronds follow quadratic arcs. Taper both the spine and the individual leaflets.
+        auto palm = [&](float x, float y, float scale, float lean) {
+            brush->SetColor(night);
+            auto stem = [&](float t) { return D2D1::Point2F(x + lean * t * (2 - t), y + (132 - y) * t); };
+            for (int j = 0; j < 20; ++j)
+                dc->DrawLine(stem(j / 20.f), stem((j + 1.1f) / 20), brush.Get(), (4 + 0.24f * j) * scale);
+            for (auto tip : {D2D1_POINT_2F{-55, 9}, {-37, -20}, {-27, 38}, {-10, 32},
+                             {17, -23}, {47, -8}, {55, 19}, {30, 42}, {9, 33}}) {
+                auto curve = [&](float t) {
+                    return D2D1::Point2F(x + scale * (tip.x * t + wind*t*t*4), y + scale * (tip.y * t - 63 * t * (1 - t) + wind*t*tip.x*0.055f));
+                };
+                for (int j = 0; j < 17; ++j) {
+                    const float t = j / 17.f;
+                    auto p = curve(t);
+                    dc->DrawLine(p, curve(t + 0.069f), brush.Get(), scale * (5 - 4 * t));
+                    float drop = (1 - t) * (j % 3 == 0 ? 14 : 11);
+                    dc->DrawLine(p, {p.x + tip.x * scale * 0.14f, p.y + scale * drop}, brush.Get(), scale * (3 - 2 * t));
+                }
+            }
+        };
+        palm(337, 48, 0.92f, 24);
+        palm(483, 72, 0.55f, -13);
+        dc->PopAxisAlignedClip();
+        // A strip of water with reflected light.
+        brush->SetColor(night);
+        if (sky==Sky::Day) brush->SetColor(D2D1::ColorF(0x188F9E));
+        if (sky==Sky::Dawn) brush->SetColor(D2D1::ColorF(0x6568A0));
+        // Let the bay taper into the header at both shores and fade towards the tabs.
+        for (int i = 0; i < 17; ++i) {
+            const float edge = 0.3f * i * i;
+            brush->SetOpacity(1.f - i / 17.f);
+            dc->FillRectangle({272 + edge, 115.f + i, 507 - edge, 116.f + i}, brush.Get());
+        }
+        brush->SetOpacity(1);
+        for (int i = 0; i < 4; ++i) {
+            const float dx = i % 2 ? -4.f : 3.f, w = 36.f - i * 6;
+            brush->SetColor(D2D1::ColorF(sky==Sky::Day || sky==Sky::Night ? 0xD4FFFC : 0xFF869D, 0.65f - 0.14f * i));
+            dc->DrawLine({398 + dx - w, 116.f + 4 * i}, {398 + dx + w, 116.f + 4 * i}, brush.Get(), 1.6f);
+        }
+    });
 }
 
 bool bakeText(Gfx& g, const std::wstring& text, const Font& font, const Glow& glow, Sign& out, int kernAt,

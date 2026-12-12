@@ -12,10 +12,17 @@
 namespace luz::ui {
 
 // What the painter gets to draw with. Valid only on the render thread, until the next onDeviceLost.
+struct Glass {
+    float x = 0, y = 0, w = 0, h = 0, radius = 0, strength = 0;
+};
+bool updateGlass(HWND hwnd, const Glass& bounds);
+void closeGlass();
+
 struct Gfx {
     ID2D1Factory1* d2d = nullptr;
     ID2D1DeviceContext* dc = nullptr;
     IDWriteFactory1* dw = nullptr;
+    Glass glass{};
 };
 
 class Painter {

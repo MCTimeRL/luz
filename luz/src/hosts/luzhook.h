@@ -28,6 +28,7 @@ struct Api {
     void (*logLine)(const char*);
     uint32_t (*getHookVersion)();
 
+    BOOL (*nativeExists)(uint64_t);
     void (*nativeInit)(uint64_t);
     void (*nativePush64)(uint64_t);
     uint64_t* (*nativeCall)();
@@ -40,6 +41,9 @@ struct Api {
 // The exports of the LuzHook.dll in this process. Null when it isn't loaded or lacks an export; the missing export's
 // name goes into MISSING then.
 const Api* bind(const char** missing);
+
+// Sample the clock on the script fiber only.
+void updateClock(const Api& api, bool manager);
 
 // "LuzHook.dll": the file Luz lists as its host, locked. It is in mods\, the plugins in mods\Luz\.
 constexpr const wchar_t* kHostFile = L"LuzHook.dll";

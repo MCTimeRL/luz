@@ -82,6 +82,7 @@ bool readManifest(const std::wstring& path, Manifest& out, std::string* err) {
         return false;
     }
     out.info.name = j.str("name");
+    out.logo = j.str("logo");
     out.info.author = j.str("author");
     out.info.version = j.str("version");
     out.info.description = j.str("description");

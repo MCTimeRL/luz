@@ -30,7 +30,7 @@ struct Result {
     uint64_t cells[10];
 };
 
-constexpr uint32_t kText = 0xE8EAF2FF, kDim = 0x9AA0B4FF, kAccent = 0xFF3E9AFF, kOk = 0x2EE6D6FF, kErr = 0xFF6B6BFF;
+constexpr uint32_t kText = 0xFFF6FAFF, kDim = 0xD2CFE8FF, kAccent = 0xFF86B8FF, kOk = 0x69E7CDFF, kErr = 0xFF918DFF;
 
 bool g_open;
 std::string g_input;
@@ -642,7 +642,7 @@ void run(const std::string& line) {
 constexpr float kH = 0.46f, kLine = 0.0215f, kTs = 0.0165f;
 
 void draw() {
-    drawRect(0, 0, 1, kH, 0x0B0E14F0);
+    drawRect(0, 0, 1, kH, 0x171427EC);
     drawRect(0, kH, 1, 0.003f, kAccent);
     drawText("LUZHOOK CONSOLE", 0.01f, 0.008f, 0.016f, kAccent, 0);
     drawText("help lists the commands   Tab completes   Up/Down history   PgUp/PgDn scroll   ` or Esc closes",
@@ -654,7 +654,7 @@ void draw() {
     for (int i = first; i < last; i++, y += kLine) drawText(g_lines[i].text.c_str(), 0.01f, y, kTs, g_lines[i].rgba, 0);
 
     float iy = kH - 0.036f;
-    drawRect(0, iy - 0.004f, 1, 0.034f, 0x05070BFF);
+    drawRect(0, iy - 0.004f, 1, 0.034f, 0x100F21F7);
     std::string shown = "> " + g_input.substr(0, g_cursor) + "|" + g_input.substr(g_cursor);
     drawText(shown.c_str(), 0.01f, iy, 0.018f, kText, 0);
 
@@ -666,7 +666,7 @@ void draw() {
         }
     float sy = kH + 0.006f;
     for (auto* n : g_suggest) {
-        drawRect(0, sy, 0.62f, kLine + 0.004f, 0x0B0E14F0);
+        drawRect(0, sy, 0.62f, kLine + 0.004f, 0x171427EC);
         std::string s = signature(n);
         drawText(s.c_str(), 0.01f, sy + 0.002f, kTs, n == g_suggest.front() ? kText : kDim, 0);
         sy += kLine + 0.004f;

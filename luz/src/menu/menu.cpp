@@ -15,7 +15,7 @@ namespace {
 
 using namespace luz::ui;
 
-constexpr const wchar_t* kVersion = L"0.3";
+constexpr const wchar_t* kVersion = L"1.0.0";
 
 // LuzMenu's words in German. Anything not here stays English.
 const std::map<std::wstring, std::wstring>& german() {
@@ -35,6 +35,44 @@ const std::map<std::wstring, std::wstring>& german() {
         {L"Live from the game. 5 pins it full: run, swim and climb without tiring.",
          L"Live aus dem Spiel. 5 heftet sie voll an: Rennen, Schwimmen und Klettern ohne Erschöpfung."},
         {L"Vitals", L"Vitalwerte"},
+        {L"Shown while LuzMenu is closed", L"Gezeigt, wenn LuzMenu zu ist"},
+        {L"Speedometer", L"Tacho"},
+        {L"Health and stamina", L"Gesundheit und Ausdauer"},
+        {L"Two live bars with the current values.", L"Zeigt beide Werte live mit farbigen Balken."},
+        {L"Speedometer style", L"Tachostil"},
+        {L"Choose a circular dial or a compact digital display.", L"Rundtacho oder kompakte Digitalanzeige."},
+        {L"Dial", L"Rundtacho"}, {L"Compact", L"Kompakt"},
+        {L"Only in vehicles", L"Nur im Fahrzeug"},
+        {L"Hide the speedometer on foot.", L"Blendet den Tacho zu Fu\u00df aus."},
+        {L"How fast you go, on foot and in a vehicle, measured from your position.",
+         L"Wie schnell du bist, zu Fuß und im Fahrzeug, gemessen an deiner Position."},
+        {L"Position", L"Koordinaten"},
+        {L"Where you are: X, Y, height and the direction you face.", L"Wo du bist: X, Y, Höhe und deine Blickrichtung."},
+        {L"Frame rate", L"Bildrate (FPS)"},
+        {L"The game's frames a second, counted from its own frame counter.",
+         L"Die Bilder pro Sekunde des Spiels, gezählt an seinem eigenen Bildzähler."},
+        {L"Wanted timer", L"Fahndungs-Timer"},
+        {L"While you are wanted: your stars and how long the chase has lasted; after it, how long it took.",
+         L"Solange du gesucht wirst: deine Sterne und wie lange die Jagd schon dauert; danach, wie lange sie ging."},
+        {L"Pinned values", L"Angeheftete Werte"},
+        {L"What LuzMenu holds for you now: every pinned value with its number.",
+         L"Was LuzMenu gerade für dich festhält: jeder angeheftete Wert mit seiner Zahl."},
+        {L"Look", L"Darstellung"},
+        {L"Speed unit", L"Tempo in"},
+        {L"Kilometres or miles an hour.", L"Kilometer oder Meilen pro Stunde."},
+        {L"Where", L"Position"},
+        {L"Where on the right edge the HUD sits.", L"Wo am rechten Rand das HUD sitzt."},
+        {L"Top", L"Oben"},
+        {L"Middle", L"Mitte"},
+        {L"Bottom", L"Unten"},
+        {L"Size", L"Größe"},
+        {L"How big the HUD is drawn.", L"Wie groß das HUD gezeichnet wird."},
+        {L"Small", L"Klein"},
+        {L"Normal", L"Normal"},
+        {L"Large", L"Groß"},
+        {L"WANTED", L"GESUCHT"},
+        {L"ESCAPED", L"ENTKOMMEN"},
+        {L"PINNED", L"ANGEHEFTET"},
         {L"not active", L"nicht aktiv"},
         {L"The game keeps no vitals for you now", L"Das Spiel führt gerade keine Vitalwerte für dich"},
         {L"The six values the game keeps for you besides your health, each live and each pinnable.",
@@ -126,19 +164,19 @@ const std::map<std::wstring, std::wstring>& german() {
         {L"NONE", L"KEINE"},
         {L"PRESS A KEY", L"TASTE DRÜCKEN"},
         {L"Press the key to use. Esc keeps the one it has.", L"Drück die neue Taste. Esc behält die alte."},
-        {L"Type the value, 5 or Enter takes it, Esc drops it.", L"Tipp den Wert, 5 oder Enter übernimmt, Esc verwirft."},
+        {L"Type the value, 5 or Enter takes it, Esc drops it.", L"Wert eingeben. 5 oder Enter bestätigt, Esc bricht ab."},
         {L"Not a number", L"Keine Zahl"},
         {L"Action", L"Aktion"},
         {L"Live from the game", L"Live aus dem Spiel"},
         {L"Pinned: the game can't change it", L"Angeheftet: Das Spiel kann den Wert nicht ändern"},
         {L"Pinned", L"Angeheftet"},
         {L"Unpinned", L"Gelöst"},
-        {L"Only pinning works here: 5", L"Hier geht nur Anheften: 5"},
+        {L"Only pinning works here: 5", L"Hier kannst du den Wert nur mit 5 anheften."},
         {L"The game gives no stamina to read; 5 still pins it full",
-         L"Das Spiel gibt die Ausdauer nicht zu lesen; 5 heftet sie trotzdem voll an"},
-        {L"The game gives no value to read here", L"Das Spiel gibt hier keinen Wert zu lesen"},
+         L"Ausdauer unbekannt. Mit 5 auf 100 % anheften."},
+        {L"The game gives no value to read here", L"Der Wert ist gerade nicht verfügbar."},
         {L"Waits until you are in the game", L"Wartet, bis du im Spiel bist"},
-        {L"This LuzHook gives LuzMenu no natives", L"Dieser LuzHook gibt LuzMenu keine Natives"},
+        {L"This LuzHook gives LuzMenu no natives", L"LuzHook stellt keine Natives bereit."},
         {L"NO NATIVES", L"KEINE NATIVES"},
         {L"WAITING FOR THE GAME", L"WARTET AUF DAS SPIEL"},
         {L"Healed", L"Geheilt"},
@@ -223,7 +261,7 @@ void MenuScreen::buildTabs() {
     };
 
     // The vitals' page.
-    Tab vitals{L"Vitals", L'\xE95E', {}};
+    Tab vitals{L"Vitals", Icon::Health, {}};
     {
         static const wchar_t* names[6] = {L"Vital 1", L"Vital 2", L"Vital 3", L"Vital 4", L"Vital 5", L"Vital 6"};
         for (int i = 0; i < 6; i++)
@@ -232,7 +270,7 @@ void MenuScreen::buildTabs() {
     }
     pages_ = {vitals};
 
-    Tab player{L"Player", L'\xE77B', {}};
+    Tab player{L"Player", Icon::Player, {}};
     auto& p = player.rows;
     p.push_back(header(L"Condition"));
     p.push_back(live(Kind::Live, kHealth, L"Health",
@@ -296,7 +334,38 @@ void MenuScreen::buildTabs() {
                        L"Counts in your story save"));
     p.push_back(row(Kind::Reset, L"Reset this tab", L"Everything on this tab back to the game's own values, and nothing pinned."));
 
-    Tab settings{L"Settings", L'\xE713', {}};
+    Tab hud{L"HUD", Icon::Hud, {}};
+    auto& u = hud.rows;
+    auto hudToggle = [&](const char* key, const wchar_t* label, const wchar_t* help) {
+        Row r = row(Kind::Toggle, label, help);
+        r.setting = std::string("hud.") + key;
+        u.push_back(r);
+    };
+    auto hudChoice = [&](const char* key, const wchar_t* label, const wchar_t* help, std::vector<std::wstring> options,
+                         std::vector<std::string> values) {
+        Row r = row(Kind::Choice, label, help);
+        r.setting = std::string("hud.") + key;
+        r.options = std::move(options);
+        r.values = std::move(values);
+        u.push_back(r);
+    };
+    u.push_back(header(L"Shown while LuzMenu is closed"));
+    hudToggle("speed", L"Speedometer", L"How fast you go, on foot and in a vehicle, measured from your position.");
+    hudToggle("coords", L"Position", L"Where you are: X, Y, height and the direction you face.");
+    hudToggle("fps", L"Frame rate", L"The game's frames a second, counted from its own frame counter.");
+    hudToggle("wanted", L"Wanted timer", L"While you are wanted: your stars and how long the chase has lasted; after it, how long it took.");
+    hudToggle("pins", L"Pinned values", L"What LuzMenu holds for you now: every pinned value with its number.");
+    hudToggle("vitals", L"Health and stamina", L"Two live bars with the current values.");
+    u.push_back(header(L"Look"));
+    hudChoice("dial", L"Speedometer style", L"Choose a circular dial or a compact digital display.",
+              {L"Dial", L"Compact"}, {"dial", "compact"});
+    hudToggle("vehiclesOnly", L"Only in vehicles", L"Hide the speedometer on foot.");
+    hudChoice("unit", L"Speed unit", L"Kilometres or miles an hour.", {L"km/h", L"mph"}, {"kmh", "mph"});
+    hudChoice("place", L"Where", L"Where on the right edge the HUD sits.", {L"Top", L"Middle", L"Bottom"},
+              {"top", "middle", "bottom"});
+    hudChoice("size", L"Size", L"How big the HUD is drawn.", {L"Small", L"Normal", L"Large"}, {"small", "normal", "large"});
+
+    Tab settings{L"Settings", Icon::Settings, {}};
     auto& s = settings.rows;
     s.push_back(header(L"General"));
     {
@@ -317,7 +386,7 @@ void MenuScreen::buildTabs() {
         r.setting = "keys.open";
         s.push_back(r);
     }
-    tabs_ = {player, settings};
+    tabs_ = {player, hud, settings};
 }
 
 void MenuScreen::loadIni(bool atStart) {
@@ -328,6 +397,28 @@ void MenuScreen::loadIni(bool atStart) {
     restore_ = iniGet(ini_, "luzmenu.restore", "1") != "0";
     int open = vkFromName(iniGet(ini_, "keys.open", "F2"));
     openVk_ = open ? open : VK_F2;
+    auto pick = [&](const char* key, std::initializer_list<const char*> values, int def) {
+        const std::string v = iniGet(ini_, key, "");
+        int i = 0;
+        for (const char* x : values) {
+            if (v == x) return i;
+            i++;
+        }
+        return def;
+    };
+    hud_.speed = iniGet(ini_, "hud.speed", "0") == "1";
+    hud_.coords = iniGet(ini_, "hud.coords", "0") == "1";
+    hud_.fps = iniGet(ini_, "hud.fps", "0") == "1";
+    hud_.wanted = iniGet(ini_, "hud.wanted", "0") == "1";
+    hud_.pins = iniGet(ini_, "hud.pins", "0") == "1";
+    hud_.vitals = iniGet(ini_, "hud.vitals", "0") == "1";
+    hud_.vehiclesOnly = iniGet(ini_, "hud.vehiclesOnly", "0") == "1";
+    hud_.dial = pick("hud.dial", {"dial", "compact"}, 0);
+    hud_.unit = pick("hud.unit", {"kmh", "mph"}, 0);
+    hud_.place = pick("hud.place", {"top", "middle", "bottom"}, 0);
+    hud_.size = pick("hud.size", {"small", "normal", "large"}, 1);
+    hudAny_ = hudOn();
+    if (hudAny_) wake();
     const bool fresh = atStart && !restore_;
     for (int f = 0; f < kFeatureCount; f++) {
         const Range& r = kFeatureRange[f];
@@ -371,7 +462,7 @@ std::wstring MenuScreen::tr(const std::wstring& en) const {
 void MenuScreen::writeIni(const std::string& key, const std::string& v) {
     if (!iniSet(ini_, key, v)) {
         status_ = tr(L"Could not write LuzMenu.ini");
-        statusColor_ = red();
+        statusTone_ = Tone::Error;
     }
     noteOwnWrite();
 }
@@ -398,13 +489,19 @@ void MenuScreen::setLive(int l, int v, double t) {
 void MenuScreen::setSetting(const Row& r, const std::string& v) {
     if (!iniSet(ini_, r.setting, v)) {
         status_ = tr(L"Could not write LuzMenu.ini");
-        statusColor_ = red();
+        statusTone_ = Tone::Error;
         return;
     }
     noteOwnWrite();
     loadIni(false);
     status_ = tr(L"Applied");
-    statusColor_ = green();
+    statusTone_ = Tone::Success;
+    if (r.setting.starts_with("hud.")) {
+        const auto label = tr(r.label);
+        const int n = rowValue(r, 0);
+        const auto value = r.kind == Kind::Toggle ? tr(n ? L"On" : L"Off") : tr(r.options[n]);
+        feed().post(label.c_str(), value.c_str(), statusTone_, Icon::Hud, false);
+    }
 }
 
 Range MenuScreen::rangeOf(const Row& r) const {
@@ -422,6 +519,17 @@ int MenuScreen::rowValue(const Row& r, double t) const {
         return p != kUnpinned ? p : liveValue(snap_, r.live);
     }
     if (r.setting == "luzmenu.restore") return restore_ ? 1 : 0;
+    if (r.setting == "hud.speed") return hud_.speed;
+    if (r.setting == "hud.coords") return hud_.coords;
+    if (r.setting == "hud.fps") return hud_.fps;
+    if (r.setting == "hud.wanted") return hud_.wanted;
+    if (r.setting == "hud.pins") return hud_.pins;
+    if (r.setting == "hud.vitals") return hud_.vitals;
+    if (r.setting == "hud.vehiclesOnly") return hud_.vehiclesOnly;
+    if (r.setting == "hud.dial") return hud_.dial;
+    if (r.setting == "hud.unit") return hud_.unit;
+    if (r.setting == "hud.place") return hud_.place;
+    if (r.setting == "hud.size") return hud_.size;
     if (r.setting == "luzmenu.language") {
         for (int i = 0; i < 3; i++)
             if (langSetting_ == kLangValues[i]) return i;
@@ -484,10 +592,11 @@ void MenuScreen::moveSel(int dir) {
     }
 }
 
-void MenuScreen::say(const std::wstring& text, D2D1_COLOR_F color, double t) {
+void MenuScreen::say(const std::wstring& text, Tone tone, double t) {
     status_ = text;
-    statusColor_ = color;
+    statusTone_ = tone;
     statusAt_ = t;
+    if (tone==Tone::Pin) feed().post(L"LUZMENU",text.c_str(),tone,Icon::Pin,false);
 }
 
 bool MenuScreen::typeable(const Row& r) const {
@@ -508,23 +617,24 @@ void MenuScreen::change(Row& r, int dir, double t) {
         const int n = static_cast<int>(r.options.size());
         const int v = ((rowValue(r, t) + dir) % n + n) % n;
         if (r.feature >= 0) setFeature(r.feature, v);
-        else setSetting(r, kLangValues[v]);
+        else setSetting(r, r.values.empty() ? kLangValues[v] : r.values[v]);
         break;
     }
     case Kind::Slider:
     case Kind::Stars:
     case Kind::Live: {
         if (r.kind == Kind::Live && !r.settable) {
-            say(tr(L"Only pinning works here: 5"), white(0.7f), t);
+            say(tr(L"Only pinning works here: 5"), Tone::Info, t);
             return;
         }
         const int now = rowValue(r, t);
         if (now < 0) {
-            say(tr(L"The game gives no value to read here"), amber(), t);
+            say(tr(L"The game gives no value to read here"), Tone::Warning, t);
             return;
         }
         const int v = nudge(rangeOf(r), now, dir, nudges_);
         if (v == now) return;
+        status_.clear();
         if (r.feature >= 0) setFeature(r.feature, v);
         else setLive(r.live, v, t);
         break;
@@ -558,17 +668,17 @@ void MenuScreen::select(Row& r, double t) {
     case Kind::Live: {
         if (shared_->pinned[r.live] != kUnpinned) {
             pin(r.live, kUnpinned);
-            say(tr(L"Unpinned"), white(0.7f), t);
+            say(tr(L"Unpinned"), Tone::Info, t);
             break;
         }
         int v = r.settable ? rowValue(r, t) : kLiveRange[r.live].hi;
         if (v < 0) v = kLiveRange[r.live].game;  // not readable: pinned at the game's full value
         if (r.live == kHealth && v < 1) {
-            say(tr(L"The game gives no value to read here"), amber(), t);
+            say(tr(L"The game gives no value to read here"), Tone::Warning, t);
             break;
         }
         pin(r.live, v);
-        say(tr(L"Pinned") + L"  ·  " + valueText(r, v), rgba(kPink), t);
+        say(tr(L"Pinned") + L"  ·  " + valueText(r, v), Tone::Pin, t);
         break;
     }
     case Kind::Action:
@@ -580,12 +690,12 @@ void MenuScreen::select(Row& r, double t) {
             if (shared_->want[f] != kFeatureRange[f].game) setFeature(f, kFeatureRange[f].game);
         for (int l = 0; l < kLiveCount; l++)
             if (shared_->pinned[l] != kUnpinned) pin(l, kUnpinned);
-        say(tr(L"Everything on this tab is back to the game's"), green(), t);
+        say(tr(L"Everything on this tab is back to the game's"), Tone::Success, t);
         break;
     case Kind::KeyBind: capturing_ = true; break;
     case Kind::Page:
         if (r.page == 0 && !vitalsKnown()) {
-            say(tr(L"The game keeps no vitals for you now"), amber(), t);
+            say(tr(L"The game keeps no vitals for you now"), Tone::Warning, t);
             break;
         }
         pageSel_ = sel_;
@@ -609,7 +719,7 @@ void MenuScreen::toDefault(Row& r, double t) {
         setFeature(r.feature, game);
     } else if (r.live >= 0 && shared_->pinned[r.live] != kUnpinned) {
         pin(r.live, kUnpinned);
-        say(tr(L"Unpinned"), white(0.7f), t);
+        say(tr(L"Unpinned"), Tone::Info, t);
     }
 }
 
@@ -617,9 +727,10 @@ void MenuScreen::commitTyped(Row& r, double t) {
     typing_ = false;
     int v = 0;
     if (!parseTyped(typed_, rangeOf(r), v)) {
-        say(tr(L"Not a number"), red(), t);
+        say(tr(L"Not a number"), Tone::Error, t);
         return;
     }
+    status_.clear();
     if (r.feature >= 0) setFeature(r.feature, v);
     else if (r.live >= 0) setLive(r.live, v, t);
 }
@@ -701,9 +812,19 @@ void MenuScreen::onKey(Key k, int vk, double t) {
     }
 }
 
-bool MenuScreen::active() { return want_ || amount_ > 0 || last_ < toastAt_ + 3.2; }
+bool MenuScreen::active() { return want_ || amount_ > 0 || notices_.active() || hudAny_ || hudShown_ > 0; }
 
 void MenuScreen::tick(double t) {
+    notices_.start(false);
+    if (t>=nextLook_) {
+        const auto file = dir_ + L"\\settings\\Luz.ini";
+        const auto stamp = writeTime(file);
+        if (lookTime_ != stamp) {
+            kit_.look.load(file);
+            lookTime_ = stamp;
+        }
+        nextLook_ = t + 0.5;
+    }
     if (want_ && !isOpen_) {
         isOpen_ = true;
         openedAt_ = t;
@@ -722,22 +843,25 @@ void MenuScreen::tick(double t) {
     } else if (isOpen_ && cardLock_.lost()) {
         want_ = false;  // Luz opened: one card at a time
     }
+    if (t - statusAt_ > 3.2 && statusTone_ == Tone::Pin) status_.clear();
     watchIni(t);
     snap_ = shared_->snapshot();
+    trackWanted(t);
     for (Result& r : shared_->takeResults()) {
         std::wstring text = tr(wide(r.what));
-        if (r.after != r.before) {
-            cashBefore_ = r.before;
-            cashAfter_ = r.after;
-            text += L"  ·  " + dollars(r.before, lang_ == "de") + L"  →  " + dollars(r.after, lang_ == "de");
+        const bool heal = r.what=="Healed";
+        const bool cash = r.what.find("cash")!=std::string::npos || r.what=="Cash added";
+        if (r.after!=r.before) {
+            if (heal) text += L"  ·  " + std::to_wstring(r.before) + L" → " + std::to_wstring(r.after);
+            else {
+                cashBefore_=r.before;
+                cashAfter_=r.after;
+                text += L"  ·  " + dollars(r.before,lang_=="de") + L" → " + dollars(r.after,lang_=="de");
+            }
         }
-        if (want_) {
-            say(text, r.ok ? green() : red(), t);
-        } else {
-            toastTitle_ = L"LUZMENU";
-            toastSub_ = text;
-            toastAt_ = t;
-        }
+        const auto tone = r.ok ? Tone::Success : Tone::Error;
+        if (want_) say(text,tone,t);
+        feed().post(L"LUZMENU",text.c_str(),tone,heal?Icon::Health:cash?Icon::Cash:Icon::Player,!want_);
     }
     if (pending_) {
         pending_ = false;
@@ -748,6 +872,7 @@ void MenuScreen::tick(double t) {
         }
         for (auto& [k, vk] : keys) onKey(k, vk, t);
     }
+    notices_.tick(t,want_,kit_.look);
     // A held key repeats.
     const int held = held_;
     if (held != heldSeen_) {
@@ -765,10 +890,13 @@ void MenuScreen::tick(double t) {
 void MenuScreen::paint(Gfx& g, float w, float h, double t) {
     const double dt = std::min(0.1, std::max(0.0, t - last_));
     last_ = t;
-    amount_ = clamp01(amount_ + (want_ ? dt / 0.28 : -dt / 0.2));
+    amount_ = kit_.look.animate ? clamp01(amount_ + (want_ ? dt / 0.28 : -dt / 0.2)) : (want_ ? 1.f : 0.f);
     kit_.prepare(g, h);
-    if (amount_ > 0) paintCard(g, w, h, t, dt);
-    kit_.toast(g, w, t - toastAt_, toastTitle_, toastSub_, amount_);
+    const bool hudVisible=hudOn() && snap_.inWorld && feed().card!=1;
+    hudShown_ = kit_.look.animate ? clamp01(hudShown_ + (hudVisible ? dt / 0.3 : -dt / 0.3)) : (hudVisible ? 1.f : 0.f);
+    if (hudShown_ > 0 && amount_ < 1) paintHud(g, w, h, t, hudShown_ * (1 - amount_));
+    if (amount_ > 0) paintCard(g, w, h, t, kit_.look.motion() ? dt : 5.0);
+    notices_.paint(kit_,g,w,t,amount_);
 }
 
 void MenuScreen::bar(Gfx& g, float x, float cy, float w, float h, float v, D2D1_COLOR_F fill, D2D1_COLOR_F track) {
@@ -782,13 +910,12 @@ void MenuScreen::bar(Gfx& g, float x, float cy, float w, float h, float v, D2D1_
 
 // Five stars ending at RIGHT, LIT of them lit; MARK: a fine tick after that many (the game's own), -1 none.
 void MenuScreen::stars(Gfx& g, float right, float cy, int lit, float size, float alpha, bool onLight, int mark) {
-    const Font f = font(kIcons, size);
     const float step = size * 1.18f;
     for (int i = 0; i < 5; i++) {
         const float x = right - (5 - i) * step + (step - size) / 2;
         const bool on = i < lit;
-        D2D1_COLOR_F c = on ? rgba(kPink, alpha) : onLight ? ink(0.22f * alpha) : white(0.22f * alpha);
-        kit_.textMid(g, on ? L"\xE735" : L"\xE734", f, x, cy, c);
+        D2D1_COLOR_F c = on ? withA(onLight ? accent(true) : amber(), alpha) : onLight ? ink(0.4f * alpha) : white(0.43f * alpha);
+        kit_.icon(g,Icon::Star,x+size/2,cy,size,c,on);
     }
     if (mark >= 0 && mark < 5) {
         const float x = right - (5 - mark) * step - step * 0.05f, s = kit_.scale();
@@ -801,74 +928,41 @@ void MenuScreen::stars(Gfx& g, float right, float cy, int lit, float size, float
 // The pin of a pinned value, its right end at RIGHT.
 void MenuScreen::pinMark(Gfx& g, float right, float cy, bool hl) {
     const float s = kit_.scale();
-    kit_.textMid(g, L"\xE840", font(kIcons, 22 * s), right, cy, hl ? rgba(kPink) : rgba(255, 120, 190, 1), 2);
+    kit_.icon(g,Icon::Pin,right-11*s,cy,22*s,accent(hl));
 }
 
 void MenuScreen::paintStatus(Gfx& g, const Card& c) {
-    const float s = c.s, cy = c.y + 84 * s;
-    const Font smallF = font(L"Bahnschrift", 21 * s, DWRITE_FONT_WEIGHT_SEMI_LIGHT, DWRITE_FONT_STRETCH_NORMAL, 3 * s);
+    const float s = c.s, right = c.x1;
+    const auto f = heading(24, s);
     if (!snap_.hasNatives || !snap_.inWorld) {
-        kit_.textMid(g, tr(snap_.hasNatives ? L"WAITING FOR THE GAME" : L"NO NATIVES"), smallF, c.x1, cy, white(0.55f), 2);
+        kit_.textMid(g, tr(snap_.hasNatives ? L"WAITING FOR THE GAME" : L"NO NATIVES"), f, right, c.y + 68 * s,
+                     snap_.hasNatives ? amber() : toneColor(Tone::Error), 2);
         return;
     }
-    float x = c.x1;
-    const Font cashF = font(L"Bahnschrift", 23 * s, DWRITE_FONT_WEIGHT_SEMI_LIGHT, DWRITE_FONT_STRETCH_NORMAL, 0.5f * s);
-    const std::wstring cash = snap_.cashKnown ? dollars(snap_.cash, lang_ == "de") : L"";
-    kit_.textMid(g, cash, cashF, x, cy, white(0.85f), 2);
-    x -= kit_.size(g, cash, cashF).width + 22 * s;
-    stars(g, x, cy, snap_.wanted, 17 * s, 1, false);
-    x -= 5 * 17 * s * 1.18f + 22 * s;
-    const float hw = 74 * s;
-    bar(g, x - hw, cy, hw, 7 * s, snap_.healthMax > 0 ? snap_.health / snap_.healthMax : 0, rgba(kPink), white(0.16f));
-    x -= hw + 16 * s;
+    const float top = c.y + 49 * s, bottom = c.y + 86 * s;
     const wchar_t* who = snap_.character == 1 ? L"JASON" : snap_.character == 2 ? L"LUCIA" : L"";
-    kit_.textMid(g, who, smallF, x, cy, white(0.55f), 2);
+    kit_.textMid(g, who, f, right - 122 * s, top, white(), 2);
+    bar(g, right - 106 * s, top, 106 * s, 9 * s, snap_.healthMax > 0 ? snap_.health / snap_.healthMax : 0,
+        green(), white(0.19f));
+    stars(g, right, bottom, snap_.wanted, 18 * s, 1, false);
+    if (snap_.cashKnown) {
+        const auto cash = dollars(snap_.cash, lang_ == "de");
+        auto cashF = heading(24, s);
+        if (kit_.size(g, cash, cashF).width > 128 * s) cashF = heading(19, s);
+        kit_.textMid(g, cash, cashF, right - 122 * s, bottom, white(), 2);
+    }
 }
 
 void MenuScreen::paintTabs(Gfx& g, const Card& c, double t) {
-    const float s = c.s, cy = c.y + kTitleY * s;
-    const Font nameF = heading(34, s), iconF = font(kIcons, 26 * s);
-    struct Pos {
-        float x, w, iconW;
-    };
-    std::vector<Pos> pos;
-    float x = 0;
-    for (const Tab& tb : tabs_) {
-        const std::wstring icon(1, tb.icon);
-        const float iw = kit_.size(g, icon, iconF).width;
-        const float w = iw + 12 * s + kit_.size(g, upper(tr(tb.name)), nameF).width;
-        pos.push_back({x, w, iw});
-        x += w + 34 * s;
-    }
-    // The chips 7 and 9 at the right; the tabs scroll so the active one stays in the room left of them.
-    const float cw = kit_.chip(g, L"9", c.x1, cy, kChipCard, t);
-    const float chipsW = cw + 8 * s + kit_.chip(g, L"7", c.x1 - cw - 8 * s, cy, kChipCard, t) + 24 * s;
-    const float room = c.x1 - c.x0 - chipsW;
-    const Pos& a = pos[tab_];
-    float want = std::clamp(tabScroll_, a.x + a.w - room, a.x);
-    want = std::max(0.f, want);
-    tabScroll_ = want;  // set at once: the page slides in as it is
-    g.dc->PushAxisAlignedClip(D2D1::RectF(c.x0 - 2 * s, cy - 34 * s, c.x0 + room, cy + 34 * s), D2D1_ANTIALIAS_MODE_ALIASED);
-    for (size_t i = 0; i < tabs_.size(); i++) {
-        const float tx = c.x0 + pos[i].x - tabScroll_;
-        const bool on = static_cast<int>(i) == tab_;
-        const D2D1_COLOR_F col = on ? white() : white(0.32f);
-        kit_.textMid(g, std::wstring(1, tabs_[i].icon), iconF, tx, cy, on ? rgba(kPink) : col);
-        kit_.textMid(g, upper(tr(tabs_[i].name)), nameF, tx + pos[i].iconW + 12 * s, cy, col);
-        if (on) {
-            kit_.underline()->SetStartPoint({tx, 0});
-            kit_.underline()->SetEndPoint({tx + pos[i].w * 1.6f, 0});
-            g.dc->FillRoundedRectangle(
-                D2D1::RoundedRect(D2D1::RectF(tx, cy + 22 * s, tx + pos[i].w, cy + 25.5f * s), 2 * s, 2 * s),
-                kit_.underline());
-        }
-    }
-    g.dc->PopAxisAlignedClip();
+    std::vector<TabLabel> labels;
+    for (const auto& tab : tabs_) labels.push_back({upper(tr(tab.name)), tab.icon});
+    kit_.tabs(g, c, labels, tab_, t);
 }
 
 void MenuScreen::paintPreview(Gfx& g, const Card& c, const Row& r, double t) {
-    const float s = c.s, cy = kit_.listBottom(c) + 41 * s, x1 = c.x1;
-    const Font f = font(kUi, 21 * s, DWRITE_FONT_WEIGHT_SEMI_BOLD);
+    const float s = c.s, cy = kit_.listBottom(c) + 38 * s, x1 = c.x1;
+    Font f = font(kUi, 21 * s, DWRITE_FONT_WEIGHT_SEMI_BOLD);
+    f.maxWidth = 332 * s;
     const bool de = lang_ == "de";
     switch (r.kind) {
     case Kind::Stars:
@@ -876,7 +970,7 @@ void MenuScreen::paintPreview(Gfx& g, const Card& c, const Row& r, double t) {
         break;
     case Kind::Slider: {  // the game's value beside yours
         const Range rg = rangeOf(r);
-        kit_.textMid(g, tr(L"Game") + L"  " + formatValue(rg.game, rg.unit, de), f, x1, cy, white(0.55f), 2);
+        kit_.textMid(g, tr(L"Game") + L"  " + formatValue(rg.game, rg.unit, de), f, x1, cy, muted(), 2);
         break;
     }
     case Kind::Live: {  // the game's own value now, whatever the row shows
@@ -885,7 +979,7 @@ void MenuScreen::paintPreview(Gfx& g, const Card& c, const Row& r, double t) {
         const Range rg = liveRange(snap_, r.live);
         const float bw = 150 * s;
         bar(g, x1 - bw, cy, bw, 8 * s, static_cast<float>(v - rg.lo) / std::max(1, rg.hi - rg.lo), rgba(kPink), white(0.16f));
-        kit_.textMid(g, tr(L"Game") + L"  " + valueText(r, v), f, x1 - bw - 16 * s, cy, white(0.55f), 2);
+        kit_.textMid(g, tr(L"Game") + L"  " + valueText(r, v), f, x1 - bw - 16 * s, cy, muted(), 2);
         break;
     }
     case Kind::Action:
@@ -906,11 +1000,8 @@ void MenuScreen::paintPreview(Gfx& g, const Card& c, const Row& r, double t) {
 }
 
 void MenuScreen::paintCard(Gfx& g, float w, float h, double t, double dt) {
-    const Card c = kit_.beginCard(g, w, h, amount_, t - openedAt_);
+    const Card c = kit_.beginCard(g, w, h, amount_, t - openedAt_, tr(L"MENU"));
     const float s = c.s, x0 = c.x0, x1 = c.x1;
-    // "MENU" beside the sign, lit with it.
-    kit_.text(g, tr(L"MENU"), font(L"Bahnschrift", 22 * s, DWRITE_FONT_WEIGHT_SEMI_BOLD, DWRITE_FONT_STRETCH_CONDENSED, 5 * s),
-              c.x + 196 * s, c.y + 71 * s, rgba(255, 150, 200, 0.85f * ignite(c.since - 0.3)));
     paintStatus(g, c);
 
     kit_.beginPage(g, c, t - pageAt_, pageDir_);
@@ -937,20 +1028,19 @@ void MenuScreen::paintCard(Gfx& g, float w, float h, double t, double dt) {
     kit_.beginList(g, c, list_, sel >= 0 ? top + ys[sel] - scroll : 0, sel >= 0 ? rh(sel) : 0, dt);
     auto onLightAt = [&](float y, float h2) { return kit_.onLight(list_, sel >= 0, y, h2); };
 
-    const Font labelF = font(kUi, 27 * s, DWRITE_FONT_WEIGHT_NORMAL, DWRITE_FONT_STRETCH_NORMAL, 0, 380 * s);
+    const Font labelF = font(kUi, 27 * s, DWRITE_FONT_WEIGHT_NORMAL, DWRITE_FONT_STRETCH_NORMAL, 0, 342 * s);
     const Font valueF = font(kUi, 25 * s);
-    const Font glyphF = font(kIcons, 20 * s);
     const bool stale = !snap_.inWorld;
     for (size_t i = 0; i < rs.size(); i++) {
         Row& r = rs[i];
         const float y = top + ys[i] - scroll, h2 = rh(i), cy = y + h2 / 2;
         if (y > bottom || y + h2 < top) continue;
         if (r.kind == Kind::Header) {
-            kit_.text(g, upper(tr(r.label)), heading(27, s), x0, y + h2 - 40 * s, white(0.92f));
+            kit_.section(g, c, upper(tr(r.label)), y + h2 - 25 * s);
             continue;
         }
         const bool hl = onLightAt(y, h2), chosen = static_cast<int>(i) == sel;
-        const D2D1_COLOR_F fg = hl ? ink() : white(), dim = hl ? ink(0.55f) : white(0.55f);
+        const D2D1_COLOR_F fg = hl ? ink() : white(), dim = hl ? ink(0.7f) : muted();
         const bool on = rowActive(r), noted = !r.note.empty() && (r.kind == Kind::Action || !shared_->want[kGod]);
         // Markers: pink while it acts, amber where it acts with a side effect (an action's: always).
         if (on && noted)
@@ -959,7 +1049,16 @@ void MenuScreen::paintCard(Gfx& g, float w, float h, double t, double dt) {
             g.dc->FillEllipse(D2D1::Ellipse({x0 - 17 * s, cy}, 4.5f * s, 4.5f * s), kit_.solid(rgba(kPink)));
         else if (r.kind == Kind::Action && noted)
             g.dc->FillEllipse(D2D1::Ellipse({x0 - 17 * s, cy}, 3.5f * s, 3.5f * s), kit_.solid(amber(0.9f)));
-        kit_.textMid(g, tr(r.label), labelF, x0 + 4 * s, cy, fg);
+        float labelX = x0 + 4 * s;
+        if (r.setting.starts_with("hud.")) {
+            const Icon icon = r.setting == "hud.coords" ? Icon::Place : r.setting == "hud.fps" ? Icon::Hud :
+                              r.setting == "hud.wanted" ? Icon::Star : r.setting == "hud.pins" ? Icon::Pin :
+                              r.setting == "hud.vitals" ? Icon::Health : r.setting == "hud.speed" ||
+                              r.setting == "hud.vehiclesOnly" ? Icon::Car : Icon::Settings;
+            kit_.icon(g, icon, x0 + 16 * s, cy, 27 * s, hl ? ink() : rowValue(r,t) ? green() : muted());
+            labelX += 43 * s;
+        }
+        kit_.textMid(g, tr(r.label), labelF, labelX, cy, fg);
         const bool typingHere = typing_ && chosen;
         const bool pinned = r.live >= 0 && shared_->pinned[r.live] != kUnpinned;
         switch (r.kind) {
@@ -983,7 +1082,7 @@ void MenuScreen::paintCard(Gfx& g, float w, float h, double t, double dt) {
             r.shown = approach(r.shown, v < 0 ? 0.f : clamp01((v - rg.lo) / span), dt, 20);
             const float mark = r.feature >= 0 ? clamp01((rg.game - rg.lo) / span) : -1.f;
             const std::wstring label = typingHere ? typed_ + L"|" : valueText(r, v);
-            const float tl = kit_.slider(g, x1, cy, r.shown, hl, label, typingHere ? rgba(kPink) : fg, mark);
+            const float tl = kit_.slider(g, x1, cy, r.shown, hl, label, typingHere ? accent(hl) : fg, mark);
             if (pinned) pinMark(g, tl - 14 * s, cy, hl);
             break;
         }
@@ -991,7 +1090,7 @@ void MenuScreen::paintCard(Gfx& g, float w, float h, double t, double dt) {
             const int v = stale && r.live >= 0 ? 0 : rowValue(r, t);
             const float size = 26 * s;
             if (typingHere) {
-                kit_.textMid(g, typed_ + L"|", valueF, x1, cy, rgba(kPink), 2);
+                kit_.textMid(g, typed_ + L"|", valueF, x1, cy, accent(hl), 2);
             } else {
                 stars(g, x1, cy, std::max(0, v), size, 1, hl, r.feature >= 0 ? kFeatureRange[r.feature].game : -1);
                 if (pinned) pinMark(g, x1 - 5 * size * 1.18f - 12 * s, cy, hl);
@@ -1011,8 +1110,8 @@ void MenuScreen::paintCard(Gfx& g, float w, float h, double t, double dt) {
             if (r.page == 0 && !vitalsKnown()) kit_.textMid(g, tr(L"not active"), valueF, x1, cy, dim, 2);
             else kit_.chevron(g, x1 - 10 * s, cy, dim);
             break;
-        case Kind::Action: kit_.textMid(g, L"\xE768", glyphF, x1, cy, dim, 2); break;
-        case Kind::Reset: kit_.textMid(g, L"\xE72C", glyphF, x1, cy, dim, 2); break;
+        case Kind::Action: kit_.icon(g,r.act==Act::Heal ? Icon::Health : r.act==Act::AddCash ? Icon::Cash : Icon::Play,x1-12*s,cy,24*s,dim); break;
+        case Kind::Reset: kit_.icon(g,Icon::Undo,x1-12*s,cy,24*s,dim); break;
         default: break;
         }
         if (i + 1 < rs.size() && rs[i + 1].kind != Kind::Header && !hl && !onLightAt(y + h2, h2))
@@ -1022,7 +1121,7 @@ void MenuScreen::paintCard(Gfx& g, float w, float h, double t, double dt) {
 
     // What the chosen row does.
     std::wstring title, meta, body, status = status_;
-    D2D1_COLOR_F statusC = statusColor_;
+    Tone tone = statusTone_;
     const Row* chosen = sel >= 0 ? &rs[sel] : nullptr;
     if (chosen) {
         const Row& r = *chosen;
@@ -1036,31 +1135,33 @@ void MenuScreen::paintCard(Gfx& g, float w, float h, double t, double dt) {
         const bool game = tab_ == 0;
         if (capturing_) {
             status = tr(L"Press the key to use. Esc keeps the one it has.");
-            statusC = white(0.7f);
+            tone = Tone::Info;
         } else if (typing_) {
             status = tr(L"Type the value, 5 or Enter takes it, Esc drops it.");
-            statusC = white(0.7f);
+            tone = Tone::Info;
         } else if (status.empty() && game && !snap_.hasNatives) {
             status = tr(L"This LuzHook gives LuzMenu no natives");
-            statusC = red();
+            tone = Tone::Error;
         } else if (status.empty() && game && !snap_.inWorld) {
             status = tr(L"Waits until you are in the game");
-            statusC = white(0.6f);
+            tone = Tone::Info;
         } else if (status.empty() && r.live >= 0 && shared_->pinned[r.live] != kUnpinned) {
             status = tr(L"Pinned: the game can't change it");
-            statusC = rgba(kPink);
+            tone = Tone::Pin;
         } else if (status.empty() && r.live == kStamina && snap_.staminaMax <= 0) {
             status = tr(L"The game gives no stamina to read; 5 still pins it full");
-            statusC = white(0.6f);
+            tone = Tone::Info;
         } else if (status.empty() && !r.note.empty() && rowActive(r) && !shared_->want[kGod]) {
             status = tr(r.note);
-            statusC = amber();
+            tone = Tone::Warning;
         } else if (status.empty() && !r.note.empty() && r.kind == Kind::Action) {
             status = tr(r.note);
-            statusC = amber();
+            tone = Tone::Warning;
         }
     }
-    kit_.detail(g, c, title, meta, body, status, statusC);
+    const bool preview = chosen && (chosen->kind == Kind::Slider || chosen->kind == Kind::Live ||
+                                    chosen->kind == Kind::Stars || chosen->kind == Kind::Action);
+    kit_.detail(g, c, title, meta, body, status, tone, preview ? 348 * s : 0);
     if (chosen) paintPreview(g, c, *chosen, t);
 
     kit_.endPage(g);

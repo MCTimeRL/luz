@@ -21,6 +21,10 @@
       "type": "string",
       "description": "As shown in Luz."
     },
+    "logo": {
+      "type": "string",
+      "description": "Optional PNG or JPEG filename beside the manifest. Defaults to <mod>.png."
+    },
     "author": {
       "type": "string"
     },
@@ -128,6 +132,25 @@
       }
     }
   },
+  "if": {
+    "required": ["settingsFormat"],
+    "properties": { "settingsFormat": { "const": "keyvalue" } }
+  },
+  "else": {
+    "properties": {
+      "pages": {
+        "items": {
+          "properties": {
+            "items": {
+              "items": {
+                "properties": { "setting": { "pattern": "^[^.]+\\..+$" } }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
   "$defs": {
     "item": {
       "type": "object",
@@ -149,8 +172,8 @@
         },
         "setting": {
           "type": "string",
-          "pattern": "^[^.]+\\.[^.]+$",
-          "description": "\"section.key\" in settingsFile."
+          "pattern": "^[^=\\r\\n]+$",
+          "description": "A bare key for keyvalue files, section.key for INI files."
         },
         "help": {
           "type": "string"

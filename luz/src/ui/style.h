@@ -7,19 +7,20 @@
 #include <string>
 
 #include "ui/neon.h"
+#include "ui/notice.h"
 
 namespace luz::ui {
 
-constexpr Rgb kPink{255, 64, 160}, kAqua{40, 210, 220}, kAmber{255, 170, 60}, kViolet{160, 100, 255},
-    kCoral{255, 104, 84};
+constexpr Rgb kPink{255, 90, 163}, kAqua{94, 231, 221}, kAmber{255, 194, 110}, kViolet{185, 151, 255},
+    kCoral{255, 128, 124};
 constexpr Rgb kPalette[5] = {kPink, kAqua, kAmber, kViolet, kCoral};
 constexpr const wchar_t* kUi = L"Segoe UI Variable Text";
 constexpr const wchar_t* kUiDisplay = L"Segoe UI Variable Display";
 constexpr const wchar_t* kIcons = L"Segoe Fluent Icons";
 
 // Layout at 1440p.
-constexpr float kCardW = 780, kMargin = 48, kRadius = 26, kPad = 40;
-constexpr float kTitleY = 178, kListY = 214, kDetailH = 236, kFootH = 92;
+constexpr float kCardW = 780, kMargin = 48, kRadius = 24, kPad = 40;
+constexpr float kTitleY = 174, kListY = 218, kDetailH = 250, kFootH = 84;
 constexpr float kModRowH = 88, kSetRowH = 70, kHeadRowH = 64;
 
 inline D2D1_COLOR_F rgba(float r, float g, float b, float a = 1) {
@@ -27,11 +28,12 @@ inline D2D1_COLOR_F rgba(float r, float g, float b, float a = 1) {
 }
 inline D2D1_COLOR_F rgba(Rgb c, float a = 1) { return rgba(c.r, c.g, c.b, a); }
 inline D2D1_COLOR_F white(float a = 1) { return D2D1::ColorF(1, 1, 1, a); }
-inline D2D1_COLOR_F ink(float a = 1) { return rgba(28, 24, 48, a); }
+inline D2D1_COLOR_F ink(float a = 1) { return rgba(27, 21, 48, a); }
 inline D2D1_COLOR_F withA(D2D1_COLOR_F c, float a) { return D2D1::ColorF(c.r, c.g, c.b, c.a * a); }
-inline D2D1_COLOR_F amber(float a = 1) { return rgba(255, 196, 120, a); }
-inline D2D1_COLOR_F red(float a = 1) { return rgba(255, 120, 110, a); }
-inline D2D1_COLOR_F green(float a = 1) { return rgba(120, 230, 170, a); }
+inline D2D1_COLOR_F amber(float a = 1) { return withA(toneColor(Tone::Warning), a); }
+inline D2D1_COLOR_F muted() { return rgba(210, 207, 232, 0.9f); }
+inline D2D1_COLOR_F accent(bool light) { return light ? rgba(179, 23, 100) : rgba(255, 134, 184); }
+inline D2D1_COLOR_F green(float a = 1) { return withA(toneColor(Tone::Success), a); }
 
 inline std::wstring upper(const std::wstring& s) {
     if (s.empty()) return s;
