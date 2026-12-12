@@ -26,7 +26,7 @@ No code from ScriptHook VI is used. `docs/SPAWNING.md` cites findings from its d
 ## MinHook (BSD 2-Clause)
 
 LuzHook links [MinHook](https://github.com/TsudaKageyu/minhook) v1.3.3 by Tsuda Kageyu, fetched at
-build time. Copyright (C) 2009-2017 Tsuda Kageyu. BSD 2-Clause licence; see its `LICENSE.txt`.
+build time. Copyright (C) 2009-2017 Tsuda Kageyu. BSD 2-Clause licence. See [the full licence](docs/LICENSE-Minhook.txt).
 
 ## Game
 

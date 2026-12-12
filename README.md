@@ -1,92 +1,90 @@
-# LuzHook: the Luz family for GTA VI story mode
+![LuzHook · Runtime & SDK](docs/brand/hero.png)
 
-LuzHook is a script hook for GTA VI story mode on PC (under VIctory, darner, larp or VODKA), with its own plugins: Luz,
-the in-game mod manager, and LuzMenu, the trainer. One look, one folder, one build. Offline story mode only.
+<div align="center">
 
-| Part | File | What |
-|---|---|---|
-| **LuzHook** | `mods\LuzHook.dll` | finds the game, binds its natives, runs plugin scripts on the game's script thread, loads and reloads the plugins in `mods\Luz` |
-| **Luz** | `mods\Luz\Luz.asi` | **F3**: your mods, on and off, their settings, profiles, key conflicts, a safe start after a crash |
-| **LuzMenu** | `mods\Luz\LuzMenu.asi` | **F2**: the trainer, tab by tab (Player first) |
+[Luz](https://github.com/acuteflower/luz) · [LuzMenu](https://github.com/acuteflower/luzmenu) · **LuzHook**
 
-LuzHook started as a fork of [ViceHook](https://github.com/0x000NULL/vicehook) 0.9.0 by Ethan Aldrich (MIT): its
-loader, native binding, input, overlay, spawning and research tools, and nothing else. Its Lua mods, ViceMenu and its
-release tooling are not part of LuzHook; LuzMenu takes ViceMenu's place.
+[Interactive preview](https://acuteflower.github.io/luzhook/) &nbsp; · &nbsp; [Releases](https://github.com/acuteflower/luzhook/releases) &nbsp; · &nbsp; [Contribute](CONTRIBUTING.md) &nbsp; · &nbsp; [Deutsch](README.de.md)
+
+</div>
+
+# LuzHook · Runtime & SDK
+
+LuzHook loads the plugins in your Luz folder. It ships with the Luz mod manager, the LuzMenu trainer and a C++ SDK. This repository builds all three components.
+
+> **v1.0.0 · In testing** &nbsp; The first release is in preparation. In-game verification is pending. Offline story mode only.
+
+## Preview
+
+<table>
+<tr><th>Follow plugin feedback</th><th>Catch conflicting bindings</th><th>Reload a setup</th></tr>
+<tr><td width="33%"><a href="docs/brand/en-history.png"><img alt="Follow plugin feedback" src="docs/brand/en-history.png" width="100%"></a></td><td width="33%"><a href="docs/brand/en-keys.png"><img alt="Catch conflicting bindings" src="docs/brand/en-keys.png" width="100%"></a></td><td width="33%"><a href="docs/brand/en-profiles.png"><img alt="Reload a setup" src="docs/brand/en-profiles.png" width="100%"></a></td></tr>
+</table>
+
+_Rendered with sample data and original artwork. Select the image for full size._
+
+- **Follow plugin feedback** · LuzHook, Luz and LuzMenu share a notification history. Open History in F3 to review the last 32 events and changes from the current session.
+- **Catch conflicting bindings** · A mod manifest describes its shortcuts and settings. Luz uses it to flag shared keys and show which other plugin uses them.
+- **Reload a setup** · Save a selection of mods in Luz. Switch profiles with F7 and use Insert to reload plugins that support it. Layer mods take effect after a restart.
+
+## Quick start
+
+LuzHook builds the complete package for Windows x64. Keep the three components together. This repository hosts the source, build scripts, tests and SDK.
+
+[Build instructions](https://github.com/acuteflower/luzhook#building) · [Installation](https://github.com/acuteflower/luzhook#install) · [Plugin SDK](docs/plugins.md) · [Source](https://github.com/acuteflower/luzhook/tree/main/sdk/inc)
+
+| Key | Action |
+| --- | --- |
+| <kbd>F3</kbd> | Manage plugins with Luz |
+| <kbd>F2</kbd> | Open LuzMenu |
+| <kbd>F7</kbd> | Switch profiles |
+| <kbd>Insert</kbd> | Reload the plugins |
+
+## Pull requests welcome
+
+A small reproducible test, a clearer SDK example or a compatibility report for your layer is a good first contribution. [Open an issue](https://github.com/acuteflower/luzhook/issues/new/choose) · [Contribution guide](CONTRIBUTING.md)
 
 ## Install
 
-Close the game, then from the release zip (or the repo, after a build):
+The first binary release is awaiting in-game verification. To test a local build, follow **Building** below.
+Close the game, back up your mods and settings, then run this from your build's staging directory.
 
+```powershell
+.\install.ps1 -Mods "<layer>\mods"
 ```
-powershell -ExecutionPolicy Bypass -File install.ps1 -Mods "<layer>\mods"
-```
 
-That puts `LuzHook.dll` into the mods folder and the plugins and manifests into `mods\Luz`. Anything it replaces
-(ViceHook.dll and ViceMenu, which would keep LuzHook off; Luz and LuzMenu from before `mods\Luz`) moves into
-`mods\_before-luzhook-<time>`, and their settings into `mods\Luz\settings`. Where each layer's mods folder is, and how
-the folder is laid out: [docs/layers.md](docs/layers.md).
+The installer copies the runtime and plugins together. It moves legacy ViceHook and ViceMenu files into a dated backup folder. It can overwrite files from a previous LuzHook installation. Choose just one layer's mods folder.
 
-In game: **F3** Luz, **F2** LuzMenu, **Insert** reloads the plugins. `mods\Luz\LuzHook.log` says what LuzHook found.
+| Component | Location | Control |
+|---|---|---|
+| LuzHook | `mods\LuzHook.dll` | Insert reloads plugins |
+| Luz | `mods\Luz\Luz.asi` | F3 opens the manager |
+| LuzMenu | `mods\Luz\LuzMenu.asi` | F2 opens the trainer |
 
-## Keys
-
-| Key | |
-|---|---|
-| F3 | Luz: open and close |
-| F2 | LuzMenu: open and close |
-| F7 | Luz: the next profile, from anywhere |
-| Insert | LuzHook: reload every plugin |
-| \` | LuzHook's native console, in dev mode only |
-
-In a card: Num 8 / 2 or arrows choose, Num 5 or Enter switches, Num 4 / 6 change a value, Num 7 / 9 switch tabs,
-Num 0 or Backspace goes back. Pads: d-pad, A, B, LB / RB.
-
-## Dev mode: finding new features
-
-The native console and the native call tracer (from ViceHook) are off for players. Dev mode turns them on: in Luz,
-LuzHook > Developer > Dev mode (or `dev=1` in `mods\Luz\settings\LuzHook.ini`), then restart the game.
-[docs/dev-mode.md](docs/dev-mode.md) describes them; [docs/workflow.md](docs/workflow.md) is how a feature goes from
-an idea through the console and the tracer into LuzMenu.
-
-## Docs
-
-| | |
-|---|---|
-| [docs/luzhook-konzept.md](docs/luzhook-konzept.md) | the plan: what LuzHook is, what it took from ViceHook, how we work on it (German) |
-| [docs/workflow.md](docs/workflow.md) | finding a feature, building it, testing it, releasing it (German) |
-| [luz/README.md](luz/README.md) | Luz and LuzMenu in detail |
-| [luz/docs/luzmenu-konzept.md](luz/docs/luzmenu-konzept.md) | LuzMenu's design and its tabs (German) |
-| [docs/plugins.md](docs/plugins.md) | writing a plugin: the SDK, the exports, how the game's script VM differs from GTA V's |
-| [docs/layers.md](docs/layers.md) | the layers, the mods folder, pads |
-| [docs/dev-mode.md](docs/dev-mode.md) | the console and the tracer |
-| [docs/SPAWNING.md](docs/SPAWNING.md), [docs/MONEY-LOOKS-MOVEMENT.md](docs/MONEY-LOOKS-MOVEMENT.md), [docs/research](docs/research) | how the game does what LuzMenu uses (research, from ViceHook) |
+Check [layer paths](docs/layers.md) and [the plugin guide](docs/plugins.md). The startup log is in `mods\Luz\LuzHook.log`.
+Keep the game, saves, credentials and private logs out of public issues.
 
 ## Building
 
-Visual Studio 2022 (Desktop C++), CMake 3.21 or newer, Python 3:
+Use Windows x64, Visual Studio 2022 with Desktop C++, a recent Windows SDK, CMake 3.21 or newer and Python 3.
+Run from the root of this repository. The test tools use Direct2D and a D3D11 device.
 
-```
+```powershell
 cmake -S . -B build -G "Visual Studio 17 2022" -A x64
 cmake --build build --config Release
 powershell -ExecutionPolicy Bypass -File tools\test.ps1
+cmake --install build --prefix stage --config Release
 ```
 
-| Path | |
-|---|---|
-| `src/`, `sdk/inc/` | LuzHook and its SDK (`main.h`, `natives.h`, `nativecaller.h`, `types.h`) |
-| `luz/` | Luz, LuzMenu and their libraries (luzcore, luzui) |
-| `data/` | the NativeDB and LuzMenu's lists (vehicles, weapons, places, landmarks, story, tuning) |
-| `tests/` | LuzHook's offline tests; `selftest.exe <game_scarlett_master.exe>` checks the natives and engine patterns against a game dump |
-| `tools/` | `test.ps1` (every offline check, as CI runs them), `install.ps1`, the list and native table generators |
+[Kurzanleitung auf Deutsch](docs/quickstart-de.md) · [Manager and trainer](luz/README.md) · [SDK headers](sdk/inc) · [Manifest schema](luz/manifests/luz.schema.json) · [Developer mode](docs/dev-mode.md) · [Changelog](CHANGELOG.md)
 
 ## Credits
 
-- **ViceHook** by Ethan Aldrich and its contributors (MIT): LuzHook's base. Its research (spawning, money, looks,
-  movement, the story flow, the engine patterns) is in `docs/`.
-- **ScriptHook VI's NativeDB** (CC BY 4.0): the natives' names and types. See [NOTICE.md](NOTICE.md).
-- **MinHook** by Tsuda Kageyu (BSD 2-Clause).
+LuzHook builds on [ViceHook](https://github.com/0x000NULL/vicehook) by Ethan Aldrich and contributors (MIT).
+Native names and types come from ScriptHook VI's NativeDB (CC BY 4.0). MinHook is by Tsuda Kageyu (BSD 2-Clause).
+See [NOTICE.md](NOTICE.md) for attribution and licensing.
 
-## Licence
 
-MIT, see [LICENSE](LICENSE); third-party material in [NOTICE.md](NOTICE.md). GTA VI is a trademark of Take-Two
-Interactive. Not affiliated with Rockstar Games, Take-Two, ViceHook, or any layer.
+---
+
+[MIT](LICENSE) · [Third-party notices](https://github.com/acuteflower/luzhook/blob/main/NOTICE.md) · Independent fan project for offline story mode. Unaffiliated with Rockstar Games or Take-Two Interactive.

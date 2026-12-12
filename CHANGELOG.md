@@ -1,6 +1,16 @@
 # Changelog
 
-## Unreleased
+## 1.0.0 · in testing
+
+The first coordinated package contains LuzHook, Luz, LuzMenu, the SDK and the installer. In-game verification is pending.
+
+- Shared glass panels, five skies, reduced motion and a welcome banner.
+- A session history for notifications, with a timer and repeat counts.
+- Mod artwork, favourites, profile icons and a clearer review after an unexpected exit.
+- Six opt-in HUD elements, with a vehicle-only mode and two speedometer styles.
+- Offline tests cover both menus and their persistence, the notification feed, safe start and plugin reload.
+
+### Earlier development milestones
 
 **LuzMenu 0.3:** the Player tab's stage B (luz/docs/luzmenu-konzept.md 5.5). Not run in game yet.
 
