@@ -12,7 +12,7 @@ import subprocess
 import sys
 
 SUBS = [
-    (r'L"/repos/0x000NULL/vicehook/releases/latest"', 'L"/repos/acuteflower/luzhook/releases/latest"'),
+    (r'L"/repos/0x000NULL/vicehook/releases/latest"', 'L"/repos/acuteflower/luz/releases/latest"'),
     (r'\bVICEHOOK_BUILDING\b', 'LUZHOOK_BUILDING'),
     (r'"VICEHOOK CONSOLE"', '"LUZHOOK CONSOLE"'),
     (r'\bViceHook\b', 'LuzHook'),

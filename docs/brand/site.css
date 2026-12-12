@@ -50,11 +50,16 @@ footer{color:var(--muted);font-size:13px;font-weight:400;border-top:1px solid va
 .family article{background:linear-gradient(160deg,#ffffff10,#ffffff04);border:1px solid var(--line);border-radius:20px;padding:26px}
 .family h3{font-size:25px;letter-spacing:-.02em;display:flex;justify-content:space-between;align-items:center}
 .family em{display:block;color:#fff;font-style:normal;font-weight:650;margin:6px 0 12px}
-.family ul,.points{margin:0;padding-left:18px;color:var(--muted)}
+.family ul{margin:0;padding-left:18px;color:var(--muted)}
 .family a{display:inline-block;margin-top:16px;font-weight:700;text-decoration:none;color:var(--c)}
 .cols{display:grid;grid-template-columns:repeat(2,1fr);gap:18px 46px}
 .cols div{padding:18px 0;border-bottom:1px solid var(--line)}
 .cols b{display:block;font-size:19px;margin-bottom:6px}
+.downloads{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin:0 0 36px}
+.downloads div{border:1px solid var(--line);border-radius:16px;padding:18px 20px;background:#ffffff08}
+.downloads div:first-child{border-color:var(--accent);background:linear-gradient(160deg,#ff8fbd22,#ffffff06)}
+.downloads code{display:inline-block;margin-bottom:8px;font-size:13.5px}
+.downloads p{margin:0;font-size:15px}
 ol.install{counter-reset:s;list-style:none;padding:0;margin:0;display:grid;gap:16px}
 ol.install li{counter-increment:s;display:grid;grid-template-columns:56px 1fr;gap:16px;align-items:start}
 ol.install li:before{content:counter(s);width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-weight:800;
@@ -68,7 +73,9 @@ details{border-bottom:1px solid var(--line);padding:16px 0}
 summary{cursor:pointer;font-weight:700;font-size:18px}
 details p{margin-top:10px}
 .live{margin:0 0 14px}
-.live img{border-radius:22px;border:1px solid var(--line);width:100%;display:block}
+.live img{border-radius:22px;border:1px solid var(--line);width:100%;height:auto;display:block}
 .live figcaption{font-size:14px;color:var(--muted);margin-top:10px}
 .banner{border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:14px;padding:16px 20px;margin-bottom:34px;background:#ffffff08}
-@media(max-width:800px){.family,.cols{grid-template-columns:1fr}}
+.doclinks{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px}
+.doclinks a{border:1px solid var(--line);border-radius:999px;padding:8px 14px;text-decoration:none;color:#fff;font-weight:600;font-size:15px}
+@media(max-width:800px){.family,.cols,.downloads{grid-template-columns:1fr}}

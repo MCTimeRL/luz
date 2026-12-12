@@ -1,18 +1,17 @@
-# Contributing to LuzHook
+# Contributing to Luz
 
 Pull requests are welcome. A small reproducible test, a clearer SDK example or a compatibility report for your layer is a good first contribution.
 
-- **This repository** accepts changes to its own pages, examples and documentation. Update the English and German copies together where possible.
-- **C++ changes** belong in [acuteflower/luzhook](https://github.com/acuteflower/luzhook). Start in [the relevant source folder](https://github.com/acuteflower/luzhook/tree/main/sdk/inc). The three components build together there.
-- **Reports** belong in [Issues](https://github.com/acuteflower/luzhook/issues/new/choose). Search first, include steps and explain what you expected.
+- **Everything is here:** LuzHook (`src`, `sdk`), Luz and LuzMenu (`luz`), the tests, tools, examples and the website (`brand/site` makes `docs` and the READMEs; edit the texts there, not the generated files). Update the English and German copies together.
+- **Reports** belong in [Issues](https://github.com/acuteflower/luz/issues/new/choose). Search first, include steps and explain what you expected.
 - **Visual changes** benefit from before and after images. Name the resolution, scaling, language and input device. Say whether the image is from the game or the offline renderer.
 
 Fork the repository, make a topic branch and send a focused pull request to main. Describe your tests and any checks still needed. Do not upload game files, saves, memory dumps, private logs, credentials or other people's artwork.
 
 ## Auf Deutsch
 
-Beiträge sind willkommen. Für diese Seite, Beispiele und Anleitung kannst du hier einen Pull Request öffnen.
-Änderungen an der Software gehören in [LuzHook](https://github.com/acuteflower/luzhook). Beschreibe das Problem, deine Lösung und deine Tests.
+Beiträge sind willkommen, alles liegt in diesem Repository: LuzHook, Luz, LuzMenu, Tests, Beispiele und die Webseite
+(Texte in `brand/site/site.py`). Beschreibe das Problem, deine Lösung und deine Tests.
 Bitte entferne private Daten aus Bildern und teile keine Spieldateien oder Speicherabbilder.
 
 ## Before a commit

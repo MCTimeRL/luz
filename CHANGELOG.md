@@ -12,6 +12,12 @@ The first coordinated package contains LuzHook, Luz, LuzMenu, the SDK and the in
 
 ### Earlier development milestones
 
+**One repository:** acuteflower/luz holds the whole family (this repository, renamed from luzhook); luzmenu is
+archived. One website with a page each for LuzMenu and LuzHook, one README, made by brand/site from the graded
+in-game screenshots in brand/shots. tools/package.ps1 makes each release's downloads (the whole package, the SDK,
+Luz.asi and LuzMenu.asi alone, checksums); tools/release.py puts them on GitHub as a draft. examples/ has the
+example manifest and the HUD presets.
+
 **The Luz wordmark:** one neon tube that writes "luz", and two sparks of light. brand/wordmark.py is its single
 source: the SVGs for GitHub and the pages, and luz/src/ui/wordmark.inc, which Luz and LuzMenu draw as a neon sign
 where the script "luz" was. The pages and READMEs of luz, luzmenu and luzhook are rebuilt around it, with Luz as the

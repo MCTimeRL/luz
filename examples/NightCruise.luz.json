@@ -1,0 +1,31 @@
+{
+  "luz": 1,
+  "name": "NightCruise",
+  "version": "1.0",
+  "author": "Example",
+  "logo": "NightCruise.png",
+  "description": "Sample manifest for a fictional plugin.",
+  "settingsFile": "settings\\NightCruise.ini",
+  "applies": "restart",
+  "pages": [
+    {
+      "title": "Display",
+      "items": [
+        {
+          "type": "toggle",
+          "label": "Show title",
+          "setting": "display.title",
+          "default": "1",
+          "help": "Show the title when starting."
+        }
+      ]
+    }
+  ],
+  "i18n": {
+    "de": {
+      "Display": "Anzeige",
+      "Show title": "Titel einblenden",
+      "Show the title when starting.": "Titel beim Start zeigen."
+    }
+  }
+}

@@ -3,7 +3,7 @@
 Two LuzHook plugins in `mods\Luz`, on one look (luzui: a card of night-blue glass on the right of the screen, Luz's
 pink, the neon "luz"). Only one card is open at a time; opening one closes the other. *Luz* is Spanish for light.
 
-[Manager gallery](https://acuteflower.github.io/luz/) · [HUD gallery](https://acuteflower.github.io/luzmenu/)
+[Website](https://acuteflower.github.io/luz/) · [LuzMenu page](https://acuteflower.github.io/luz/luzmenu.html)
 
 ## Luz: the mod manager (F3)
 
