@@ -66,6 +66,10 @@ anything yourself.
   unchecked; unnamed = _0x<id>, 4,776 of them. sdk/inc/natives.h is generated from it (never edit either).
 - Earlier research, with addresses and methods to copy: docs/MONEY-LOOKS-MOVEMENT.md, docs/SPAWNING.md,
   docs/research/*.md.
+- Hints for every unnamed native from two outside databases: docs/research/agent/sources/unnamed-hints.jsonl
+  (fields in docs/research/agent/sources/README.md). Start every unnamed native there: layout_bracket (its named
+  neighbours in the code, whose sort order brackets its name), candidates, call counts, GTA V / RDR2 references, and
+  for 207 natives a name another database gives. A hint is never evidence by itself: confirm it with the handler.
 - How LuzMenu uses natives: luz/src/menu/game.cpp (the only place that calls them) and luz/src/menu/player.h.
 
 # Your tools
@@ -144,6 +148,7 @@ C. Everything else, by namespace (rule 8).
 
 # How to work on one native
 
+0. rg its id in docs/research/agent/sources/unnamed-hints.jsonl: the hints narrow what to look for.
 1. native_handler.py NAME: which cells it reads (count, size), what it returns, which engine function does the work.
 2. --similar: its neighbours; their names and confidence tell you the subject.
 3. --depth 1 on the engine function: which object field it touches (offsets), whether a getter and a setter share
