@@ -219,12 +219,12 @@ int wmain(int argc, wchar_t** argv) {
     press(Key::Right);
     run(0.6);
     shot(L"-settings.png");
-    press(Key::Down, 9);  // Player: Run
+    press(Key::Down, 4);  // Player: Running speed
     press(Key::Right, 2);
     run(0.6);
     shot(L"-slider.png");
-    check(iniVal(L"player", L"run") == L"2", L"Run written to settings\\LuzMenu.ini as 2");
-    press(Key::Down, 3);  // Keys: Open LuzMenu, F8 like worldsmith's
+    check(iniVal(L"player", L"runRate") == L"1.1", L"Running speed written to settings\\LuzMenu.ini as 1.1");
+    press(Key::Down, 5);  // Keys: Open LuzMenu, F8 like worldsmith's
     run(0.6);
     shot(L"-conflict.png");
     press(Key::TabNext);  // Profiles

@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+**LuzMenu 0.2:** the Player tab, rebuilt (luz/docs/luzmenu-konzept.md, section 5, stage A). Not run in game yet.
+
+- Every value is a slider over a range: 4 and 6 (faster while held), typed digits, Del for the game's value (marked on
+  the slider), 5 between the game's and yours.
+- Live values (health, stamina, wanted level, the six vitals on a page of their own) show the game's and can be pinned.
+- Rows: health, stamina, vitals, fill up; Invincible, falling over; running speed x0.5 to x3, jump height x1 to x10;
+  wanted level, highest wanted level, who ignores you, visibility 0 to 100 %; cash, +$250,000; reset.
+- Gone from the tab: Never wanted, Police ignore you, Everyone ignores you, Unlimited stamina, Super jump and Run (all
+  in the rows above), Hold in place, Launch up and Bring the other character (to later tabs).
+- LuzMenu.ini keeps values as they read (`runRate=1.85`) and pins in `[pin]`; LuzMenu.luz.json follows, so Luz shows
+  the new rows. Settings from LuzMenu 0.1 are not carried over.
+
 ## LuzHook 0.1.0 (2026-12-12)
 
 The Luz family in one repository and one build: LuzHook, Luz 0.4 and LuzMenu 0.1. Not run in game yet as a whole.

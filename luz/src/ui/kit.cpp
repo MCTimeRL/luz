@@ -309,7 +309,8 @@ void Kit::choice(Gfx& g, float x1, float cy, D2D1_COLOR_F fg, D2D1_COLOR_F dim, 
     textMid(g, value, font(kUi, 25 * s), countR - vw - 18 * s, cy, fg, 2);
 }
 
-void Kit::slider(Gfx& g, float x1, float cy, float shown, bool hl, const std::wstring& label, D2D1_COLOR_F fg) {
+float Kit::slider(Gfx& g, float x1, float cy, float shown, bool hl, const std::wstring& label, D2D1_COLOR_F fg,
+                  float mark) {
     ID2D1DeviceContext* dc = g.dc;
     const float s = s_;
     const float tr_ = x1 - 104 * s, tw = 210 * s, tl = tr_ - tw, th = 6 * s;
@@ -318,11 +319,18 @@ void Kit::slider(Gfx& g, float x1, float cy, float shown, bool hl, const std::ws
     const float fx = tl + tw * shown;
     dc->FillRoundedRectangle(D2D1::RoundedRect(D2D1::RectF(tl, cy - th / 2, fx, cy + th / 2), th / 2, th / 2),
                              solid(rgba(kPink.r, kPink.g, kPink.b)));
+    if (mark >= 0) {
+        const float mx = tl + tw * std::min(1.f, mark);
+        dc->FillRoundedRectangle(D2D1::RoundedRect(D2D1::RectF(mx - 1.25f * s, cy - 11 * s, mx + 1.25f * s, cy + 11 * s),
+                                                   1.25f * s, 1.25f * s),
+                                 solid(hl ? ink(0.45f) : white(0.55f)));
+    }
     const float kr = 12 * s;
     dc->FillEllipse(D2D1::Ellipse({fx, cy + 1.5f * s}, kr + 0.5f * s, kr + 0.5f * s), solid(D2D1::ColorF(0, 0, 0, 0.22f)));
     dc->FillEllipse(D2D1::Ellipse({fx, cy}, kr, kr), solid(white()));
     if (hl) dc->DrawEllipse(D2D1::Ellipse({fx, cy}, kr, kr), solid(ink(0.18f)), std::max(1.f, s));
     textMid(g, label, font(kUi, 25 * s), x1, cy, fg, 2);
+    return tl;
 }
 
 void Kit::separator(Gfx& g, float x0, float x1, float y) {

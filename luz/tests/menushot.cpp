@@ -63,8 +63,8 @@ int wmain(int argc, wchar_t** argv) {
     const std::wstring ini = dir + L"\\settings\\LuzMenu.ini";
     DeleteFileW(ini.c_str());
     luz::iniSet(ini, "luzmenu.language", lang);
-    luz::iniSet(ini, "player.stamina", "1");  // restored at start
-    luz::iniSet(ini, "player.freeze", "1");   // never restored
+    luz::iniSet(ini, "player.runRate", "2");  // restored at start
+    luz::iniSet(ini, "pin.stamina", "100");
 
     ComPtr<ID3D11Device> d3d;
     if (FAILED(D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, D3D11_CREATE_DEVICE_BGRA_SUPPORT, nullptr, 0,
@@ -108,18 +108,23 @@ int wmain(int argc, wchar_t** argv) {
     snap.health = 132;
     snap.healthMax = 200;
     snap.wanted = 2;
+    snap.stamina = 60;
+    snap.staminaMax = 100;
+    const float vitals[6] = {80, 40, 100, 10, 55, 70};
+    for (int i = 0; i < 6; i++) snap.vital[i] = vitals[i], snap.vitalMax[i] = 100;
     snap.cashKnown = true;
     snap.cash = 48210;
     shared.setSnapshot(snap);
 
+    namespace m = luz::menu;
     int failed = 0;
     auto check = [&](bool ok, const wchar_t* what) {
         wprintf(L"%s: %s\n", ok ? L"pass" : L"FAIL", what);
         failed += !ok;
     };
     luz::menu::MenuScreen screen(dir, L"LuzHook", L"0.1.0", &shared);
-    check(shared.want[luz::menu::kStamina] == 1 && shared.want[luz::menu::kFreeze] == 0,
-          L"start: stamina restored from LuzMenu.ini, hold in place never");
+    check(shared.want[m::kRunRate] == 200 && shared.pinned[m::kStamina] == 1000 && shared.want[m::kGod] == 0,
+          L"start: running speed and the stamina pin restored from LuzMenu.ini");
     luz::ui::Gfx g{d2d.Get(), dc.Get(), dw.Get()};
     double t = 10;
     auto frame = [&] {
@@ -142,11 +147,15 @@ int wmain(int argc, wchar_t** argv) {
         for (int i = 0; i < n; i++) screen.key(k);
     };
     auto iniVal = [&](const char* key) { return luz::iniGet(ini, key, ""); };
-    auto takeWanted = [&] {
-        int level = -1;
-        for (const luz::menu::Action& a : shared.takeActions())
-            if (a.act == luz::menu::Act::SetWanted) level = a.arg;
-        return level;
+    auto type = [&](const wchar_t* text) {
+        for (const wchar_t* c = text; *c; c++) screen.key(Key::Char, *c);
+    };
+    // The last SetLive for live value L the card asked the game for (-1: none), and every other action dropped.
+    auto takeLive = [&](int l) {
+        int v = -1;
+        for (const m::Action& a : shared.takeActions())
+            if (a.act == m::Act::SetLive && a.arg == l) v = a.value;
+        return v;
     };
 
     press(Key::Open);
@@ -154,37 +163,101 @@ int wmain(int argc, wchar_t** argv) {
     shot(L"-open.png");
     run(1.2);
     shot(L"-player.png");
-    press(Key::Select);  // Invincible on
-    run(0.5);
-    check(shared.want[luz::menu::kGod] == 1 && iniVal("player.god") == "1", L"Invincible: on, written to LuzMenu.ini");
-    press(Key::Down);  // Heal
-    run(0.4);
-    shot(L"-heal.png");
-    press(Key::Down, 4);  // Wanted level
+
+    // Health: live, set, pinned.
     press(Key::Right);
-    run(0.5);
-    check(takeWanted() == 3, L"wanted level: 6 asks the game for one star more");
-    shot(L"-wanted.png");
-    press(Key::Up);  // Never wanted on: the stars lock
+    run(0.2);
+    check(takeLive(m::kHealth) == 134, L"health: 6 sets it one step (1 % of 200) higher, once");
     press(Key::Select);
+    run(0.4);
+    check(shared.pinned[m::kHealth] == 134 && iniVal("pin.health") == "134", L"health: 5 pins it where it was set");
+    shot(L"-health.png");
+
+    // Stamina: pinned from the INI; 5 unpins it, 5 pins it full again; 4 and 6 do nothing.
+    press(Key::Down);
+    press(Key::Select);
+    run(0.2);
+    check(shared.pinned[m::kStamina] == m::kUnpinned && iniVal("pin.stamina").empty(), L"stamina: 5 unpins it");
+    press(Key::Select);
+    press(Key::Right);
+    run(0.3);
+    check(shared.pinned[m::kStamina] == 1000 && takeLive(m::kStamina) == -1, L"stamina: pinned full, not settable");
+
+    // The vitals' page.
+    press(Key::Down);
+    press(Key::Select);
+    run(0.1);
+    press(Key::Right);
+    press(Key::Down);
+    press(Key::Select);
+    run(0.6);
+    check(takeLive(m::kVital0) == 810 && shared.pinned[m::kVital0 + 1] == 400 && iniVal("pin.vital2") == "40",
+          L"vitals: a page of six, set and pinned in percent");
+    shot(L"-vitals.png");
+    press(Key::Back);
+    run(0.4);
+
+    // Invincible, then the running speed typed, back to the game's and to it again.
+    press(Key::Down, 2);
+    press(Key::Select);
+    run(0.2);
+    check(shared.want[m::kGod] == 1 && iniVal("player.god") == "1", L"invincible: on, written");
+    press(Key::Down, 2);
+    run(0.3);
+    type(L"1,85");
+    run(0.3);
+    shot(L"-typing.png");
+    press(Key::Select);
+    run(0.2);
+    check(shared.want[m::kRunRate] == 185 && iniVal("player.runRate") == "1.85", L"running speed: 1,85 typed, x1.85 written");
+    screen.key(Key::Default);
+    run(0.2);
+    check(shared.want[m::kRunRate] == 100 && iniVal("player.runRate") == "1", L"running speed: Del gives the game's back");
+    press(Key::Select);
+    run(0.4);
+    check(shared.want[m::kRunRate] == 185, L"running speed: 5 switches back to yours");
+    shot(L"-run.png");
+    type(L"x");
+    press(Key::Select);
+    run(0.2);
+    check(shared.want[m::kRunRate] == 185, L"running speed: what is no number changes nothing");
+
+    // Jump height: held, the steps stay small at first.
+    press(Key::Down);
+    press(Key::Right, 5);
+    run(0.4);
+    check(shared.want[m::kJump] == 15 && iniVal("player.jumpHeight") == "1.5", L"jump height: five presses, x1.5");
+    shot(L"-jump.png");
+
+    // The wanted level: a star more, then pinned there.
     press(Key::Down);
     press(Key::Right);
-    run(0.5);
-    check(takeWanted() == -1, L"wanted level: locked while Never wanted is on");
-    shot(L"-locked.png");
-    press(Key::Down, 4);  // Run
-    press(Key::Right, 3);
-    run(0.6);
-    check(shared.want[luz::menu::kRun] == 3 && iniVal("player.run") == "3", L"run: x2 (step 3), written");
-    shot(L"-run.png");
-    press(Key::Down, 5);  // +$250,000
-    run(0.5);
-    shot(L"-cash.png");
-    press(Key::Down, 2);  // Reset this tab
+    run(0.1);
+    check(takeLive(m::kWanted) == 3, L"wanted level: 6 asks the game for one star more");
     press(Key::Select);
     run(0.5);
-    check(shared.want[luz::menu::kGod] == 0 && shared.want[luz::menu::kRun] == 0 && iniVal("player.god") == "0",
-          L"reset: every switch on the tab off, written");
+    check(shared.pinned[m::kWanted] == 3, L"wanted level: pinned at three");
+    shot(L"-wanted.png");
+    press(Key::Down);
+    press(Key::Left, 2);
+    press(Key::Down);
+    press(Key::Right);
+    press(Key::Down);
+    press(Key::Left, 3);
+    run(0.4);
+    check(shared.want[m::kMaxWanted] == 3 && shared.want[m::kIgnore] == 1 && iniVal("player.visibility") == "85",
+          L"highest wanted level 3, the police ignore you, 85 % visible");
+    shot(L"-noticed.png");
+    press(Key::Down, 2);  // +$250,000
+    run(0.4);
+    shot(L"-cash.png");
+    press(Key::Down);  // Reset this tab
+    press(Key::Select);
+    run(0.5);
+    bool allGame = true;
+    for (int f = 0; f < m::kFeatureCount; f++) allGame &= shared.want[f] == m::kFeatureRange[f].game;
+    for (int l = 0; l < m::kLiveCount; l++) allGame &= shared.pinned[l] == m::kUnpinned;
+    check(allGame && iniVal("player.god") == "0" && iniVal("pin.wanted").empty(), L"reset: every value the game's, no pin");
     shot(L"-reset.png");
     press(Key::TabNext);  // Settings
     run(0.6);
@@ -192,9 +265,10 @@ int wmain(int argc, wchar_t** argv) {
 
     // Luz (or a hand) writes LuzMenu.ini while LuzMenu runs: read again.
     Sleep(20);
-    luz::iniSet(ini, "player.invisible", "1");
+    luz::iniSet(ini, "player.visibility", "0");
+    luz::iniSet(ini, "pin.wanted", "0");
     run(0.7);
-    check(shared.want[luz::menu::kInvisible] == 1, L"LuzMenu.ini changed on disk: read again");
+    check(shared.want[m::kVisibility] == 0 && shared.pinned[m::kWanted] == 0, L"LuzMenu.ini changed on disk: read again");
 
     // An action's result while the card is closed: the toast.
     press(Key::Open);

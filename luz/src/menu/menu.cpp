@@ -3,6 +3,7 @@
 #include <windows.h>
 
 #include <algorithm>
+#include <climits>
 #include <cmath>
 #include <map>
 
@@ -14,7 +15,7 @@ namespace {
 
 using namespace luz::ui;
 
-constexpr const wchar_t* kVersion = L"0.1";
+constexpr const wchar_t* kVersion = L"0.2";
 
 // LuzMenu's words in German. Anything not here stays English.
 const std::map<std::wstring, std::wstring>& german() {
@@ -22,77 +23,97 @@ const std::map<std::wstring, std::wstring>& german() {
         {L"MENU", L"MENÜ"},
         {L"Player", L"Spieler"},
         {L"Settings", L"Einstellungen"},
+        {L"Condition", L"Zustand"},
         {L"Protection", L"Schutz"},
-        {L"Police", L"Polizei"},
         {L"Movement", L"Bewegung"},
+        {L"Being noticed", L"Auffallen"},
         {L"Money", L"Geld"},
-        {L"Character", L"Charakter"},
         {L"General", L"Allgemein"},
         {L"Keys", L"Tasten"},
+        {L"Health", L"Gesundheit"},
+        {L"Stamina", L"Ausdauer"},
+        {L"Live from the game. 5 pins it full: run, swim and climb without tiring.",
+         L"Live aus dem Spiel. 5 heftet sie voll an: Rennen, Schwimmen und Klettern ohne Erschöpfung."},
+        {L"Vitals", L"Vitalwerte"},
+        {L"The six values the game keeps for you besides your health, each live and each pinnable.",
+         L"Die sechs Werte, die das Spiel neben der Gesundheit für dich führt, jeder live und jeder anheftbar."},
+        {L"Vital 1", L"Wert 1"},
+        {L"Vital 2", L"Wert 2"},
+        {L"Vital 3", L"Wert 3"},
+        {L"Vital 4", L"Wert 4"},
+        {L"Vital 5", L"Wert 5"},
+        {L"Vital 6", L"Wert 6"},
+        {L"Fill up", L"Alles auffüllen"},
+        {L"Your health, live from the game. 5 pins it: the game can't change it any more.",
+         L"Deine Gesundheit, live aus dem Spiel. 5 heftet sie an: Das Spiel kann sie nicht mehr ändern."},
+        {L"One of the six vitals, live from the game; which is which is still being found out.",
+         L"Einer der sechs Vitalwerte, live aus dem Spiel; welcher was ist, wird noch erforscht."},
+        {L"How fast you walk and run: half to three times the game's speed. 5 switches between the game's and yours, digits type it.",
+         L"Wie schnell du gehst und rennst: halb bis dreimal so schnell wie im Spiel. 5 wechselt zwischen Spiel und deinem Wert, Ziffern tippen ihn."},
+        {L"How high you jump: x1 is the game's own jump, x10 about ten times as high.",
+         L"Wie hoch du springst: x1 ist der Sprung des Spiels, x10 etwa zehnmal so hoch."},
+        {L"Live from the game. 5 pins it: at no star you are never wanted, at three the chase never ends.",
+         L"Live aus dem Spiel. 5 heftet sie an: bei keinem Stern wirst du nie gesucht, bei drei endet die Jagd nie."},
+        {L"The most stars the police can give you; five is the game's own.",
+         L"Die meisten Sterne, die dir die Polizei geben kann; fünf ist der Wert des Spiels."},
+        {L"Who doesn't react to you: the police, even while you are wanted, or everyone.",
+         L"Wer nicht auf dich reagiert: die Polizei, auch wenn du gesucht wirst, oder alle."},
+        {L"Health, stamina and the six vitals full. The preview shows your health now and after.",
+         L"Gesundheit, Ausdauer und die sechs Vitalwerte voll. Die Vorschau zeigt die Gesundheit jetzt und danach."},
         {L"Invincible", L"Unverwundbar"},
         {L"No damage from bullets, falls, explosions or fire. Off: you can be hurt again.",
          L"Kein Schaden durch Schüsse, Stürze, Explosionen oder Feuer. Aus: wieder normal verwundbar."},
-        {L"Heal", L"Heilen"},
-        {L"Health and all six vitals full. The preview shows your health now and after.",
-         L"Gesundheit und alle sechs Werte voll. Die Vorschau zeigt die Gesundheit jetzt und danach."},
-        {L"Stay on your feet", L"Nicht umfallen"},
-        {L"Hits and shoves don't knock you over.", L"Treffer und Stöße werfen dich nicht um."},
-        {L"Invisible", L"Unsichtbar"},
-        {L"You are not drawn, so nobody sees you.", L"Du wirst nicht gezeichnet, niemand sieht dich."},
-        {L"Never wanted", L"Nie gesucht"},
-        {L"Your wanted level stays at 0, whatever you do. Off: the previous maximum applies again.",
-         L"Die Fahndung bleibt bei 0, was du auch tust. Aus: die vorherige Höchststufe gilt wieder."},
-        {L"Wanted level", L"Fahndungslevel"},
-        {L"Sets the wanted level at once: 4 and 6 take a star off or add one.",
-         L"Setzt die Fahndung sofort: 4 und 6 nehmen einen Stern weg oder geben einen dazu."},
-        {L"Locked while Never wanted is on", L"Gesperrt, solange „Nie gesucht“ an ist"},
-        {L"Police ignore you", L"Polizei ignoriert dich"},
-        {L"Police officers don't react to you, even while you are wanted.",
-         L"Polizisten reagieren nicht auf dich, auch wenn du gesucht wirst."},
-        {L"Everyone ignores you", L"Alle ignorieren dich"},
-        {L"Passers-by and gangs don't react to you either.", L"Auch Passanten und Gangs reagieren nicht auf dich."},
-        {L"Unlimited stamina", L"Unendlich Ausdauer"},
-        {L"Run, swim and climb without tiring.", L"Rennen, Schwimmen und Klettern ohne Erschöpfung."},
-        {L"Run", L"Rennen"},
-        {L"How fast you run: Off, or up to three times as fast. The preview shows the speed.",
-         L"Wie schnell du rennst: Aus oder bis zu dreimal so schnell. Die Vorschau zeigt das Tempo."},
-        {L"Super jump", L"Supersprung"},
-        {L"Far higher jumps.", L"Viel höhere Sprünge."},
+        {L"Falling over", L"Umfallen"},
+        {L"Whether hits and shoves knock you over.", L"Ob Treffer und Stöße dich umwerfen."},
+        {L"As in the game", L"Wie im Spiel"},
+        {L"Never", L"Nie"},
+        {L"Running speed", L"Lauftempo"},
+        {L"Jump height", L"Sprunghöhe"},
         {L"With Invincible off, a high landing can hurt", L"Ohne Unverwundbar kann eine hohe Landung wehtun"},
-        {L"Hold in place", L"Festhalten"},
-        {L"You stay where you are; nothing can move you. Never on at the next start.",
-         L"Du bleibst, wo du bist; nichts kann dich bewegen. Beim nächsten Start nie an."},
-        {L"Launch up", L"Hochschleudern"},
-        {L"Throws you 25 m into the air.", L"Wirft dich 25 m in die Luft."},
-        {L"With Invincible off, the fall can hurt", L"Ohne Unverwundbar kann der Sturz wehtun"},
+        {L"Wanted level", L"Fahndung"},
+        {L"Highest wanted level", L"Höchste Fahndung"},
+        {L"Who ignores you", L"Wer dich ignoriert"},
+        {L"Nobody", L"Niemand"},
+        {L"The police", L"Die Polizei"},
+        {L"Everyone", L"Alle"},
+        {L"Visibility", L"Sichtbarkeit"},
+        {L"How much of you is seen: 100 % as in the game, 0 % invisible, see-through in between.",
+         L"Wie viel von dir zu sehen ist: 100 % wie im Spiel, 0 % unsichtbar, dazwischen durchscheinend."},
         {L"Cash", L"Bargeld"},
         {L"What you carry now.", L"Was du gerade bei dir hast."},
         {L"+$250,000", L"+250.000 $"},
         {L"The game's own cash cheat. The preview shows your cash now and after.",
          L"Der Geld-Cheat des Spiels. Die Vorschau zeigt dein Bargeld jetzt und danach."},
         {L"Counts in your story save", L"Zählt in deinem Story-Spielstand"},
-        {L"Bring the other character", L"Anderen Charakter herholen"},
-        {L"Brings Jason or Lucia, whoever you aren't playing, to you.",
-         L"Holt Jason oder Lucia, wen du gerade nicht spielst, zu dir."},
         {L"Reset this tab", L"Diesen Tab zurücksetzen"},
-        {L"Switches off everything on this tab and gives the game its own values back.",
-         L"Schaltet alles in diesem Tab aus und gibt dem Spiel seine eigenen Werte zurück."},
+        {L"Everything on this tab back to the game's own values, and nothing pinned.",
+         L"Alles in diesem Tab zurück auf die Werte des Spiels, nichts mehr angeheftet."},
         {L"Language", L"Sprache"},
         {L"The language of LuzMenu. Automatic follows Windows.", L"Die Sprache von LuzMenu. Automatisch folgt Windows."},
         {L"Automatic", L"Automatisch"},
         {L"Restore at start", L"Beim Start wiederherstellen"},
-        {L"Switches that were on are on again at the next start (Hold in place never is).",
-         L"Schalter, die an waren, sind beim nächsten Start wieder an (Festhalten nie)."},
+        {L"Values you changed and values you pinned are set again at the next start.",
+         L"Geänderte und angeheftete Werte gelten beim nächsten Start wieder."},
         {L"Open LuzMenu", L"LuzMenu öffnen"},
         {L"Opens and closes LuzMenu. Luz warns when another mod uses the same key.",
          L"Öffnet und schließt LuzMenu. Luz warnt, wenn eine andere Mod dieselbe Taste nutzt."},
         {L"On", L"An"},
         {L"Off", L"Aus"},
+        {L"Game", L"Spiel"},
         {L"NONE", L"KEINE"},
         {L"PRESS A KEY", L"TASTE DRÜCKEN"},
         {L"Press the key to use. Esc keeps the one it has.", L"Drück die neue Taste. Esc behält die alte."},
+        {L"Type the value, 5 or Enter takes it, Esc drops it.", L"Tipp den Wert, 5 oder Enter übernimmt, Esc verwirft."},
+        {L"Not a number", L"Keine Zahl"},
         {L"Action", L"Aktion"},
         {L"Live from the game", L"Live aus dem Spiel"},
+        {L"Pinned: the game can't change it", L"Angeheftet: Das Spiel kann den Wert nicht ändern"},
+        {L"Pinned", L"Angeheftet"},
+        {L"Unpinned", L"Gelöst"},
+        {L"Only pinning works here: 5", L"Hier geht nur Anheften: 5"},
+        {L"The game gives no stamina to read; 5 still pins it full",
+         L"Das Spiel gibt die Ausdauer nicht zu lesen; 5 heftet sie trotzdem voll an"},
+        {L"The game gives no value to read here", L"Das Spiel gibt hier keinen Wert zu lesen"},
         {L"Waits until you are in the game", L"Wartet, bis du im Spiel bist"},
         {L"This LuzHook gives LuzMenu no natives", L"Dieser LuzHook gibt LuzMenu keine Natives"},
         {L"NO NATIVES", L"KEINE NATIVES"},
@@ -104,11 +125,18 @@ const std::map<std::wstring, std::wstring>& german() {
         {L"This LuzHook has no cash cheat", L"Dieser LuzHook hat keinen Geld-Cheat"},
         {L"The other character is not available", L"Der andere Charakter ist nicht da"},
         {L"Brought the other character", L"Anderen Charakter hergeholt"},
-        {L"Everything on this tab is off", L"Alles in diesem Tab ist aus"},
+        {L"Everything on this tab is back to the game's", L"Alles in diesem Tab ist wieder wie im Spiel"},
         {L"Applied", L"Übernommen"},
         {L"Could not write LuzMenu.ini", L"LuzMenu.ini ließ sich nicht schreiben"},
         {L"SWITCH", L"SCHALTEN"},
         {L"CHANGE", L"ÄNDERN"},
+        {L"GAME", L"SPIEL"},
+        {L"PIN", L"ANHEFTEN"},
+        {L"UNPIN", L"LÖSEN"},
+        {L"TAKE", L"ÜBERNEHMEN"},
+        {L"DROP", L"VERWERFEN"},
+        {L"OPEN", L"ÖFFNEN"},
+        {L"BACK", L"ZURÜCK"},
         {L"DO", L"AUSFÜHREN"},
         {L"CLOSE", L"SCHLIESSEN"},
         {L"KEEP", L"BEHALTEN"},
@@ -119,6 +147,12 @@ const std::map<std::wstring, std::wstring>& german() {
 
 const char* kLangValues[] = {"auto", "en", "de"};
 
+// What 5 switches a slider to from the game's value, before it has had one of its own.
+constexpr int kFirstOwn[kFeatureCount] = {1, 1, 1, 0, 200, 50, 2};
+
+// How long a value set from the card is shown before the game's own is again.
+constexpr double kEditShown = 1.5;
+
 }  // namespace
 
 // ---- Start ------------------------------------------------------------------------------------------------------
@@ -127,6 +161,7 @@ MenuScreen::MenuScreen(std::wstring dir, std::wstring hostName, std::wstring hos
     : dir_(std::move(dir)), hostName_(std::move(hostName)), hostVersion_(std::move(hostVersion)), shared_(shared) {
     CreateDirectoryW((dir_ + L"\\settings").c_str(), nullptr);
     ini_ = dir_ + L"\\settings\\LuzMenu.ini";
+    for (double& a : editedAt_) a = -10;
     buildTabs();
     loadIni(true);
     noteOwnWrite();
@@ -140,104 +175,109 @@ void MenuScreen::buildTabs() {
         r.label = label;
         return r;
     };
-    auto toggle = [](int f, const wchar_t* label, const wchar_t* help, const wchar_t* note = L"") {
+    auto row = [](Kind k, const wchar_t* label, const wchar_t* help, const wchar_t* note = L"") {
         Row r;
-        r.kind = Kind::Toggle;
+        r.kind = k;
+        r.label = label;
+        r.help = help;
+        r.note = note;
+        return r;
+    };
+    auto feature = [&](Kind k, int f, const wchar_t* label, const wchar_t* help, const wchar_t* note = L"") {
+        Row r = row(k, label, help, note);
         r.feature = f;
-        r.label = label;
-        r.help = help;
-        r.note = note;
         return r;
     };
-    auto action = [](Act a, const wchar_t* label, const wchar_t* help, const wchar_t* note = L"") {
-        Row r;
-        r.kind = Kind::Action;
+    auto live = [&](Kind k, int l, const wchar_t* label, const wchar_t* help) {
+        Row r = row(k, label, help);
+        r.live = l;
+        return r;
+    };
+    auto action = [&](Act a, const wchar_t* label, const wchar_t* help, const wchar_t* note = L"") {
+        Row r = row(Kind::Action, label, help, note);
         r.act = a;
-        r.label = label;
-        r.help = help;
-        r.note = note;
         return r;
     };
+
+    // The vitals' page.
+    Tab vitals{L"Vitals", L'\xE95E', {}};
+    {
+        static const wchar_t* names[6] = {L"Vital 1", L"Vital 2", L"Vital 3", L"Vital 4", L"Vital 5", L"Vital 6"};
+        for (int i = 0; i < 6; i++)
+            vitals.rows.push_back(live(Kind::Live, kVital0 + i, names[i],
+                                       L"One of the six vitals, live from the game; which is which is still being found out."));
+    }
+    pages_ = {vitals};
+
     Tab player{L"Player", L'\xE77B', {}};
     auto& p = player.rows;
+    p.push_back(header(L"Condition"));
+    p.push_back(live(Kind::Live, kHealth, L"Health",
+                     L"Your health, live from the game. 5 pins it: the game can't change it any more."));
+    {
+        Row r = live(Kind::Live, kStamina, L"Stamina",
+                     L"Live from the game. 5 pins it full: run, swim and climb without tiring.");
+        r.settable = false;
+        p.push_back(r);
+    }
+    {
+        Row r = row(Kind::Page, L"Vitals",
+                    L"The six values the game keeps for you besides your health, each live and each pinnable.");
+        r.page = 0;
+        p.push_back(r);
+    }
+    p.push_back(action(Act::Heal, L"Fill up", L"Health, stamina and the six vitals full. The preview shows your health now and after."));
     p.push_back(header(L"Protection"));
-    p.push_back(toggle(kGod, L"Invincible",
-                       L"No damage from bullets, falls, explosions or fire. Off: you can be hurt again."));
-    p.push_back(action(Act::Heal, L"Heal", L"Health and all six vitals full. The preview shows your health now and after."));
-    p.push_back(toggle(kNoRagdoll, L"Stay on your feet", L"Hits and shoves don't knock you over."));
-    p.push_back(toggle(kInvisible, L"Invisible", L"You are not drawn, so nobody sees you."));
-    p.push_back(header(L"Police"));
-    p.push_back(toggle(kNeverWanted, L"Never wanted",
-                       L"Your wanted level stays at 0, whatever you do. Off: the previous maximum applies again."));
+    p.push_back(feature(Kind::Toggle, kGod, L"Invincible",
+                        L"No damage from bullets, falls, explosions or fire. Off: you can be hurt again."));
     {
-        Row r;
-        r.kind = Kind::Stars;
-        r.label = L"Wanted level";
-        r.help = L"Sets the wanted level at once: 4 and 6 take a star off or add one.";
+        Row r = feature(Kind::Choice, kRagdoll, L"Falling over", L"Whether hits and shoves knock you over.");
+        r.options = {L"As in the game", L"Never"};
         p.push_back(r);
     }
-    p.push_back(toggle(kPoliceIgnore, L"Police ignore you", L"Police officers don't react to you, even while you are wanted."));
-    p.push_back(toggle(kEveryoneIgnore, L"Everyone ignores you", L"Passers-by and gangs don't react to you either."));
     p.push_back(header(L"Movement"));
-    p.push_back(toggle(kStamina, L"Unlimited stamina", L"Run, swim and climb without tiring."));
+    p.push_back(feature(Kind::Slider, kRunRate, L"Running speed",
+                        L"How fast you walk and run: half to three times the game's speed. 5 switches between the game's and yours, digits type it."));
+    p.push_back(feature(Kind::Slider, kJump, L"Jump height",
+                        L"How high you jump: x1 is the game's own jump, x10 about ten times as high.",
+                        L"With Invincible off, a high landing can hurt"));
+    p.push_back(header(L"Being noticed"));
+    p.push_back(live(Kind::Stars, kWanted, L"Wanted level",
+                     L"Live from the game. 5 pins it: at no star you are never wanted, at three the chase never ends."));
+    p.push_back(feature(Kind::Stars, kMaxWanted, L"Highest wanted level",
+                        L"The most stars the police can give you; five is the game's own."));
     {
-        Row r;
-        r.kind = Kind::Steps;
-        r.feature = kRun;
-        r.label = L"Run";
-        r.help = L"How fast you run: Off, or up to three times as fast. The preview shows the speed.";
-        for (int i = 0; i < kRunSteps; i++) r.options.push_back(runLabel(i));
+        Row r = feature(Kind::Choice, kIgnore, L"Who ignores you",
+                        L"Who doesn't react to you: the police, even while you are wanted, or everyone.");
+        r.options = {L"Nobody", L"The police", L"Everyone"};
         p.push_back(r);
     }
-    p.push_back(toggle(kSuperJump, L"Super jump", L"Far higher jumps.", L"With Invincible off, a high landing can hurt"));
-    p.push_back(toggle(kFreeze, L"Hold in place",
-                       L"You stay where you are; nothing can move you. Never on at the next start."));
-    p.push_back(action(Act::Launch, L"Launch up", L"Throws you 25 m into the air.", L"With Invincible off, the fall can hurt"));
+    p.push_back(feature(Kind::Slider, kVisibility, L"Visibility",
+                        L"How much of you is seen: 100 % as in the game, 0 % invisible, see-through in between."));
     p.push_back(header(L"Money"));
-    {
-        Row r;
-        r.kind = Kind::Value;
-        r.label = L"Cash";
-        r.help = L"What you carry now.";
-        p.push_back(r);
-    }
+    p.push_back(row(Kind::Value, L"Cash", L"What you carry now."));
     p.push_back(action(Act::AddCash, L"+$250,000", L"The game's own cash cheat. The preview shows your cash now and after.",
                        L"Counts in your story save"));
-    p.push_back(header(L"Character"));
-    p.push_back(action(Act::BringOther, L"Bring the other character",
-                       L"Brings Jason or Lucia, whoever you aren't playing, to you."));
-    {
-        Row r;
-        r.kind = Kind::Reset;
-        r.label = L"Reset this tab";
-        r.help = L"Switches off everything on this tab and gives the game its own values back.";
-        p.push_back(r);
-    }
+    p.push_back(row(Kind::Reset, L"Reset this tab", L"Everything on this tab back to the game's own values, and nothing pinned."));
 
     Tab settings{L"Settings", L'\xE713', {}};
     auto& s = settings.rows;
     s.push_back(header(L"General"));
     {
-        Row r;
-        r.kind = Kind::Choice;
-        r.label = L"Language";
-        r.help = L"The language of LuzMenu. Automatic follows Windows.";
+        Row r = row(Kind::Choice, L"Language", L"The language of LuzMenu. Automatic follows Windows.");
         r.setting = "luzmenu.language";
         r.options = {L"Automatic", L"English", L"Deutsch"};
         s.push_back(r);
     }
     {
-        Row r = toggle(-1, L"Restore at start",
-                       L"Switches that were on are on again at the next start (Hold in place never is).");
+        Row r = row(Kind::Toggle, L"Restore at start",
+                    L"Values you changed and values you pinned are set again at the next start.");
         r.setting = "luzmenu.restore";
         s.push_back(r);
     }
     s.push_back(header(L"Keys"));
     {
-        Row r;
-        r.kind = Kind::KeyBind;
-        r.label = L"Open LuzMenu";
-        r.help = L"Opens and closes LuzMenu. Luz warns when another mod uses the same key.";
+        Row r = row(Kind::KeyBind, L"Open LuzMenu", L"Opens and closes LuzMenu. Luz warns when another mod uses the same key.");
         r.setting = "keys.open";
         s.push_back(r);
     }
@@ -252,12 +292,15 @@ void MenuScreen::loadIni(bool atStart) {
     restore_ = iniGet(ini_, "luzmenu.restore", "1") != "0";
     int open = vkFromName(iniGet(ini_, "keys.open", "F2"));
     openVk_ = open ? open : VK_F2;
+    const bool fresh = atStart && !restore_;
     for (int f = 0; f < kFeatureCount; f++) {
-        int v = atoi(iniGet(ini_, std::string("player.") + kFeatureKeys[f], "0").c_str());
-        if (f == kRun) v = std::clamp(v, 0, kRunSteps - 1);
-        else v = v ? 1 : 0;
-        if (atStart && (!restore_ || !kRestored[f])) v = 0;
-        shared_->want[f] = v;
+        const Range& r = kFeatureRange[f];
+        shared_->want[f] = fresh ? r.game : iniValue(iniGet(ini_, std::string("player.") + kFeatureKeys[f]), r, r.game);
+    }
+    for (int i = 0; i < kLiveCount; i++) {
+        Range r = kLiveRange[i];
+        if (i == kHealth) r.hi = INT_MAX;  // its top is known only in game
+        shared_->pinned[i] = fresh ? kUnpinned : iniValue(iniGet(ini_, std::string("pin.") + kLiveKeys[i]), r, kUnpinned);
     }
 }
 
@@ -287,6 +330,86 @@ std::wstring MenuScreen::tr(const std::wstring& en) const {
     return it == t.end() ? en : it->second;
 }
 
+// ---- Values -----------------------------------------------------------------------------------------------------
+
+void MenuScreen::writeIni(const std::string& key, const std::string& v) {
+    if (!iniSet(ini_, key, v)) {
+        status_ = tr(L"Could not write LuzMenu.ini");
+        statusColor_ = red();
+    }
+    noteOwnWrite();
+}
+
+void MenuScreen::setFeature(int f, int v) {
+    v = clampTo(kFeatureRange[f], v);
+    shared_->want[f] = v;
+    writeIni(std::string("player.") + kFeatureKeys[f], iniText(v, kFeatureRange[f].unit));
+}
+
+void MenuScreen::pin(int l, int v) {
+    shared_->pinned[l] = v;
+    writeIni(std::string("pin.") + kLiveKeys[l], v == kUnpinned ? "" : iniText(v, kLiveRange[l].unit));
+}
+
+// A live value set from the card: held there if it is pinned, else set once.
+void MenuScreen::setLive(int l, int v, double t) {
+    edited_[l] = v;
+    editedAt_[l] = t;
+    if (shared_->pinned[l] != kUnpinned) pin(l, v);
+    else shared_->post({Act::SetLive, l, v});
+}
+
+void MenuScreen::setSetting(const Row& r, const std::string& v) {
+    if (!iniSet(ini_, r.setting, v)) {
+        status_ = tr(L"Could not write LuzMenu.ini");
+        statusColor_ = red();
+        return;
+    }
+    noteOwnWrite();
+    loadIni(false);
+    status_ = tr(L"Applied");
+    statusColor_ = green();
+}
+
+Range MenuScreen::rangeOf(const Row& r) const {
+    if (r.feature >= 0) return kFeatureRange[r.feature];
+    if (r.live >= 0) return liveRange(snap_, r.live);
+    return {0, static_cast<int>(r.options.size()) - 1, 1, 0, Unit::Count};
+}
+
+// The row's value now; a live one as the card last set it, pinned it, or the game shows it (-1: not known).
+int MenuScreen::rowValue(const Row& r, double t) const {
+    if (r.feature >= 0) return shared_->want[r.feature];
+    if (r.live >= 0) {
+        if (t - editedAt_[r.live] < kEditShown) return edited_[r.live];
+        const int p = shared_->pinned[r.live];
+        return p != kUnpinned ? p : liveValue(snap_, r.live);
+    }
+    if (r.setting == "luzmenu.restore") return restore_ ? 1 : 0;
+    if (r.setting == "luzmenu.language") {
+        for (int i = 0; i < 3; i++)
+            if (langSetting_ == kLangValues[i]) return i;
+    }
+    return 0;
+}
+
+bool MenuScreen::rowActive(const Row& r) const {
+    if (r.feature >= 0) return shared_->want[r.feature] != kFeatureRange[r.feature].game;
+    if (r.live >= 0) return shared_->pinned[r.live] != kUnpinned;
+    if (r.kind == Kind::Page) {
+        for (const Row& x : pages_[r.page].rows)
+            if (rowActive(x)) return true;
+    }
+    return false;
+}
+
+std::wstring MenuScreen::valueText(const Row& r, int v) const {
+    if (v < 0) return L"–";
+    const bool de = lang_ == "de";
+    if (r.live == kHealth) return std::to_wstring(v) + L" / " + std::to_wstring(rangeOf(r).hi);
+    return formatValue(v, rangeOf(r).unit, de);
+}
+
 // ---- Input ------------------------------------------------------------------------------------------------------
 
 void MenuScreen::key(Key k, int vk) {
@@ -302,15 +425,17 @@ void MenuScreen::key(Key k, int vk) {
     wake();
 }
 
+std::vector<MenuScreen::Row>& MenuScreen::rows() { return page_ >= 0 ? pages_[page_].rows : tabs_[tab_].rows; }
+
 bool MenuScreen::selectable(const Row& r) const { return r.kind != Kind::Header; }
 
 void MenuScreen::moveSel(int dir) {
     status_.clear();
-    auto& rows = tabs_[tab_].rows;
-    const int n = static_cast<int>(rows.size());
+    auto& rs = rows();
+    const int n = static_cast<int>(rs.size());
     for (int i = 1; i <= n; i++) {
         int j = ((sel_ + dir * i) % n + n) % n;
-        if (selectable(rows[j])) {
+        if (selectable(rs[j])) {
             sel_ = j;
             return;
         }
@@ -323,91 +448,168 @@ void MenuScreen::say(const std::wstring& text, D2D1_COLOR_F color, double t) {
     statusAt_ = t;
 }
 
-void MenuScreen::setFeature(int f, int v) {
-    shared_->want[f] = v;
-    if (!iniSet(ini_, std::string("player.") + kFeatureKeys[f], std::to_string(v))) {
-        status_ = tr(L"Could not write LuzMenu.ini");
-        statusColor_ = red();
-    }
-    noteOwnWrite();
+bool MenuScreen::typeable(const Row& r) const {
+    return r.kind == Kind::Slider || r.kind == Kind::Stars || (r.kind == Kind::Live && r.settable);
 }
 
-void MenuScreen::setSetting(const Row& r, const std::string& v) {
-    if (!iniSet(ini_, r.setting, v)) {
-        status_ = tr(L"Could not write LuzMenu.ini");
-        statusColor_ = red();
-        return;
-    }
-    noteOwnWrite();
-    loadIni(false);
-    status_ = tr(L"Applied");
-    statusColor_ = green();
-}
-
-int MenuScreen::rowValue(const Row& r) const {
-    if (r.feature >= 0) return shared_->want[r.feature];
-    if (r.setting == "luzmenu.restore") return restore_ ? 1 : 0;
-    if (r.setting == "luzmenu.language") {
-        for (int i = 0; i < 3; i++)
-            if (langSetting_ == kLangValues[i]) return i;
-    }
-    return 0;
-}
-
-bool MenuScreen::rowActive(const Row& r) const {
-    return (r.kind == Kind::Toggle || r.kind == Kind::Steps) && r.feature >= 0 && shared_->want[r.feature] > 0;
-}
-
+// 4 and 6.
 void MenuScreen::change(Row& r, int dir, double t) {
     switch (r.kind) {
     case Kind::Toggle: {
-        const int now = rowValue(r);
-        const int v = dir == 0 ? !now : dir > 0 ? 1 : 0;
+        const int now = rowValue(r, t), v = dir > 0 ? 1 : 0;
         if (v == now) return;
         if (r.feature >= 0) setFeature(r.feature, v);
         else setSetting(r, v ? "1" : "0");
         break;
     }
-    case Kind::Steps: {
-        const int n = static_cast<int>(r.options.size());
-        int v = rowValue(r) + (dir == 0 ? 1 : dir);
-        v = dir == 0 ? v % n : std::clamp(v, 0, n - 1);
-        if (v != rowValue(r)) setFeature(r.feature, v);
-        break;
-    }
     case Kind::Choice: {
         const int n = static_cast<int>(r.options.size());
-        const int v = ((rowValue(r) + (dir == 0 ? 1 : dir)) % n + n) % n;
-        setSetting(r, kLangValues[v]);
+        const int v = ((rowValue(r, t) + dir) % n + n) % n;
+        if (r.feature >= 0) setFeature(r.feature, v);
+        else setSetting(r, kLangValues[v]);
         break;
     }
-    case Kind::Stars: {
-        if (shared_->want[kNeverWanted]) {
-            say(tr(L"Locked while Never wanted is on"), amber(), t);
+    case Kind::Slider:
+    case Kind::Stars:
+    case Kind::Live: {
+        if (r.kind == Kind::Live && !r.settable) {
+            say(tr(L"Only pinning works here: 5"), white(0.7f), t);
             return;
         }
-        const int now = pendingWanted_ >= 0 && t - pendingWantedAt_ < 1.5 ? pendingWanted_ : snap_.wanted;
-        const int v = std::clamp(now + (dir == 0 ? 1 : dir), 0, 5);
-        if (dir == 0 && now == 5) {
-            pendingWanted_ = 0;
-        } else {
-            if (v == now) return;
-            pendingWanted_ = v;
+        const int now = rowValue(r, t);
+        if (now < 0) {
+            say(tr(L"The game gives no value to read here"), amber(), t);
+            return;
         }
-        pendingWantedAt_ = t;
-        shared_->post({Act::SetWanted, pendingWanted_});
+        const int v = nudge(rangeOf(r), now, dir, nudges_);
+        if (v == now) return;
+        if (r.feature >= 0) setFeature(r.feature, v);
+        else setLive(r.live, v, t);
         break;
     }
     default: break;
     }
 }
 
+// 5 and Enter.
+void MenuScreen::select(Row& r, double t) {
+    switch (r.kind) {
+    case Kind::Toggle:
+    case Kind::Choice: {
+        if (r.kind == Kind::Toggle) change(r, rowValue(r, t) ? -1 : 1, t);
+        else change(r, 1, t);
+        break;
+    }
+    case Kind::Slider:
+    case Kind::Stars:
+        if (r.feature >= 0) {  // between the game's value and your own
+            const int now = shared_->want[r.feature], game = kFeatureRange[r.feature].game;
+            if (now != game) {
+                r.last = now;
+                setFeature(r.feature, game);
+            } else {
+                setFeature(r.feature, r.last >= 0 ? r.last : kFirstOwn[r.feature]);
+            }
+            break;
+        }
+        [[fallthrough]];
+    case Kind::Live: {
+        if (shared_->pinned[r.live] != kUnpinned) {
+            pin(r.live, kUnpinned);
+            say(tr(L"Unpinned"), white(0.7f), t);
+            break;
+        }
+        int v = r.settable ? rowValue(r, t) : kLiveRange[r.live].hi;
+        if (v < 0) v = kLiveRange[r.live].game;  // not readable: pinned at the game's full value
+        if (r.live == kHealth && v < 1) {
+            say(tr(L"The game gives no value to read here"), amber(), t);
+            break;
+        }
+        pin(r.live, v);
+        say(tr(L"Pinned") + L"  ·  " + valueText(r, v), rgba(kPink), t);
+        break;
+    }
+    case Kind::Action:
+        if (r.act == Act::AddCash) cashBefore_ = snap_.cash, cashAfter_ = -1;
+        shared_->post({r.act});
+        break;
+    case Kind::Reset:
+        for (int f = 0; f < kFeatureCount; f++)
+            if (shared_->want[f] != kFeatureRange[f].game) setFeature(f, kFeatureRange[f].game);
+        for (int l = 0; l < kLiveCount; l++)
+            if (shared_->pinned[l] != kUnpinned) pin(l, kUnpinned);
+        say(tr(L"Everything on this tab is back to the game's"), green(), t);
+        break;
+    case Kind::KeyBind: capturing_ = true; break;
+    case Kind::Page:
+        pageSel_ = sel_;
+        page_ = r.page;
+        sel_ = -1;
+        moveSel(1);
+        pageAt_ = t;
+        pageDir_ = 1;
+        list_.reset();
+        break;
+    default: break;
+    }
+}
+
+// Del: the game's own value back.
+void MenuScreen::toDefault(Row& r, double t) {
+    if (r.feature >= 0) {
+        const int now = shared_->want[r.feature], game = kFeatureRange[r.feature].game;
+        if (now == game) return;
+        if (r.kind == Kind::Slider || r.kind == Kind::Stars) r.last = now;
+        setFeature(r.feature, game);
+    } else if (r.live >= 0 && shared_->pinned[r.live] != kUnpinned) {
+        pin(r.live, kUnpinned);
+        say(tr(L"Unpinned"), white(0.7f), t);
+    }
+}
+
+void MenuScreen::commitTyped(Row& r, double t) {
+    typing_ = false;
+    int v = 0;
+    if (!parseTyped(typed_, rangeOf(r), v)) {
+        say(tr(L"Not a number"), red(), t);
+        return;
+    }
+    if (r.feature >= 0) setFeature(r.feature, v);
+    else if (r.live >= 0) setLive(r.live, v, t);
+}
+
 void MenuScreen::onKey(Key k, int vk, double t) {
     if (!isOpen_) return;
-    auto& rows = tabs_[tab_].rows;
+    auto& rs = rows();
+    if (sel_ < 0 || sel_ >= static_cast<int>(rs.size())) return;
+    Row& r = rs[sel_];
+
+    // Typing a value: digits, one back, take it, or drop it. Anything else drops it too, then does what it does.
+    if (k == Key::Char) {
+        if (!typing_) {
+            if (!typeable(r)) return;
+            typing_ = true;
+            typed_.clear();
+        }
+        if (typed_.size() < 8) typed_ += static_cast<wchar_t>(vk);
+        return;
+    }
+    if (typing_) {
+        if (k == Key::Erase) {
+            if (!typed_.empty()) typed_.pop_back();
+            if (typed_.empty()) typing_ = false;
+            return;
+        }
+        if (k == Key::Select) return commitTyped(r, t);
+        typing_ = false;
+        if (k == Key::Cancel || k == Key::Back) return;
+    }
+    if (k == Key::Erase || k == Key::Cancel) k = Key::Back;
+
     if ((k == Key::TabPrev || k == Key::TabNext) && !capturing_) {
         const int n = static_cast<int>(tabs_.size());
         tab_ = (tab_ + (k == Key::TabNext ? 1 : n - 1)) % n;
+        page_ = -1;
         pageAt_ = t;
         pageDir_ = k == Key::TabNext ? 1 : -1;
         list_.reset();
@@ -416,36 +618,40 @@ void MenuScreen::onKey(Key k, int vk, double t) {
         moveSel(1);
         return;
     }
-    if (sel_ >= static_cast<int>(rows.size())) return;
-    Row& r = rows[sel_];
     if (k == Key::Capture) {
         capturing_ = false;
         if (vk == VK_ESCAPE || vk == VK_BACK || vk == VK_GAMEPAD_B || vk == 0) return;
         setSetting(r, vkName(vk));
         return;
     }
+    // Held 4 or 6 on the same row: bigger steps (the first repeat comes after the keyboard's delay).
+    if (k == Key::Left || k == Key::Right) {
+        if (k == lastNudge_ && sel_ == nudgeRow_ && t - nudgeAt_ < 0.6) nudges_++;
+        else nudges_ = 0;
+        lastNudge_ = k;
+        nudgeRow_ = sel_;
+        nudgeAt_ = t;
+    }
     switch (k) {
     case Key::Up: moveSel(-1); return;
     case Key::Down: moveSel(1); return;
-    case Key::Back: want_ = false; return;
+    case Key::Back:
+        if (page_ >= 0) {
+            page_ = -1;
+            sel_ = pageSel_;
+            pageAt_ = t;
+            pageDir_ = -1;
+            list_.reset();
+            status_.clear();
+        } else {
+            want_ = false;
+        }
+        return;
     case Key::Left: change(r, -1, t); return;
     case Key::Right: change(r, 1, t); return;
-    case Key::Select: break;
+    case Key::Default: toDefault(r, t); return;
+    case Key::Select: select(r, t); return;
     default: return;
-    }
-    switch (r.kind) {
-    case Kind::Action:
-        if (r.act == Act::Heal) healthBefore_ = snap_.health;
-        if (r.act == Act::AddCash) cashBefore_ = snap_.cash, cashAfter_ = -1;
-        shared_->post({r.act, 0});
-        break;
-    case Kind::Reset:
-        for (const Row& x : rows)
-            if (x.feature >= 0 && shared_->want[x.feature]) setFeature(x.feature, 0);
-        say(tr(L"Everything on this tab is off"), green(), t);
-        break;
-    case Kind::KeyBind: capturing_ = true; break;
-    default: change(r, 0, t); break;
     }
 }
 
@@ -459,11 +665,14 @@ void MenuScreen::tick(double t) {
         list_.reset();
         status_.clear();
         capturing_ = false;
-        if (sel_ >= static_cast<int>(tabs_[tab_].rows.size()) || !selectable(tabs_[tab_].rows[sel_])) moveSel(1);
+        typing_ = false;
+        auto& rs = rows();
+        if (sel_ < 0 || sel_ >= static_cast<int>(rs.size()) || !selectable(rs[sel_])) moveSel(1);
         cardLock_.claim();  // Luz closes
     } else if (!want_ && isOpen_) {
         isOpen_ = false;
         capturing_ = false;
+        typing_ = false;
     } else if (isOpen_ && cardLock_.lost()) {
         want_ = false;  // Luz opened: one card at a time
     }
@@ -515,8 +724,8 @@ void MenuScreen::bar(Gfx& g, float x, float cy, float w, float h, float v, D2D1_
             kit_.solid(fill));
 }
 
-// Five stars ending at RIGHT, LIT of them lit.
-void MenuScreen::stars(Gfx& g, float right, float cy, int lit, float size, float alpha, bool onLight) {
+// Five stars ending at RIGHT, LIT of them lit; MARK: a fine tick after that many (the game's own), -1 none.
+void MenuScreen::stars(Gfx& g, float right, float cy, int lit, float size, float alpha, bool onLight, int mark) {
     const Font f = font(kIcons, size);
     const float step = size * 1.18f;
     for (int i = 0; i < 5; i++) {
@@ -525,6 +734,18 @@ void MenuScreen::stars(Gfx& g, float right, float cy, int lit, float size, float
         D2D1_COLOR_F c = on ? rgba(kPink, alpha) : onLight ? ink(0.22f * alpha) : white(0.22f * alpha);
         kit_.textMid(g, on ? L"\xE735" : L"\xE734", f, x, cy, c);
     }
+    if (mark >= 0 && mark < 5) {
+        const float x = right - (5 - mark) * step - step * 0.05f, s = kit_.scale();
+        g.dc->FillRoundedRectangle(D2D1::RoundedRect(D2D1::RectF(x - 1.25f * s, cy - 13 * s, x + 1.25f * s, cy + 13 * s),
+                                                     1.25f * s, 1.25f * s),
+                                   kit_.solid(onLight ? ink(0.45f) : white(0.55f)));
+    }
+}
+
+// The pin of a pinned value, its right end at RIGHT.
+void MenuScreen::pinMark(Gfx& g, float right, float cy, bool hl) {
+    const float s = kit_.scale();
+    kit_.textMid(g, L"\xE840", font(kIcons, 22 * s), right, cy, hl ? rgba(kPink) : rgba(255, 120, 190, 1), 2);
 }
 
 void MenuScreen::paintStatus(Gfx& g, const Card& c) {
@@ -589,27 +810,30 @@ void MenuScreen::paintTabs(Gfx& g, const Card& c, double t) {
     g.dc->PopAxisAlignedClip();
 }
 
-void MenuScreen::paintPreview(Gfx& g, const Card& c, const Row& r) {
+void MenuScreen::paintPreview(Gfx& g, const Card& c, const Row& r, double t) {
     const float s = c.s, cy = kit_.listBottom(c) + 41 * s, x1 = c.x1;
     const Font f = font(kUi, 21 * s, DWRITE_FONT_WEIGHT_SEMI_BOLD);
-    if (!snap_.inWorld && r.kind != Kind::Steps) return;
+    const bool de = lang_ == "de";
     switch (r.kind) {
-    case Kind::Stars: {
-        const bool locked = shared_->want[kNeverWanted] != 0;
-        stars(g, x1, cy, locked ? 0 : snap_.wanted, 28 * s, locked ? 0.4f : 1, false);
+    case Kind::Stars:
+        if (r.feature >= 0 || snap_.inWorld) stars(g, x1, cy, rowValue(r, t), 28 * s, 1, false);
+        break;
+    case Kind::Slider: {  // the game's value beside yours
+        const Range rg = rangeOf(r);
+        kit_.textMid(g, tr(L"Game") + L"  " + formatValue(rg.game, rg.unit, de), f, x1, cy, white(0.55f), 2);
         break;
     }
-    case Kind::Steps: {  // the run speed: a segment per step
-        const int n = static_cast<int>(r.options.size()) - 1, v = shared_->want[r.feature];
-        const float sw = 26 * s, gap = 6 * s;
-        for (int i = 0; i < n; i++) {
-            const float x = x1 - (n - i) * (sw + gap) + gap;
-            g.dc->FillRoundedRectangle(D2D1::RoundedRect(D2D1::RectF(x, cy - 7 * s, x + sw, cy + 7 * s), 3 * s, 3 * s),
-                                       kit_.solid(i < v ? rgba(kPink) : white(0.14f)));
-        }
+    case Kind::Live: {  // the game's own value now, whatever the row shows
+        const int v = snap_.inWorld ? liveValue(snap_, r.live) : -1;
+        if (v < 0) break;
+        const Range rg = liveRange(snap_, r.live);
+        const float bw = 150 * s;
+        bar(g, x1 - bw, cy, bw, 8 * s, static_cast<float>(v - rg.lo) / std::max(1, rg.hi - rg.lo), rgba(kPink), white(0.16f));
+        kit_.textMid(g, tr(L"Game") + L"  " + valueText(r, v), f, x1 - bw - 16 * s, cy, white(0.55f), 2);
         break;
     }
     case Kind::Action:
+        if (!snap_.inWorld) break;
         if (r.act == Act::Heal && snap_.healthMax > 0) {
             const float bw = 90 * s;
             bar(g, x1 - bw, cy, bw, 8 * s, 1, green(), white(0.16f));
@@ -618,7 +842,7 @@ void MenuScreen::paintPreview(Gfx& g, const Card& c, const Row& r) {
         } else if (r.act == Act::AddCash && snap_.cashKnown) {
             const long long before = cashAfter_ >= 0 ? cashBefore_ : snap_.cash;
             const long long after = cashAfter_ >= 0 ? cashAfter_ : snap_.cash + 250000;
-            kit_.textMid(g, dollars(before, lang_ == "de") + L"  →  " + dollars(after, lang_ == "de"), f, x1, cy, white(0.8f), 2);
+            kit_.textMid(g, dollars(before, de) + L"  →  " + dollars(after, de), f, x1, cy, white(0.8f), 2);
         }
         break;
     default: break;
@@ -634,20 +858,21 @@ void MenuScreen::paintCard(Gfx& g, float w, float h, double t, double dt) {
     paintStatus(g, c);
 
     kit_.beginPage(g, c, t - pageAt_, pageDir_);
-    paintTabs(g, c, t);
+    if (page_ >= 0) kit_.backTitle(g, c, upper(tr(pages_[page_].name)), upper(tr(tabs_[tab_].name)));
+    else paintTabs(g, c, t);
 
-    auto& rows = tabs_[tab_].rows;
+    auto& rs = rows();
     const float top = kit_.listTop(c), bottom = kit_.listBottom(c), view = bottom - top;
     std::vector<float> ys;
     float total = 0;
-    for (const Row& r : rows) {
+    for (const Row& r : rs) {
         ys.push_back(total);
         total += (r.kind == Kind::Header ? kHeadRowH : kSetRowH) * s;
     }
-    auto rh = [&](size_t i) { return (rows[i].kind == Kind::Header ? kHeadRowH : kSetRowH) * s; };
-    const int sel = sel_ < static_cast<int>(rows.size()) && selectable(rows[sel_]) ? sel_ : -1;
+    auto rh = [&](size_t i) { return (rs[i].kind == Kind::Header ? kHeadRowH : kSetRowH) * s; };
+    const int sel = sel_ >= 0 && sel_ < static_cast<int>(rs.size()) && selectable(rs[sel_]) ? sel_ : -1;
     if (sel >= 0) {
-        const float above = sel > 0 && rows[sel - 1].kind == Kind::Header ? rh(sel - 1) : 0;
+        const float above = sel > 0 && rs[sel - 1].kind == Kind::Header ? rh(sel - 1) : 0;
         kit_.scrollTo(list_, ys[sel], rh(sel), above, total, view, dt);
     } else {
         kit_.scrollTo(list_, -1, 0, 0, total, view, dt);
@@ -660,61 +885,78 @@ void MenuScreen::paintCard(Gfx& g, float w, float h, double t, double dt) {
     const Font valueF = font(kUi, 25 * s);
     const Font glyphF = font(kIcons, 20 * s);
     const bool stale = !snap_.inWorld;
-    for (size_t i = 0; i < rows.size(); i++) {
-        Row& r = rows[i];
+    for (size_t i = 0; i < rs.size(); i++) {
+        Row& r = rs[i];
         const float y = top + ys[i] - scroll, h2 = rh(i), cy = y + h2 / 2;
         if (y > bottom || y + h2 < top) continue;
         if (r.kind == Kind::Header) {
             kit_.text(g, upper(tr(r.label)), heading(27, s), x0, y + h2 - 40 * s, white(0.92f));
             continue;
         }
-        const bool hl = onLightAt(y, h2);
+        const bool hl = onLightAt(y, h2), chosen = static_cast<int>(i) == sel;
         const D2D1_COLOR_F fg = hl ? ink() : white(), dim = hl ? ink(0.55f) : white(0.55f);
-        // Markers: pink while it acts, amber where it has a side effect.
-        if (rowActive(r))
+        const bool on = rowActive(r), noted = !r.note.empty() && (r.kind == Kind::Action || !shared_->want[kGod]);
+        // Markers: pink while it acts, amber where it acts with a side effect (an action's: always).
+        if (on && noted)
+            g.dc->FillEllipse(D2D1::Ellipse({x0 - 17 * s, cy}, 4.5f * s, 4.5f * s), kit_.solid(amber(0.95f)));
+        else if (on)
             g.dc->FillEllipse(D2D1::Ellipse({x0 - 17 * s, cy}, 4.5f * s, 4.5f * s), kit_.solid(rgba(kPink)));
-        else if (!r.note.empty())
+        else if (r.kind == Kind::Action && noted)
             g.dc->FillEllipse(D2D1::Ellipse({x0 - 17 * s, cy}, 3.5f * s, 3.5f * s), kit_.solid(amber(0.9f)));
         kit_.textMid(g, tr(r.label), labelF, x0 + 4 * s, cy, fg);
+        const bool typingHere = typing_ && chosen;
+        const bool pinned = r.live >= 0 && shared_->pinned[r.live] != kUnpinned;
         switch (r.kind) {
         case Kind::Toggle: {
-            const int v = rowValue(r);
+            const int v = rowValue(r, t);
             r.knob = approach(r.knob, v ? 1.f : 0.f, dt, 18);
             kit_.toggle(g, x1, cy, r.knob, hl);
             kit_.textMid(g, tr(v ? L"On" : L"Off"), valueF, x1 - 64 * s - 18 * s, cy, dim, 2);
             break;
         }
-        case Kind::Steps: {
-            const int n = static_cast<int>(r.options.size()), v = rowValue(r);
-            r.shown = approach(r.shown, n > 1 ? static_cast<float>(v) / (n - 1) : 0.f, dt, 20);
-            kit_.slider(g, x1, cy, r.shown, hl, v == 0 ? tr(L"Off") : r.options[v], fg);
+        case Kind::Choice: {
+            const int n = static_cast<int>(r.options.size()), v = std::clamp(rowValue(r, t), 0, n - 1);
+            kit_.choice(g, x1, cy, fg, dim, std::to_wstring(v + 1) + L" / " + std::to_wstring(n), tr(r.options[v]));
+            break;
+        }
+        case Kind::Slider:
+        case Kind::Live: {
+            const Range rg = rangeOf(r);
+            const int v = stale && r.live >= 0 ? -1 : rowValue(r, t);
+            const float span = static_cast<float>(std::max(1, rg.hi - rg.lo));
+            r.shown = approach(r.shown, v < 0 ? 0.f : clamp01((v - rg.lo) / span), dt, 20);
+            const float mark = r.feature >= 0 ? clamp01((rg.game - rg.lo) / span) : -1.f;
+            const std::wstring label = typingHere ? typed_ + L"|" : valueText(r, v);
+            const float tl = kit_.slider(g, x1, cy, r.shown, hl, label, typingHere ? rgba(kPink) : fg, mark);
+            if (pinned) pinMark(g, tl - 14 * s, cy, hl);
             break;
         }
         case Kind::Stars: {
-            const bool locked = shared_->want[kNeverWanted] != 0;
-            const int lit = pendingWanted_ >= 0 && t - pendingWantedAt_ < 1.5 ? pendingWanted_ : snap_.wanted;
-            stars(g, x1, cy, locked || stale ? 0 : lit, 26 * s, locked ? 0.45f : 1, hl);
+            const int v = stale && r.live >= 0 ? 0 : rowValue(r, t);
+            const float size = 26 * s;
+            if (typingHere) {
+                kit_.textMid(g, typed_ + L"|", valueF, x1, cy, rgba(kPink), 2);
+            } else {
+                stars(g, x1, cy, std::max(0, v), size, 1, hl, r.feature >= 0 ? kFeatureRange[r.feature].game : -1);
+                if (pinned) pinMark(g, x1 - 5 * size * 1.18f - 12 * s, cy, hl);
+            }
             break;
         }
         case Kind::Value:
             kit_.textMid(g, snap_.cashKnown ? dollars(snap_.cash, lang_ == "de") : L"–", valueF, x1, cy, fg, 2);
             break;
-        case Kind::Choice: {
-            const int n = static_cast<int>(r.options.size()), v = rowValue(r);
-            kit_.choice(g, x1, cy, fg, dim, std::to_wstring(v + 1) + L" / " + std::to_wstring(n), tr(r.options[v]));
-            break;
-        }
         case Kind::KeyBind: {
-            const bool hot = capturing_ && static_cast<int>(i) == sel_;
+            const bool hot = capturing_ && chosen;
             const std::wstring label = hot ? tr(L"PRESS A KEY") : wide(vkLabel(openVk_));
             kit_.chip(g, label, x1, cy, hot ? kChipWaiting : hl ? kChipLight : kChipCard, t);
             break;
         }
+        case Kind::Page: kit_.chevron(g, x1 - 10 * s, cy, dim); break;
         case Kind::Action: kit_.textMid(g, L"\xE768", glyphF, x1, cy, dim, 2); break;
         case Kind::Reset: kit_.textMid(g, L"\xE72C", glyphF, x1, cy, dim, 2); break;
         default: break;
         }
-        if (i + 1 < rows.size() && rows[i + 1].kind != Kind::Header && !hl && !onLightAt(y + h2, h2))
+        if (i + 1 < rs.size() && rs[i + 1].kind != Kind::Header && !hl && !onLightAt(y + h2, h2))
             kit_.separator(g, x0, x1, y + h2);
     }
     kit_.endList(g, c, list_, total);
@@ -722,17 +964,22 @@ void MenuScreen::paintCard(Gfx& g, float w, float h, double t, double dt) {
     // What the chosen row does.
     std::wstring title, meta, body, status = status_;
     D2D1_COLOR_F statusC = statusColor_;
-    if (sel >= 0) {
-        const Row& r = rows[sel];
+    const Row* chosen = sel >= 0 ? &rs[sel] : nullptr;
+    if (chosen) {
+        const Row& r = *chosen;
         title = upper(tr(r.label));
         if (r.feature >= 0) meta = L"settings\\LuzMenu.ini  ·  player." + wide(kFeatureKeys[r.feature]);
+        else if (r.live >= 0) meta = tr(L"Live from the game") + L"  ·  pin." + wide(kLiveKeys[r.live]);
         else if (!r.setting.empty()) meta = L"settings\\LuzMenu.ini  ·  " + wide(r.setting);
-        else if (r.kind == Kind::Value || r.kind == Kind::Stars) meta = tr(L"Live from the game");
-        else meta = tr(L"Action");
+        else if (r.kind == Kind::Value) meta = tr(L"Live from the game");
+        else if (r.kind == Kind::Action || r.kind == Kind::Reset) meta = tr(L"Action");
         body = tr(r.help);
         const bool game = tab_ == 0;
         if (capturing_) {
             status = tr(L"Press the key to use. Esc keeps the one it has.");
+            statusC = white(0.7f);
+        } else if (typing_) {
+            status = tr(L"Type the value, 5 or Enter takes it, Esc drops it.");
             statusC = white(0.7f);
         } else if (status.empty() && game && !snap_.hasNatives) {
             status = tr(L"This LuzHook gives LuzMenu no natives");
@@ -740,16 +987,22 @@ void MenuScreen::paintCard(Gfx& g, float w, float h, double t, double dt) {
         } else if (status.empty() && game && !snap_.inWorld) {
             status = tr(L"Waits until you are in the game");
             statusC = white(0.6f);
-        } else if (status.empty() && r.kind == Kind::Stars && shared_->want[kNeverWanted]) {
-            status = tr(L"Locked while Never wanted is on");
+        } else if (status.empty() && r.live >= 0 && shared_->pinned[r.live] != kUnpinned) {
+            status = tr(L"Pinned: the game can't change it");
+            statusC = rgba(kPink);
+        } else if (status.empty() && r.live == kStamina && snap_.staminaMax <= 0) {
+            status = tr(L"The game gives no stamina to read; 5 still pins it full");
+            statusC = white(0.6f);
+        } else if (status.empty() && !r.note.empty() && rowActive(r) && !shared_->want[kGod]) {
+            status = tr(r.note);
             statusC = amber();
-        } else if (status.empty() && !r.note.empty()) {
+        } else if (status.empty() && !r.note.empty() && r.kind == Kind::Action) {
             status = tr(r.note);
             statusC = amber();
         }
     }
     kit_.detail(g, c, title, meta, body, status, statusC);
-    if (sel >= 0) paintPreview(g, c, rows[sel]);
+    if (chosen) paintPreview(g, c, *chosen, t);
 
     kit_.endPage(g);
 
@@ -757,19 +1010,37 @@ void MenuScreen::paintCard(Gfx& g, float w, float h, double t, double dt) {
     const std::wstring openKey = wide(vkLabel(openVk_));
     if (capturing_) {
         hints.push_back({tr(L"KEEP"), L"ESC"});
-    } else if (sel >= 0) {
-        switch (rows[sel].kind) {
+    } else if (typing_) {
+        hints.push_back({tr(L"TAKE"), L"5"});
+        hints.push_back({tr(L"DROP"), L"ESC"});
+    } else if (chosen) {
+        const Row& r = *chosen;
+        const bool pinned = r.live >= 0 && shared_->pinned[r.live] != kUnpinned;
+        switch (r.kind) {
         case Kind::Toggle: hints.push_back({tr(L"SWITCH"), L"5"}); break;
-        case Kind::Steps:
-        case Kind::Stars:
         case Kind::Choice: hints.push_back({tr(L"CHANGE"), L"4  6"}); break;
+        case Kind::Slider: hints.push_back({tr(L"CHANGE"), L"4  6"}); hints.push_back({tr(L"GAME"), L"DEL"}); break;
+        case Kind::Stars:
+        case Kind::Live:
+            if (r.feature >= 0) {
+                hints.push_back({tr(L"CHANGE"), L"4  6"});
+                hints.push_back({tr(L"GAME"), L"DEL"});
+            } else {
+                if (r.settable) hints.push_back({tr(L"CHANGE"), L"4  6"});
+                hints.push_back({tr(pinned ? L"UNPIN" : L"PIN"), L"5"});
+            }
+            break;
         case Kind::Action:
         case Kind::Reset: hints.push_back({tr(L"DO"), L"5"}); break;
+        case Kind::Page: hints.push_back({tr(L"OPEN"), L"5"}); break;
         case Kind::KeyBind: hints.push_back({tr(L"CHANGE"), L"5"}); break;
         default: break;
         }
     }
-    if (!capturing_) hints.push_back({tr(L"CLOSE"), openKey});
+    if (!capturing_ && !typing_) {
+        if (page_ >= 0) hints.push_back({tr(L"BACK"), L"0"});
+        else hints.push_back({tr(L"CLOSE"), openKey});
+    }
     std::wstring always = hostName_ + (hostVersion_.empty() ? L"" : L" " + hostVersion_);
     always += L"  ·  LuzMenu " + std::wstring(kVersion);
     kit_.footer(g, c, hints, always, t);

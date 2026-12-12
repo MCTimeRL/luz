@@ -166,18 +166,50 @@ int main() {
         check(joaat("adder") == 0xB779A091u, "LuzMenu: joaat as the game hashes names");
         check(characterOf(joaat("lucia")) == 2 && characterOf(joaat("JASON")) == 1 && characterOf(0x1234) == 0,
               "LuzMenu: characters by hash, unknown ones as 0");
-        check(runLabel(0) == L"Off" && runLabel(1) == L"x1.25" && runLabel(5) == L"x3" && kRunSteps == 6,
-              "LuzMenu: run steps Off, x1.25 .. x3");
         check(dollars(48210) == L"$48,210" && dollars(250000, true) == L"250.000 $" && dollars(-5) == L"-$5" &&
                   dollars(999) == L"$999",
               "LuzMenu: dollars, grouped in English and German");
         Shared s;
-        s.post({Act::SetWanted, 3});
+        s.post({Act::SetLive, kWanted, 3});
         s.post({Act::Heal});
         auto a = s.takeActions();
-        check(a.size() == 2 && a[0].act == Act::SetWanted && a[0].arg == 3 && s.takeActions().empty(),
+        check(a.size() == 2 && a[0].act == Act::SetLive && a[0].arg == kWanted && a[0].value == 3 && s.takeActions().empty(),
               "LuzMenu: actions handed over once, in order");
-        check(!kRestored[kFreeze] && kRestored[kGod], "LuzMenu: hold in place is never restored at start");
+        check(s.want[kRunRate] == 100 && s.want[kMaxWanted] == 5 && s.want[kGod] == 0 && s.pinned[kHealth] == kUnpinned,
+              "LuzMenu: every value starts at the game's, nothing pinned");
+
+        // Values: steps, held keys, typed numbers, how they look and how the INI keeps them.
+        const Range& run = kFeatureRange[kRunRate];
+        check(nudge(run, 100, 1, 0) == 105 && nudge(run, 100, -1, 0) == 95 && nudge(run, 300, 1, 0) == 300 &&
+                  nudge(run, 50, -1, 0) == 50,
+              "LuzMenu: a press moves one step, never past the ends");
+        check(nudge(run, 100, 1, 6) == 125 && nudge(run, 100, 1, 30) == 125 && nudge(kFeatureRange[kJump], 10, 1, 30) == 19,
+              "LuzMenu: held, the steps grow, at most a tenth of the range");
+        check(nudge(run, 187, 1, 0) == 190 && nudge(run, 187, -1, 0) == 185, "LuzMenu: from a typed value onto the steps");
+        int v = 0;
+        check(parseTyped(L"1.85", run, v) && v == 185 && parseTyped(L"1,5", run, v) && v == 150 &&
+                  parseTyped(L"9", run, v) && v == 300 && !parseTyped(L"x", run, v) && !parseTyped(L".", run, v) &&
+                  !parseTyped(L"", run, v),
+              "LuzMenu: typed values, with . or , and clamped");
+        check(parseTyped(L"73", kLiveRange[kVital0], v) && v == 730 && parseTyped(L"3.5", kFeatureRange[kJump], v) && v == 35,
+              "LuzMenu: typed percent of a vital, typed jump height");
+        check(formatValue(185, Unit::Rate100) == L"x1.85" && formatValue(185, Unit::Rate100, true) == L"x1,85" &&
+                  formatValue(35, Unit::Rate10) == L"x3.5" && formatValue(45, Unit::Percent) == L"45 %" &&
+                  formatValue(734, Unit::Permille) == L"73 %" && formatValue(132, Unit::Count) == L"132",
+              "LuzMenu: values shown as x1.85, x3.5, 45 %");
+        check(iniText(185, Unit::Rate100) == "1.85" && iniText(100, Unit::Rate100) == "1" &&
+                  iniValue("1.85", run, 100) == 185 && iniValue("", run, 100) == 100 && iniValue("abc", run, 100) == 100 &&
+                  iniValue("7", run, 100) == 300 && iniText(1000, Unit::Permille) == "100",
+              "LuzMenu: the INI keeps values as people read them (runRate=1.85)");
+        Snapshot sn;
+        sn.health = 132;
+        sn.healthMax = 200;
+        sn.vital[2] = 30;
+        sn.vitalMax[2] = 40;
+        check(liveValue(sn, kHealth) == 132 && liveValue(sn, kVital0 + 2) == 750 && liveValue(sn, kVital0) == -1 &&
+                  liveValue(sn, kStamina) == -1 && liveRange(sn, kHealth).hi == 200 && liveRange(sn, kHealth).step == 2,
+              "LuzMenu: live values from the game, -1 where it gave none");
+        check(jumpPush(10) == 5.f && jumpPush(40) == 10.f, "LuzMenu: four times as high, twice the push");
         std::wstring exe(MAX_PATH, L'\0');
         exe.resize(GetModuleFileNameW(nullptr, exe.data(), MAX_PATH));
         const std::wstring root = exe.substr(0, exe.find(L"\\build\\")) + L"\\luz";

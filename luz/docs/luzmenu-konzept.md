@@ -17,7 +17,7 @@ LuzMenu ersetzt ViceMenu Tab für Tab.
 | 3 | Gemeinsame UI-Bibliothek `luzui` | erledigt: `src/ui/style.h`, `kit.*`, `cardlock.*`; Luz zeichnet damit, Bilder byte-gleich |
 | 4 | LuzMenu-Gerüst | erledigt: `LuzMenu.asi`, Brücke, Tabs mit Symbolen, Live-Status, `LuzMenu.ini` live, Manifest |
 | 5 | **Tab „Spieler“, vollständig** (Abschnitt 5) | gebaut, offline getestet; **im Spiel testen fehlt** |
-| 5b | **Tab „Spieler“, Entwurf 2** (Abschnitt 5): voll variabel, Anheften, aufgeräumt | Entwurf, zum Besprechen |
+| 5b | **Tab „Spieler“, Entwurf 2** (Abschnitt 5): voll variabel, Anheften, aufgeräumt | Stufe A gebaut (LuzMenu 0.2), offline getestet; **im Spiel testen fehlt** |
 | 6 | Weitere Tabs, einer nach dem anderen | Waffen, Fahrzeug, Spawnen, Teleport, Welt, Story; jeder wird erst geplant, dann gebaut |
 
 ## 2. Der Hook
@@ -159,6 +159,20 @@ noch ein Stück (siehe 5.4).
 | D | Spieler-Sets, eigene Taste pro Zeile | A |
 
 Eine Zeile, deren Grundlage im Spiel nicht hält, kommt nicht in den Tab: lieber weniger, dafür alles echt.
+
+**Stufe A gebaut (2026-12-12, LuzMenu 0.2):** die Bedienung aus 5.1 (ohne eigene Taste pro Zeile, die kommt mit D)
+und diese Zeilen: Gesundheit, Ausdauer, Vitalwerte (Unterseite), Alles auffüllen; Unverwundbar, Umfallen; Lauftempo,
+Sprunghöhe; Fahndung, Höchste Fahndung, Wer dich ignoriert, Sichtbarkeit; Bargeld, +250.000 $; Zurücksetzen.
+Abweichungen und was im Spiel zu prüfen ist:
+
+- **Lauftempo** geht bis x3 (bekannt). Über x3 und unter x1 ist Stufe B; unter x1 ist schon einstellbar, aber ungeprüft.
+- **Ausdauer** lässt sich nur anheften (voll), nicht setzen. Der Live-Wert kommt von `_GET_PED_STAMINA`, einem Namen
+  aus dritter Hand: Zeigt die Zeile „–“ oder Unsinn, ist er falsch.
+- **Sichtbarkeit** 0 % und 100 % sind bekannt, dazwischen (`SET_ENTITY_ALPHA`) ist ungeprüft.
+- **Umfallen** hat zwei Einstellungen (wie im Spiel, nie); die mittlere kommt mit der Forschung.
+- **Sprunghöhe** erkennt einen Sprung an `IS_PED_JUMPING` oder, wo das nie wahr wird (larp, also wohl auch VODKA), an
+  der Leertaste kurz vor dem Abheben. Mit dem Controller unter larp springt sie deshalb noch nicht höher.
+- Gehalten wird wie vorher: jedes Bild (Tempo, angeheftete Gesundheit, Fahndung bei 0) oder jede halbe Sekunde.
 
 **Fertig heißt:** Jede Zeile ist im Spiel unter VODKA getestet (an, aus, nach dem Neuladen, nach dem Laden eines
 Spielstands, im Auto, in einer Mission), Englisch und Deutsch, Render-Bilder von jeder Ansicht, und das

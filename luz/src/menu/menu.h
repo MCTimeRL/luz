@@ -1,9 +1,13 @@
 // LuzMenu's card: the Luz card (luzui) with tabs of game features. The live status at the top (character, health,
 // wanted stars, cash), tabs with icons, rows in short sections, and under the list what the chosen row does, with a
-// preview where one helps (the stars, the run speed, the cash before and after).
+// preview where one helps.
 //
-// Runs on luzui's render thread. It never calls the game: switches go to Shared::want (the script thread applies
-// them), actions to Shared::post, and what the game shows comes back as Shared's snapshot.
+// Values are sliders over a range, not fixed steps: 4 and 6 move them (faster while held), digits type one, Del puts
+// the game's own value back (a fine tick on the slider shows where it is). Live values (health, stamina, the wanted
+// level, the vitals) show the game's, and 5 pins one: the script thread holds it there.
+//
+// Runs on luzui's render thread. It never calls the game: values go to Shared::want and Shared::pinned (the script
+// thread applies them), one-off actions to Shared::post, and what the game shows comes back as Shared's snapshot.
 #pragma once
 #include <atomic>
 #include <mutex>
@@ -17,7 +21,9 @@
 
 namespace luz::menu {
 
-enum class Key { Open, Up, Down, Left, Right, Select, Back, Capture, TabPrev, TabNext };
+// Char: a digit, '.' or ',' typed (its character in VK). Erase: one typed character back. Cancel: drop what was
+// typed. Default: the game's value back (Del).
+enum class Key { Open, Up, Down, Left, Right, Select, Back, Capture, TabPrev, TabNext, Char, Erase, Cancel, Default };
 
 class MenuScreen final : public ui::Painter {
 public:
@@ -28,6 +34,7 @@ public:
     void key(Key k, int vk = 0);
     bool open() const { return want_; }
     bool capturing() const { return capturing_; }
+    bool typing() const { return typing_; }
     int openKey() const { return openVk_; }
     std::wstring iniPath() const { return ini_; }
 
@@ -37,14 +44,20 @@ public:
     void onDeviceLost() override { kit_.drop(); }
 
 private:
-    enum class Kind { Header, Toggle, Steps, Stars, Action, Value, Choice, KeyBind, Reset };
+    // Toggle, Choice, Slider: a feature (or a setting on the Settings tab). Live: a live value, as a slider. Stars:
+    // the wanted level (live) or the highest one (a feature). Page: opens a page of rows.
+    enum class Kind { Header, Toggle, Choice, Slider, Live, Stars, Action, Value, KeyBind, Reset, Page };
     struct Row {
         Kind kind = Kind::Header;
         std::wstring label, help, note;  // English; NOTE: a side effect, shown in amber
-        int feature = -1;                // Toggle, Steps: which feature
+        int feature = -1;                // Toggle, Choice, Slider, Stars: which feature
+        int live = -1;                   // Live, Stars: which live value
+        bool settable = true;            // Live: 4 and 6 change it (false: it can only be pinned)
         Act act = Act::Heal;             // Action
+        int page = -1;                   // Page: which
         std::string setting;             // Choice, KeyBind, Toggle on the settings tab: "section.key"
         std::vector<std::wstring> options;
+        int last = -1;                   // Slider, Stars: the value 5 switches back to from the game's
         float knob = 0, shown = 0;
     };
     struct Tab {
@@ -58,21 +71,31 @@ private:
     void loadIni(bool atStart);
     void watchIni(double t);
     void noteOwnWrite();
+    std::vector<Row>& rows();
     bool selectable(const Row& r) const;
     void moveSel(int dir);
     void onKey(Key k, int vk, double t);
     void change(Row& r, int dir, double t);
+    void select(Row& r, double t);
+    void toDefault(Row& r, double t);
+    void commitTyped(Row& r, double t);
+    bool typeable(const Row& r) const;
     void setFeature(int f, int v);
+    void setLive(int l, int v, double t);
+    void pin(int l, int v);
     void setSetting(const Row& r, const std::string& v);
-    std::string settingValue(const Row& r) const;
-    int rowValue(const Row& r) const;
+    Range rangeOf(const Row& r) const;
+    int rowValue(const Row& r, double t) const;
     bool rowActive(const Row& r) const;
+    std::wstring valueText(const Row& r, int v) const;
     void say(const std::wstring& text, D2D1_COLOR_F color, double t);
+    void writeIni(const std::string& key, const std::string& v);
     void paintCard(ui::Gfx& g, float w, float h, double t, double dt);
     void paintStatus(ui::Gfx& g, const ui::Card& c);
     void paintTabs(ui::Gfx& g, const ui::Card& c, double t);
-    void paintPreview(ui::Gfx& g, const ui::Card& c, const Row& r);
-    void stars(ui::Gfx& g, float right, float cy, int lit, float size, float alpha, bool onLight);
+    void paintPreview(ui::Gfx& g, const ui::Card& c, const Row& r, double t);
+    void pinMark(ui::Gfx& g, float right, float cy, bool hl);
+    void stars(ui::Gfx& g, float right, float cy, int lit, float size, float alpha, bool onLight, int mark = -1);
     void bar(ui::Gfx& g, float x, float cy, float w, float h, float v, D2D1_COLOR_F fill, D2D1_COLOR_F track);
 
     // Fixed at start.
@@ -80,7 +103,7 @@ private:
     Shared* shared_;
 
     // Between threads.
-    std::atomic<bool> want_{false}, capturing_{false}, pending_{false};
+    std::atomic<bool> want_{false}, capturing_{false}, typing_{false}, pending_{false};
     std::atomic<int> openVk_{VK_F2};
     std::mutex keysLock_;
     std::vector<std::pair<Key, int>> keys_;
@@ -88,18 +111,22 @@ private:
     // Render thread.
     std::string lang_ = "en", langSetting_ = "auto";
     bool restore_ = true;
-    std::vector<Tab> tabs_;
+    std::vector<Tab> tabs_, pages_;
     int tab_ = 0, sel_ = 1;
+    int page_ = -1, pageSel_ = 0;  // the page open (-1: the tab's list), and the row that opened it
     Snapshot snap_;
-    int pendingWanted_ = -1;
-    double pendingWantedAt_ = -10;
+    int edited_[kLiveCount] = {};        // a live value set from the card, shown until the game's catches up
+    double editedAt_[kLiveCount] = {};
+    std::wstring typed_;
+    Key lastNudge_ = Key::Open;
+    int nudgeRow_ = -1, nudges_ = 0;
+    double nudgeAt_ = -10;
     std::wstring status_;
     D2D1_COLOR_F statusColor_{};
     double statusAt_ = -10;
     std::wstring toastTitle_, toastSub_;
     double toastAt_ = -10;
     long long cashBefore_ = -1, cashAfter_ = -1;
-    float healthBefore_ = -1;
     bool isOpen_ = false;
     float amount_ = 0;
     double openedAt_ = 0, last_ = 0, pageAt_ = -10;

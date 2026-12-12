@@ -2,6 +2,7 @@
 
 #include <windows.h>
 
+#include <algorithm>
 #include <cstdio>
 
 #include "natives.h"
@@ -9,12 +10,17 @@
 namespace luz::menu {
 namespace {
 
-// What LuzMenu has applied, to act on a feature that was switched off (the game's value back) once.
+// What LuzMenu has applied, to act once on a value that changed (and to give the game its own back).
+bool g_started;
 int g_applied[kFeatureCount];
-int g_savedMaxWanted = -1;
-bool g_jumpBoosted;
+int g_pinApplied[kLiveCount];
 ULONGLONG g_lastSlow;
 uint32_t g_loggedHash;
+float g_stamina, g_staminaMax;
+// The jump: when Space last went down on the ground, whether the player was in the air, kicks still to give.
+ULONGLONG g_spaceAt;
+bool g_wasInAir;
+int g_kicks;
 
 Vector3 vec(float x, float y, float z) { return Vector3{x, y, z, 0}; }
 Ped me() { return PLAYER::PLAYER_PED_ID(); }
@@ -25,61 +31,85 @@ long long cashBalance(Ped p) {
     return INVENTORY::_INVENTORY_GET_INVENTORY_ITEM_COUNT_WITH_ITEMID(inv, 0x7C407083, TRUE);
 }
 
-// A push up (and forward): there is no velocity getter, so the direction comes from the heading.
+// A push up and forward: there is no velocity getter, so the direction comes from the heading.
 void launch(Entity e, float forward, float up) {
     Vector3 f = ENTITY::GET_ENTITY_FORWARD_VECTOR(e);
     ENTITY::SET_ENTITY_VELOCITY(e, vec(f.x * forward, f.y * forward, up));
 }
 
-void heal(Ped p) {
-    ENTITY::SET_ENTITY_HEALTH(p, ENTITY::GET_ENTITY_MAX_HEALTH(p, FALSE), Entity{}, FALSE, FALSE);
-    for (int i = 0; i < 6; i++) {  // the six per-ped vitals {current, max}
-        float max = PED::VI_GET_PED_VITAL_MAX(p, i);
-        if (max > 0) PED::VI_SET_PED_VITAL(p, max, i);
-    }
+void setVital(Ped p, int i, int permille) {
+    const float max = PED::VI_GET_PED_VITAL_MAX(p, i);
+    if (max > 0) PED::VI_SET_PED_VITAL(p, max * permille / 1000.f, i);
 }
 
-// A feature switched off: the game's own value back.
-void switchOff(int f, Ped p) {
+void fillUp(Ped p) {
+    ENTITY::SET_ENTITY_HEALTH(p, ENTITY::GET_ENTITY_MAX_HEALTH(p, FALSE), Entity{}, FALSE, FALSE);
+    PED::_RESTORE_PED_STAMINA(p, 100.f);
+    for (int i = 0; i < 6; i++) setVital(p, i, 1000);
+}
+
+void setHealth(Ped p, int v) {
+    const int max = ENTITY::GET_ENTITY_MAX_HEALTH(p, FALSE);
+    ENTITY::SET_ENTITY_HEALTH(p, std::clamp(v, 1, max > 0 ? max : v), Entity{}, FALSE, FALSE);
+}
+
+void setWanted(Ped p, int stars) {
+    PLAYER::CLEAR_PLAYER_WANTED_LEVEL(p);
+    if (stars > 0) PLAYER::VI_RAISE_PLAYER_WANTED_LEVEL(p, stars);
+}
+
+void applyVisibility(Ped p, int percent) {
+    if (percent <= 0) {
+        ENTITY::SET_ENTITY_VISIBLE(p, FALSE);
+        return;
+    }
+    ENTITY::SET_ENTITY_VISIBLE(p, TRUE);
+    if (percent >= 100) ENTITY::RESET_ENTITY_ALPHA(p);
+    else ENTITY::SET_ENTITY_ALPHA(p, percent * 255 / 100, FALSE);
+}
+
+void applyIgnore(Ped p, int who) {
+    PLAYER::SET_POLICE_IGNORE_PLAYER(p, who >= 1 ? TRUE : FALSE);
+    PLAYER::SET_EVERYONE_IGNORE_PLAYER(p, who >= 2 ? TRUE : FALSE);
+}
+
+// A value that changed: what it does once (the game's own value back when it went back to the game's).
+void applyFeature(int f, int v, Ped p) {
     switch (f) {
     case kGod:
-        ENTITY::SET_ENTITY_INVINCIBLE(p, FALSE);
-        ENTITY::SET_ENTITY_CAN_BE_DAMAGED(p, TRUE);
+        ENTITY::SET_ENTITY_INVINCIBLE(p, v ? TRUE : FALSE);
+        ENTITY::SET_ENTITY_CAN_BE_DAMAGED(p, v ? FALSE : TRUE);
         break;
-    case kNoRagdoll: PED::SET_PED_CAN_RAGDOLL(p, TRUE); break;
-    case kInvisible: ENTITY::SET_ENTITY_VISIBLE(p, TRUE); break;
-    case kNeverWanted:
-        PLAYER::_SET_DISABLE_PLAYER_WANTED_LEVEL(p, FALSE);
-        PLAYER::SET_MAX_WANTED_LEVEL(g_savedMaxWanted > 0 ? g_savedMaxWanted : 5);
-        g_savedMaxWanted = -1;
+    case kRagdoll: PED::SET_PED_CAN_RAGDOLL(p, v ? FALSE : TRUE); break;
+    case kIgnore: applyIgnore(p, v); break;
+    case kVisibility: applyVisibility(p, v); break;
+    case kRunRate:
+        if (v == 100) PED::SET_PED_MOVE_RATE_OVERRIDE(p, 1.0f);
         break;
-    case kPoliceIgnore: PLAYER::SET_POLICE_IGNORE_PLAYER(p, FALSE); break;
-    case kEveryoneIgnore: PLAYER::SET_EVERYONE_IGNORE_PLAYER(p, FALSE); break;
-    case kRun: PED::SET_PED_MOVE_RATE_OVERRIDE(p, 1.0f); break;
-    case kFreeze: ENTITY::FREEZE_ENTITY_POSITION(p, FALSE); break;
+    case kMaxWanted: PLAYER::SET_MAX_WANTED_LEVEL(v); break;
     default: break;
     }
 }
 
-// A feature switched on: what it does once.
-void switchOn(int f, Ped p) {
-    if (f == kNeverWanted) {
-        if (g_savedMaxWanted < 0) g_savedMaxWanted = PLAYER::GET_MAX_WANTED_LEVEL();
-        PLAYER::SET_MAX_WANTED_LEVEL(0);
-        PLAYER::CLEAR_PLAYER_WANTED_LEVEL(p);
-    }
+// A pin that changed. Unpinning the wanted level gives the game its wanted level back.
+void applyPin(int l, int was, int now, Ped p, const int* want) {
+    if (l != kWanted) return;
+    if (was == 0) PLAYER::_SET_DISABLE_PLAYER_WANTED_LEVEL(p, FALSE);
+    if (now == kUnpinned) PLAYER::SET_MAX_WANTED_LEVEL(want[kMaxWanted]);
+    else if (now > 0) setWanted(p, now);
 }
 
 void doAction(const Action& a, Ped p, Shared& shared, const GameHost& host) {
     switch (a.act) {
     case Act::Heal:
-        heal(p);
+        fillUp(p);
         shared.addResult({"Healed"});
         break;
     case Act::Launch: launch(p, 0.f, 25.f); break;
-    case Act::SetWanted:
-        PLAYER::CLEAR_PLAYER_WANTED_LEVEL(p);
-        if (a.arg > 0) PLAYER::VI_RAISE_PLAYER_WANTED_LEVEL(p, a.arg);
+    case Act::SetLive:
+        if (a.arg == kHealth) setHealth(p, a.value);
+        else if (a.arg == kWanted) setWanted(p, a.value);
+        else if (a.arg >= kVital0 && a.arg < kLiveCount) setVital(p, a.arg - kVital0, a.value);
         break;
     case Act::BringOther: {
         Ped o = PLAYER::VI_GET_SECONDARY_PLAYER_PED();
@@ -116,11 +146,34 @@ void doAction(const Action& a, Ped p, Shared& shared, const GameHost& host) {
     }
 }
 
+// The jump, REACH (Rate10) times as high: a jump starts when the player leaves the ground and either the game says
+// it is a jump (IS_PED_JUMPING, which under larp never reads true) or Space went down just before. Then three kicks
+// up, one a frame: the jump's own movement overwrites a single one now and then.
+void jump(Ped p, int reach) {
+    const ULONGLONG now = GetTickCount64();
+    const bool inAir = ENTITY::IS_ENTITY_IN_AIR(p) != FALSE;
+    if (!inAir && (GetAsyncKeyState(VK_SPACE) & 0x8000)) g_spaceAt = now;
+    if (inAir && !g_wasInAir && !PED::IS_PED_IN_ANY_VEHICLE(p, FALSE, FALSE, FALSE) &&
+        (PED::IS_PED_JUMPING(p) || now - g_spaceAt < 400))
+        g_kicks = 3;
+    g_wasInAir = inAir;
+    if (g_kicks > 0) {
+        g_kicks--;
+        const float up = jumpPush(reach);
+        launch(p, 2.5f + 0.35f * up, up);
+    }
+}
+
 }  // namespace
 
 void gameTick(Shared& shared, const GameHost& host) {
     Snapshot s;
     s.hasCashCheat = host.addStoryCash != nullptr;
+    if (!g_started) {
+        g_started = true;
+        for (int f = 0; f < kFeatureCount; f++) g_applied[f] = kFeatureRange[f].game;
+        for (int& v : g_pinApplied) v = kUnpinned;
+    }
     if (!lh::g_native.ready()) {
         shared.takeActions();
         shared.setSnapshot(s);
@@ -134,48 +187,62 @@ void gameTick(Shared& shared, const GameHost& host) {
     }
     s.inWorld = true;
 
-    // Features switched since the last frame.
-    int want[kFeatureCount];
+    // Values and pins changed since the last frame.
+    int want[kFeatureCount], pinned[kLiveCount];
     for (int f = 0; f < kFeatureCount; f++) {
         want[f] = shared.want[f].load();
         if (want[f] == g_applied[f]) continue;
-        if (!want[f]) switchOff(f, p);
-        else if (!g_applied[f]) switchOn(f, p);
+        applyFeature(f, want[f], p);
         g_applied[f] = want[f];
+    }
+    for (int l = 0; l < kLiveCount; l++) {
+        pinned[l] = shared.pinned[l].load();
+        if (pinned[l] == g_pinApplied[l]) continue;
+        applyPin(l, g_pinApplied[l], pinned[l], p, want);
+        g_pinApplied[l] = pinned[l];
     }
     for (const Action& a : shared.takeActions()) doAction(a, p, shared, host);
 
     // Every frame.
-    if (want[kRun] > 0 && want[kRun] < kRunSteps) PED::SET_PED_MOVE_RATE_OVERRIDE(p, kRunRates[want[kRun] - 1]);
-    if (want[kNeverWanted]) {
+    if (want[kRunRate] != 100) PED::SET_PED_MOVE_RATE_OVERRIDE(p, want[kRunRate] / 100.f);
+    if (want[kJump] > 10) jump(p, want[kJump]);
+    if (pinned[kHealth] != kUnpinned && ENTITY::GET_ENTITY_HEALTH(p) != pinned[kHealth]) setHealth(p, pinned[kHealth]);
+    if (pinned[kWanted] == 0) {
         PLAYER::CLEAR_PLAYER_WANTED_LEVEL(p);
         PLAYER::_SET_DISABLE_PLAYER_WANTED_LEVEL(p, TRUE);
     }
-    if (want[kSuperJump]) {
-        bool jumping = PED::IS_PED_JUMPING(p);
-        if (jumping && !g_jumpBoosted) launch(p, 8.f, 16.f);
-        g_jumpBoosted = jumping;
-    }
     // Every half second: the game's scripts set these back now and then.
-    ULONGLONG now = GetTickCount64();
+    const ULONGLONG now = GetTickCount64();
     if (now - g_lastSlow >= 500) {
         g_lastSlow = now;
         if (want[kGod]) {
             ENTITY::SET_ENTITY_INVINCIBLE(p, TRUE);
             ENTITY::SET_ENTITY_CAN_BE_DAMAGED(p, FALSE);
         }
-        if (want[kNeverWanted]) PLAYER::SET_MAX_WANTED_LEVEL(0);
-        if (want[kPoliceIgnore]) PLAYER::SET_POLICE_IGNORE_PLAYER(p, TRUE);
-        if (want[kEveryoneIgnore]) PLAYER::SET_EVERYONE_IGNORE_PLAYER(p, TRUE);
-        if (want[kNoRagdoll]) PED::SET_PED_CAN_RAGDOLL(p, FALSE);
-        if (want[kInvisible]) ENTITY::SET_ENTITY_VISIBLE(p, FALSE);
-        if (want[kStamina]) PED::_RESTORE_PED_STAMINA(p, 100.f);
-        if (want[kFreeze]) ENTITY::FREEZE_ENTITY_POSITION(p, TRUE);
+        if (want[kRagdoll]) PED::SET_PED_CAN_RAGDOLL(p, FALSE);
+        if (want[kIgnore]) applyIgnore(p, want[kIgnore]);
+        if (want[kVisibility] != 100) applyVisibility(p, want[kVisibility]);
+        if (pinned[kWanted] == 0) {
+            PLAYER::SET_MAX_WANTED_LEVEL(0);
+        } else if (pinned[kWanted] > 0) {
+            if (PLAYER::GET_MAX_WANTED_LEVEL() < pinned[kWanted]) PLAYER::SET_MAX_WANTED_LEVEL(pinned[kWanted]);
+            if (PLAYER::GET_PLAYER_WANTED_LEVEL(p) != pinned[kWanted]) setWanted(p, pinned[kWanted]);
+        } else if (want[kMaxWanted] != 5 && PLAYER::GET_MAX_WANTED_LEVEL() != want[kMaxWanted]) {
+            PLAYER::SET_MAX_WANTED_LEVEL(want[kMaxWanted]);
+        }
+        if (pinned[kStamina] != kUnpinned) PED::_RESTORE_PED_STAMINA(p, 100.f);
+        for (int i = 0; i < 6; i++)
+            if (pinned[kVital0 + i] != kUnpinned) setVital(p, i, pinned[kVital0 + i]);
+        // Stamina by its third-party names: read twice a second, not every frame.
+        g_stamina = PED::_GET_PED_STAMINA(p);
+        g_staminaMax = PED::_GET_PED_MAX_STAMINA(p);
     }
 
     // What the card shows.
     s.health = static_cast<float>(ENTITY::GET_ENTITY_HEALTH(p));
     s.healthMax = static_cast<float>(ENTITY::GET_ENTITY_MAX_HEALTH(p, FALSE));
+    s.stamina = g_stamina;
+    s.staminaMax = g_staminaMax > 0 && g_staminaMax < 1e6f ? g_staminaMax : 0;
     for (int i = 0; i < 6; i++) {
         s.vital[i] = PED::VI_GET_PED_VITAL(p, i);
         s.vitalMax[i] = PED::VI_GET_PED_VITAL_MAX(p, i);

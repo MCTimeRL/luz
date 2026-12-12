@@ -67,12 +67,17 @@ The same card with the game's features instead of mods. It replaces ViceHook's V
 ([docs/luzmenu-konzept.md](docs/luzmenu-konzept.md)).
 
 - **Live status** at the top: who you play, health, wanted stars, cash.
-- **Player** tab: Protection (Invincible, Heal, Stay on your feet, Invisible), Police (Never wanted, the wanted level as
-  stars that act at once, Police ignore you, Everyone ignores you), Movement (Unlimited stamina, Run Off to x3, Super
-  jump, Hold in place, Launch up), Money (cash, the game's +$250,000 cheat), Character (bring the other one), Reset.
-  Under the list, what the chosen row does, with a preview (the stars, the run speed, the cash before and after); a
-  pink dot marks what is on, an amber one a side effect.
-- **Settings** tab: language, restore at start, the key.
+- **Player** tab: Condition (health, stamina, the six vitals, fill up), Protection (Invincible, falling over),
+  Movement (running speed x0.5 to x3, jump height x1 to x10), Being noticed (wanted level, highest wanted level, who
+  ignores you, visibility 0 to 100 %), Money (cash, the game's +$250,000 cheat), Reset.
+- **Every value is a slider**, not a few fixed steps: 4 and 6 move it, faster while held; digits type it (1,85); Del
+  gives the game's own value back, and a fine tick on the slider shows where that is; 5 switches between the game's
+  and yours.
+- **Live values** (health, stamina, the wanted level, the vitals) show the game's as it changes, and **5 pins one**:
+  LuzMenu holds it there. The wanted level pinned at no star is "never wanted"; pinned at three, the chase never ends.
+- Under the list, what the chosen row does, with the game's value beside yours; a pink dot marks what is on or
+  pinned, an amber one a side effect.
+- **Settings** tab: language, restore at start (values and pins), the key.
 - Settings and switches live in `settings\LuzMenu.ini`, read again when it changes, so Luz can show and change them.
 
 It uses the natives ViceHook's ViceMenu used (tested there under VIctory, larp and VODKA). Its script fiber is the only

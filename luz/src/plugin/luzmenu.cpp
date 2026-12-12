@@ -24,7 +24,9 @@ DWORD g_fls = FLS_OUT_OF_INDEXES;
 // The menu's keys, kept from the game while the card is open (LuzHook's blockGameKey).
 constexpr int kMenuKeys[] = {VK_NUMPAD8, VK_NUMPAD2, VK_NUMPAD4, VK_NUMPAD6, VK_NUMPAD5, VK_NUMPAD0, VK_NUMPAD7,
                              VK_NUMPAD9, VK_UP,      VK_DOWN,    VK_LEFT,    VK_RIGHT,   VK_RETURN,  VK_BACK,
-                             VK_PRIOR,   VK_NEXT};
+                             VK_PRIOR,   VK_NEXT,    VK_DELETE,  VK_DECIMAL, VK_ESCAPE,  '0',        '1',
+                             '2',        '3',        '4',        '5',        '6',        '7',        '8',
+                             '9',        VK_OEM_PERIOD, VK_OEM_COMMA};
 
 std::wstring modulePath() {
     wchar_t p[MAX_PATH];
@@ -74,7 +76,24 @@ void onKey(DWORD key, WORD, BYTE, BOOL, BOOL, BOOL wasDownBefore, BOOL isUpNow) 
         return;
     }
     if (!g_screen->open()) return;
+    // Typing a value: the digits of the main row, '.' and ','; Backspace takes one back, Esc drops it.
+    if ((vk >= '0' && vk <= '9') || vk == VK_OEM_PERIOD || vk == VK_OEM_COMMA) {
+        g_screen->key(Key::Char, vk == VK_OEM_PERIOD ? '.' : vk == VK_OEM_COMMA ? ',' : vk);
+        return;
+    }
+    if (g_screen->typing()) {
+        if (vk == VK_BACK) return g_screen->key(Key::Erase);
+        if (vk == VK_ESCAPE || vk == VK_NUMPAD0 || vk == VK_GAMEPAD_B) {
+            if (!wasDownBefore) g_screen->key(Key::Cancel);
+            return;
+        }
+    }
     switch (vk) {
+    case VK_DELETE:
+    case VK_DECIMAL:
+    case VK_GAMEPAD_X:
+        if (!wasDownBefore) g_screen->key(Key::Default);
+        break;
     case VK_NUMPAD8:
     case VK_UP:
     case VK_GAMEPAD_DPAD_UP: g_screen->key(Key::Up); break;

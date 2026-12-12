@@ -3,7 +3,7 @@
   "luz": 1,
   "name": "LuzMenu",
   "author": "acuteflower",
-  "version": "0.1",
+  "version": "0.2",
   "description": "The Luz family's trainer: the same card as Luz, with the game's features. F2 opens it.",
   "liveUnload": true,
   "settingsFile": "settings\\LuzMenu.ini",
@@ -26,7 +26,7 @@
         },
         {
           "type": "toggle", "label": "Restore at start", "setting": "luzmenu.restore", "default": "1",
-          "help": "Switches that were on are on again at the next start (Hold in place never is)."
+          "help": "Values you changed and values you pinned are set again at the next start."
         }
       ]
     },
@@ -34,18 +34,38 @@
       "title": "Player",
       "items": [
         { "type": "toggle", "label": "Invincible", "setting": "player.god", "help": "No damage from bullets, falls, explosions or fire." },
-        { "type": "toggle", "label": "Stay on your feet", "setting": "player.noRagdoll", "help": "Hits and shoves don't knock you over." },
-        { "type": "toggle", "label": "Invisible", "setting": "player.invisible" },
-        { "type": "toggle", "label": "Never wanted", "setting": "player.neverWanted", "help": "Your wanted level stays at 0." },
-        { "type": "toggle", "label": "Police ignore you", "setting": "player.policeIgnore" },
-        { "type": "toggle", "label": "Everyone ignores you", "setting": "player.everyoneIgnore" },
-        { "type": "toggle", "label": "Unlimited stamina", "setting": "player.stamina" },
         {
-          "type": "slider", "label": "Run", "setting": "player.run", "min": 0, "max": 5, "step": 1,
-          "labels": ["Off", "x1.25", "x1.5", "x2", "x2.5", "x3"], "help": "How fast you run."
+          "type": "choice", "label": "Falling over", "setting": "player.ragdoll", "default": "0",
+          "help": "Whether hits and shoves knock you over.",
+          "options": [
+            { "value": "0", "label": "As in the game" },
+            { "value": "1", "label": "Never" }
+          ]
         },
-        { "type": "toggle", "label": "Super jump", "setting": "player.superJump" },
-        { "type": "toggle", "label": "Hold in place", "setting": "player.freeze", "help": "You stay where you are." }
+        {
+          "type": "slider", "label": "Running speed", "setting": "player.runRate", "default": "1",
+          "min": 0.5, "max": 3, "step": 0.05, "format": "x%.2f", "help": "How fast you walk and run; x1 is the game's."
+        },
+        {
+          "type": "slider", "label": "Jump height", "setting": "player.jumpHeight", "default": "1",
+          "min": 1, "max": 10, "step": 0.1, "format": "x%.1f", "help": "How high you jump; x1 is the game's."
+        },
+        {
+          "type": "slider", "label": "Highest wanted level", "setting": "player.maxWanted", "default": "5",
+          "min": 0, "max": 5, "step": 1, "help": "The most stars the police can give you; five is the game's."
+        },
+        {
+          "type": "choice", "label": "Who ignores you", "setting": "player.ignore", "default": "0",
+          "options": [
+            { "value": "0", "label": "Nobody" },
+            { "value": "1", "label": "The police" },
+            { "value": "2", "label": "Everyone" }
+          ]
+        },
+        {
+          "type": "slider", "label": "Visibility", "setting": "player.visibility", "default": "100",
+          "min": 0, "max": 100, "step": 5, "format": "%g %%", "help": "100 % as in the game, 0 % invisible."
+        }
       ]
     },
     {
@@ -64,24 +84,26 @@
       "The language of LuzMenu. Automatic follows Windows.": "Die Sprache von LuzMenu. Automatisch folgt Windows.",
       "Automatic": "Automatisch",
       "Restore at start": "Beim Start wiederherstellen",
-      "Switches that were on are on again at the next start (Hold in place never is).": "Schalter, die an waren, sind beim nächsten Start wieder an (Festhalten nie).",
+      "Values you changed and values you pinned are set again at the next start.": "Geänderte und angeheftete Werte gelten beim nächsten Start wieder.",
       "Player": "Spieler",
       "Invincible": "Unverwundbar",
       "No damage from bullets, falls, explosions or fire.": "Kein Schaden durch Schüsse, Stürze, Explosionen oder Feuer.",
-      "Stay on your feet": "Nicht umfallen",
-      "Hits and shoves don't knock you over.": "Treffer und Stöße werfen dich nicht um.",
-      "Invisible": "Unsichtbar",
-      "Never wanted": "Nie gesucht",
-      "Your wanted level stays at 0.": "Die Fahndung bleibt bei 0.",
-      "Police ignore you": "Polizei ignoriert dich",
-      "Everyone ignores you": "Alle ignorieren dich",
-      "Unlimited stamina": "Unendlich Ausdauer",
-      "Run": "Rennen",
-      "Off": "Aus",
-      "How fast you run.": "Wie schnell du rennst.",
-      "Super jump": "Supersprung",
-      "Hold in place": "Festhalten",
-      "You stay where you are.": "Du bleibst, wo du bist.",
+      "Falling over": "Umfallen",
+      "Whether hits and shoves knock you over.": "Ob Treffer und Stöße dich umwerfen.",
+      "As in the game": "Wie im Spiel",
+      "Never": "Nie",
+      "Running speed": "Lauftempo",
+      "How fast you walk and run; x1 is the game's.": "Wie schnell du gehst und rennst; x1 ist der Wert des Spiels.",
+      "Jump height": "Sprunghöhe",
+      "How high you jump; x1 is the game's.": "Wie hoch du springst; x1 ist der Wert des Spiels.",
+      "Highest wanted level": "Höchste Fahndung",
+      "The most stars the police can give you; five is the game's.": "Die meisten Sterne, die dir die Polizei geben kann; fünf ist der Wert des Spiels.",
+      "Who ignores you": "Wer dich ignoriert",
+      "Nobody": "Niemand",
+      "The police": "Die Polizei",
+      "Everyone": "Alle",
+      "Visibility": "Sichtbarkeit",
+      "100 % as in the game, 0 % invisible.": "100 % wie im Spiel, 0 % unsichtbar.",
       "Keys": "Tasten",
       "Opens and closes LuzMenu.": "Öffnet und schließt LuzMenu."
     }

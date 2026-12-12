@@ -92,8 +92,10 @@ public:
     // count (a value that is none of the options), still spaced as COUNT.
     void choice(Gfx& g, float right, float cy, D2D1_COLOR_F fg, D2D1_COLOR_F dim, const std::wstring& count,
                 const std::wstring& value, bool known = true);
-    // A slider at SHOWN 0..1, its value text at the right.
-    void slider(Gfx& g, float right, float cy, float shown, bool hl, const std::wstring& label, D2D1_COLOR_F fg);
+    // A slider at SHOWN 0..1, its value text at the right. MARK 0..1: a fine tick where the game's own value is
+    // (< 0: none). Returns the track's left end.
+    float slider(Gfx& g, float right, float cy, float shown, bool hl, const std::wstring& label, D2D1_COLOR_F fg,
+                 float mark = -1);
     // A thin line between rows.
     void separator(Gfx& g, float x0, float x1, float y);
     // A small arrow pointing right (a row that opens a page) at X, CY.
