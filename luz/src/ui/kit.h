@@ -133,7 +133,9 @@ private:
     float s_ = 0, shadowH_ = 0, tabScroll_ = 0;
     Microsoft::WRL::ComPtr<ID2D1Bitmap1> horizon_;
     D2D1_MATRIX_3X2_F base_{};
-    Sign logo_, shadow_, chipGlow_[5], switchGlow_;
+    Sign logo_, logoSparks_, shadow_, chipGlow_[5], switchGlow_;
+    // The wordmark with its top left at (x, y), as the old "luz" text sat there.
+    void drawLogo(ID2D1DeviceContext* dc, float x, float y, float bright) const;
     Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush_;
     Microsoft::WRL::ComPtr<ID2D1LinearGradientBrush> card_, highlight_, underline_, fadeTop_, fadeBottom_;
     Microsoft::WRL::ComPtr<ID2D1RadialGradientBrush> glow_;

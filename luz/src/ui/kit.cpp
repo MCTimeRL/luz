@@ -1,5 +1,7 @@
 #include "ui/kit.h"
 
+#include "ui/wordmark.h"
+
 #include <algorithm>
 #include <cmath>
 
@@ -50,7 +52,7 @@ void Kit::textMid(Gfx& g, const std::wstring& s, const Font& f, float x, float c
 
 void Kit::drop() {
     s_ = shadowH_ = 0;
-    logo_ = shadow_ = switchGlow_ = Sign{};
+    logo_ = logoSparks_ = shadow_ = switchGlow_ = Sign{};
     for (auto& c : chipGlow_) c = Sign{};
     horizon_.Reset();
     for (auto& frame : wind_) frame.Reset();
@@ -117,11 +119,16 @@ void Kit::prepare(Gfx& g, float h) {
     linear({{0, rgba(kPink)}, {0.57f, rgba(255, 132, 145)}, {1, rgba(255, 205, 132)}}, underline_);
     linear({{0, rgba(19, 17, 40)}, {1, rgba(19, 17, 40, 0)}}, fadeTop_);
     linear({{0, rgba(16, 16, 35, 0)}, {1, rgba(16, 16, 35)}}, fadeBottom_);
-    Font logo = font(L"Segoe Script", 84 * s, DWRITE_FONT_WEIGHT_BOLD);
-    bakeText(g, L"luz", logo, Glow{kPink, 0.55f, s}, logo_, 1, -14 * s);
+    bakeWordmark(g, 150 * s, s, logo_, logoSparks_);
     bakeBeam(g, kCardW * s, cardH, 36 * s, Rgb{0, 0, 0}, 0.22f, shadow_);
     for (int i = 0; i < 5; i++) bakeBeam(g, 46 * s, 46 * s, 11 * s, kPalette[i], 0.95f, chipGlow_[i]);
     bakeBeam(g, 64 * s, 36 * s, 9 * s, kPink, 0.75f, switchGlow_);
+}
+
+void Kit::drawLogo(ID2D1DeviceContext* dc, float x, float y, float bright) const {
+    const float down = 23 * s_;  // the wordmark's baseline where the script "luz" had its own
+    logo_.draw(dc, x, y + down, bright, 1);
+    logoSparks_.draw(dc, x, y + down, bright, 0);
 }
 
 // ---- The card ---------------------------------------------------------------------------------------------------
@@ -188,7 +195,7 @@ Card Kit::beginCard(Gfx& g, float w, float h, float amount, double since, const 
 
     const float lit = (motion ? ignite(since-0.08) : 1) * (std::min(1.f,0.43f+0.008f*look.neon)) *
                       (0.96f+0.04f*std::cos(time*2.1f));
-    logo_.draw(dc,c.x+30*s,c.y+2*s,lit,1);
+    drawLogo(dc,c.x+30*s,c.y+2*s,lit);
     auto brand = font(L"Bahnschrift", 22 * s, DWRITE_FONT_WEIGHT_SEMI_BOLD, DWRITE_FONT_STRETCH_CONDENSED, 3 * s);
     textMid(g, label, brand, c.x + 184 * s, c.y + 77 * s, rgba(255, 224, 232));
     return c;

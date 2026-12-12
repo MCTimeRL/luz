@@ -78,6 +78,7 @@ void MenuScreen::trackWanted(double t) {
 }
 
 void MenuScreen::paintHud(Gfx &g, float w, float h, double t, float alpha) {
+    if (!snap_.inWorld || !hud_.speed || snap_.speed < 0) speedFrameAt_ = -1;
     if (alpha <= 0.003f || !snap_.inWorld) return;
     const bool de = lang_ == "de", mph = hud_.unit == 1;
     const bool chase = snap_.wanted > 0 && wantedSince_ >= 0, escaped = !chase && t - escapedAt_ < 6;
@@ -145,7 +146,23 @@ void MenuScreen::paintHud(Gfx &g, float w, float h, double t, float alpha) {
             const float v = snap_.speed * (mph ? 2.23694f : 3.6f);
             const int limit = snap_.inVehicle ? (mph ? 180 : 300) : (mph ? 25 : 40);
             const float f = clamp01(v / limit);
-            const auto digits = std::to_wstring(static_cast<int>(std::lround(v)));
+            // Filter only the readout. Keep the dial responsive and the trip distance independent.
+            const double dt = t - speedFrameAt_;
+            const bool reset = speedFrameAt_ < 0 || dt < 0 || dt > 0.5 ||
+                               mph != speedMph_ || snap_.inVehicle != speedDriving_;
+            speedFrameAt_ = t;
+            speedMph_ = mph;
+            speedDriving_ = snap_.inVehicle;
+            displaySpeed_ = reset ? v : displaySpeed_ + (v - displaySpeed_) *
+                                                       static_cast<float>(1 - std::exp(-dt / 0.11));
+            // A dead band on both sides of the rounding boundary prevents 79/80 chatter.
+            if (reset || t - speedDigitsAt_ >= 0.10) {
+                if (reset || std::abs(displaySpeed_ - speedDigits_) >= 0.8f || v < 0.3f) {
+                    speedDigits_ = v < 0.3f ? 0 : static_cast<int>(std::lround(displaySpeed_));
+                    speedDigitsAt_ = t;
+                }
+            }
+            const auto digits = std::to_wstring(speedDigits_);
             const auto unit = mph ? L"mph" : L"km/h";
             const auto trip = fixed(snap_.tripMetres / (mph ? 1609.344 : 1000.), 2, de) + (mph ? L" mi" : L" km");
             const auto icon = snap_.inVehicle ? Icon::Car : Icon::Player;

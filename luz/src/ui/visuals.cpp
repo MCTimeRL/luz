@@ -207,7 +207,7 @@ void Kit::welcome(Gfx &g, float w, double age, const std::wstring &title, const 
     if (horizon_) dc->DrawBitmap(horizon_.Get(), D2D1::RectF(x + 180 * s, y, x + 878 * s, y + 118 * s));
     dc->PopAxisAlignedClip();
     dc->DrawRoundedRectangle(box, solid(white(0.25f)), 1.5f * s);
-    logo_.draw(dc, x + 21 * s, y - 1 * s, look.motion() ? ignite(age) : 1, 1);
+    drawLogo(dc, x + 21 * s, y - 1 * s, look.motion() ? ignite(age) : 1);
     textMid(g, title, heading(29, s), x + 174 * s, y + 45 * s, white());
     textMid(g, info, font(kUi, 21 * s, DWRITE_FONT_WEIGHT_SEMI_BOLD), x + 175 * s, y + 82 * s,
             warning ? amber() : green());

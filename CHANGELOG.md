@@ -12,6 +12,26 @@ The first coordinated package contains LuzHook, Luz, LuzMenu, the SDK and the in
 
 ### Earlier development milestones
 
+**The Luz wordmark:** one neon tube that writes "luz", and two sparks of light. brand/wordmark.py is its single
+source: the SVGs for GitHub and the pages, and luz/src/ui/wordmark.inc, which Luz and LuzMenu draw as a neon sign
+where the script "luz" was. The pages and READMEs of luz, luzmenu and luzhook are rebuilt around it, with Luz as the
+family's home and the previews drawn over in-game screenshots.
+
+**LuzHook: crash reports, save backups, in-game tests, before / after** (docs/safety.md, docs/dev-mode.md).
+
+- Crash reports: a crash leaves `mods\Luz\crash\<time>\` with report.txt (the exception, the module and offset, the
+  plugin whose script ran, the last 64 natives plugins called, by name, the plugins, a rough stack), a minidump, the
+  log and the settings. A game that ended with neither a report nor a clean exit keeps its log for the next start.
+  `getLastCrash` / `ackLastCrash` let Luz show it once.
+- Save backups: the game's save folder (VODKA and larp: `%LOCALAPPDATA%\larp\data\7952987A\saves`) goes to
+  `mods\Luz\saves` when the game starts, if it changed, and before the console's flow jumps and cash; 20 kept.
+  `savesBackup`, `getSaveBackups`, `savesRestore` (at the next start, the replaced saves kept), `getSavesPath`;
+  console `saves`.
+- In-game tests: console `test`, `expect`, `press`; `LuzTest.log`; `tests\ingame\*.run` and `tools\ingame.ps1`.
+- Before / after: console `snap` and `diff` (about 330 named getters and chosen memory; `LuzDiff.log`).
+- The native table names 207 more natives, from modpapi's NativeDB (CC BY 4.0); every unnamed native has its outside
+  hints in docs/research/agent/sources/unnamed-hints.jsonl.
+
 **LuzMenu 0.3:** the Player tab's stage B (luz/docs/luzmenu-konzept.md 5.5). Not run in game yet.
 
 - New rows: maximum health 50 to 500 %, healing by itself x0 to x20, stamina use 0 to 300 %, clean up (blood, dirt,

@@ -1,51 +1,55 @@
-![LuzHook · Laufzeit und SDK](docs/brand/hero.png)
+<p align="center"><img src="docs/brand/hero.png" alt="Luz" width="100%"></p>
 
-<div align="center">
+<p align="center">[Luz](https://github.com/acuteflower/luz) · [LuzMenu](https://github.com/acuteflower/luzmenu) · **LuzHook** &nbsp;·&nbsp; <a href="https://acuteflower.github.io/luzhook/de.html">Webseite</a> &nbsp;·&nbsp; <a href="https://github.com/acuteflower/luz/releases">Herunterladen</a> &nbsp;·&nbsp; <a href="README.md">English</a></p>
 
-[Luz](https://github.com/acuteflower/luz) · [LuzMenu](https://github.com/acuteflower/luzmenu) · **LuzHook**
+# Der Hook unter der Luz-Familie.
 
-[Interaktive Vorschau](https://acuteflower.github.io/luzhook/de.html) &nbsp; · &nbsp; [Releases](https://github.com/acuteflower/luzhook/releases) &nbsp; · &nbsp; [Mitmachen](CONTRIBUTING.md) &nbsp; · &nbsp; [English](README.md)
+LuzHook findet GTA VI unter jedem PC-Layer, bindet seine Natives und führt Plugins im Script-Thread des Spiels aus. Dieses Repository ist der Quellcode aller drei Teile: LuzHook, Luz und LuzMenu, mit SDK, Tests und Werkzeugen.
 
-</div>
+> **1.0.0 · im Test** &nbsp; Der erste Release wird gerade im Spiel getestet. Rückmeldungen sind willkommen. Nur für den Offline-Storymodus. Nichts davon berührt das Online-Spiel.
 
-# LuzHook · Laufzeit und SDK
+> Teil von [Luz](https://github.com/acuteflower/luz): dort gibt es das ganze Paket, LuzHook, Luz und LuzMenu in einem Download.
 
-LuzHook lädt die Plugins aus dem Luz-Ordner. Zum Paket gehören der Mod-Manager Luz, der Trainer LuzMenu und ein C++-SDK. In diesem Repository entsteht der gemeinsame Build.
+## Ein Blick hinein
 
-> **v1.0.0 · Im Test** &nbsp; Der erste Release ist in Vorbereitung. Der Test im Spiel steht noch aus. Nur für den Offline-Storymodus.
+<table><tr><td width="33%" valign="top"><a href="docs/brand/de-history.jpg"><img src="docs/brand/de-history.jpg" alt="Ein Verlauf"></a><br><sub><b>Ein Verlauf</b><br>LuzHook, Luz und LuzMenu teilen ihre Meldungen: die letzten 32 unter F3.</sub></td><td width="33%" valign="top"><a href="docs/brand/de-keys.jpg"><img src="docs/brand/de-keys.jpg" alt="Manifeste"></a><br><sub><b>Manifeste</b><br>Eine .luz.json neben einem Plugin nennt Luz seine Tasten und Einstellungen.</sub></td><td width="33%" valign="top"><a href="docs/brand/de-profiles.jpg"><img src="docs/brand/de-profiles.jpg" alt="Profile und Neuladen"></a><br><sub><b>Profile und Neuladen</b><br>Einfg lädt alle Plugins neu, ohne das Spiel neu zu starten.</sub></td></tr></table>
 
-## Vorschau
+<sub>Vorschauen: die echten Menüs, mit ihrem eigenen Renderer über Screenshots aus dem Spiel gezeichnet.</sub>
 
-<table>
-<tr><th>Meldungen nachlesen</th><th>Tastenkonflikte erkennen</th><th>Eine Auswahl neu laden</th></tr>
-<tr><td width="33%"><a href="docs/brand/de-history.png"><img alt="Meldungen nachlesen" src="docs/brand/de-history.png" width="100%"></a></td><td width="33%"><a href="docs/brand/de-keys.png"><img alt="Tastenkonflikte erkennen" src="docs/brand/de-keys.png" width="100%"></a></td><td width="33%"><a href="docs/brand/de-profiles.png"><img alt="Eine Auswahl neu laden" src="docs/brand/de-profiles.png" width="100%"></a></td></tr>
-</table>
+<p align="center"><img src="docs/brand/live-hud.jpg" alt="HUD in game" width="100%"><br><sub>Echter Screenshot aus dem Spiel: Tacho und Bildrate des HUD während der Fahrt.</sub></p>
 
-_Mit Beispieldaten und eigener Grafik gerendert. Ein Klick öffnet das Bild in voller Größe._
+## Was LuzHook macht
 
-- **Meldungen nachlesen** · LuzHook, Luz und LuzMenu teilen sich einen Verlauf. Unter F3 findest du die letzten 32 Ereignisse und Änderungen der aktuellen Sitzung.
-- **Tastenkonflikte erkennen** · Ein Mod-Manifest beschreibt Tasten und Einstellungen. Luz markiert doppelte Belegungen und zeigt das andere Plugin an.
-- **Eine Auswahl neu laden** · Speichere deine Mod-Auswahl in Luz. Mit F7 wechselst du Profile, mit Einfg lädst du Plugins neu. Layer-Mods benötigen einen Neustart.
+- **Für Spieler** · Nichts zu tun: LuzHook kommt mit [Luz](https://github.com/acuteflower/luz), wird mit installiert und führt die Plugins aus. Einfg lädt sie neu, `mods\Luz\LuzHook.log` sagt, was es gefunden hat.
+- **Unter der Haube** · Findet das Spiel über seinen Debug-Eintrag unter VIctory, darner, larp oder VODKA; bindet 6.829 Natives über ihre ID (Namen aus einer NativeDB, seit 1.0 207 mehr); führt Plugin-Skripte als Fibers im Script-Thread des Spiels aus; Tastatur und Controller; ein Overlay zum Zeichnen.
+- **Sicherheit** · Absturzberichte mit dem laufenden Plugin und seinen letzten Natives; Spielstand-Sicherungen mit Rückgängig; ein Native, das dreimal hintereinander abstürzt, wird nicht mehr aufgerufen.
+- **Dev-Modus** · `dev=1` in `settings\LuzHook.ini`: eine Konsole (Taste links neben der 1), die jedes Native aufruft, ein Aufruf-Tracer, `snap` / `diff` vorher und nachher, und Spieltests (`test`, `expect`, `press`) aus einer Datei.
 
-## Schnellstart
+## Bauen
 
-LuzHook baut das gemeinsame Paket für Windows x64. Verwende alle drei Komponenten aus derselben Version. Hier findest du Quellcode, Build-Skripte, Tests und das SDK.
+Windows x64, Visual Studio 2022 (Desktop C++), CMake 3.21+, Python 3:
 
-[Build-Anleitung](https://github.com/acuteflower/luzhook#building) · [Installation](https://github.com/acuteflower/luzhook#install) · [Plugin SDK](docs/plugins.md) · [Quellcode](https://github.com/acuteflower/luzhook/tree/main/sdk/inc)
+```powershell
+cmake -S . -B build -G "Visual Studio 17 2022" -A x64
+cmake --build build --config Release
+powershell -ExecutionPolicy Bypass -File tools\test.ps1
+cmake --install build --prefix stage --config Release
+```
 
-| Taste | Funktion |
-| --- | --- |
-| <kbd>F3</kbd> | Plugins in Luz verwalten |
-| <kbd>F2</kbd> | LuzMenu öffnen |
-| <kbd>F7</kbd> | Profil wechseln |
-| <kbd>Einfg</kbd> | Plugins neu laden |
+`tools\test.ps1` baut alles und führt die Selbsttests und die Renderer-Tests aus. Installieren in einen Layer: `install.ps1 -Mods "<layer>\mods"`.
 
-## Pull Requests willkommen
+## Dokumentation
 
-Ein reproduzierbarer Test, ein verständliches SDK-Beispiel oder ein Kompatibilitätsbericht zu deinem Layer sind ein guter Einstieg. [Issue erstellen](https://github.com/acuteflower/luzhook/issues/new/choose) · [Leitfaden für Beiträge](CONTRIBUTING.md)
+[Plugins / SDK](docs/plugins.md) · [Dev mode](docs/dev-mode.md) · [Crash reports, saves](docs/safety.md) · [Layers](docs/layers.md) · [Luz and LuzMenu inside](luz/README.md) · [Native research](docs/forschungsagent.md) · [Changelog](CHANGELOG.md)
 
-[Kurzanleitung auf Deutsch](https://github.com/acuteflower/luzhook/blob/main/docs/quickstart-de.md)
+## Credits
+
+LuzHook begann als Fork von [ViceHook](https://github.com/0x000NULL/vicehook) von Ethan Aldrich (MIT). Native-Namen und -Typen aus der NativeDB von ScriptHook VI / modpapi (CC BY 4.0). MinHook von Tsuda Kageyu (BSD 2-Clause). Details: [NOTICE.md](NOTICE.md).
+
+## Mitmachen
+
+Beiträge sind willkommen: [Leitfaden](CONTRIBUTING.md) · [Fehler melden](https://github.com/acuteflower/luzhook/issues/new/choose). Code gehört nach [LuzHook](https://github.com/acuteflower/luzhook), dort entstehen alle drei Teile.
 
 ---
 
-[MIT](LICENSE) · [Third-party notices](https://github.com/acuteflower/luzhook/blob/main/NOTICE.md) · Unabhängiges Fanprojekt für den Offline-Storymodus. Keine Verbindung zu Rockstar Games oder Take-Two Interactive.
+<sub>[MIT](LICENSE) · [Hinweise zu Dritten](https://github.com/acuteflower/luzhook/blob/main/NOTICE.md) · Unabhängiges Fanprojekt für den Offline-Storymodus. Keine Verbindung zu Rockstar Games oder Take-Two Interactive. Die Screenshots zeigen das Spiel; Menüs, Logo und Code gehören zum Projekt.</sub>

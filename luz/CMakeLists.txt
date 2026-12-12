@@ -9,7 +9,7 @@ target_include_directories(luzcore PUBLIC src)
 target_compile_options(luzcore PRIVATE /W4 /utf-8)
 
 # luzui: the Luz card's look and pieces (src/ui: renderer, neon signs, style, kit), shared by Luz and LuzMenu.
-add_library(luzui STATIC src/ui/overlay.cpp src/ui/neon.cpp src/ui/kit.cpp src/ui/cardlock.cpp src/ui/icons.cpp src/ui/visuals.cpp src/ui/glass.cpp)
+add_library(luzui STATIC src/ui/overlay.cpp src/ui/neon.cpp src/ui/kit.cpp src/ui/cardlock.cpp src/ui/icons.cpp src/ui/visuals.cpp src/ui/glass.cpp src/ui/wordmark.cpp)
 target_include_directories(luzui PUBLIC src)
 target_link_libraries(luzui PUBLIC d3d11 dxgi d2d1 dwrite dcomp dxguid windowscodecs ole32 winmm dwmapi windowsapp CoreMessaging luzcore)
 target_compile_options(luzui PRIVATE /W4 /utf-8)

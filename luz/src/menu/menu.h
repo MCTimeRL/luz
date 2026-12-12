@@ -136,6 +136,10 @@ private:
     } hud_;
     std::atomic<bool> hudAny_{false};  // hudOn(), for active() on any thread
     float hudShown_ = 0;
+    double speedFrameAt_ = -1, speedDigitsAt_ = -1;
+    float displaySpeed_ = 0;
+    int speedDigits_ = 0;
+    bool speedMph_ = false, speedDriving_ = false;
     float fpsHistory_[24]{};
     double fpsSampleAt_ = -1;
     int wantedSeen_ = 0;
