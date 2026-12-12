@@ -104,6 +104,38 @@ For scripted tests, put console lines in `LuzConsole.run` in `mods\Luz\dev`: the
 file changes, even with the console closed, and `wait MS` pauses between them. The output goes to
 `LuzConsole.log`.
 
+### In-game tests
+
+A `.run` file becomes a test with three more commands:
+
+- `test NAME` begins one, `test end` ends it with a verdict ("TEST NAME: 5 passed, 0 failed: PASSED", then
+  "DONE NAME"). Everything goes to `LuzTest.log` in `mods\Luz\dev`.
+- `expect NATIVE args... OP VALUE` calls a native and checks its answer: `expect GET_CLOCK_HOURS == 12`,
+  `expect GET_ENTITY_HEALTH me > 0`, `expect IS_ENTITY_DEAD me == false`. `expect $3 >= 1.5` checks an earlier
+  result. OP is `==`, `!=`, `<`, `>`, `<=`, `>=` or `~=` (within 1 %).
+- `press KEY [N]` sends a key to the plugins as if pressed (down one frame, up the next): `press F2`, `press DOWN 3`,
+  `ENTER`, `BACK`, `ESC`, letters, digits, `0x71`. The lines after it wait until the keys are through.
+
+The tests live in `tests\ingame\*.run`. `tools\ingame.ps1 NAME` copies one to `LuzConsole.run`, waits for its
+"DONE" in `LuzTest.log` and shows its lines; the exit code is 0 when it passed, 1 when a check failed, 2 when the game
+did not answer (`-All` runs all of them, `-Mods` or `LUZ_MODS` names the mods folder; your own `LuzConsole.run` is
+kept as `LuzConsole.run.bak`). The game has to run in dev mode.
+
+### Before and after
+
+`snap NAME` records what the game says now: every named getter (GET_ / IS_ / HAS_ / DOES_ / CAN_, about 330) that
+takes nothing or an entity, asked about the player ped (`snap NAME veh` or `$n` or a handle for another entity), and
+memory ranges named with `@ADDR [BYTES]` (up to 4 KB each). Do something (a LuzMenu option, a mission step, a native),
+then `diff NAME` shows every value that changed since, or `diff A B` between two snapshots: the getter with old and
+new value, and each changed dword of the memory as int, hex and float. The console shows 30 lines; all of them go to
+`LuzDiff.log`. `snap` alone lists the snapshots (16 kept). Unnamed natives are not asked: they may change something.
+
+### Save backups and crash reports
+
+`saves` shows where the game's saves are and the backups in `mods\Luz\saves`; `saves backup [REASON]` makes one
+now, `saves restore NAME` puts one back at the next game start. `flow pass / post / jump / arm` and `cash` back up
+first (at most every 2 minutes). See [safety.md](safety.md).
+
 
 ### Native call tracer
 

@@ -1,0 +1,17 @@
+# LuzMenu takes keys from LuzHook: F2 opens it, Down moves, Back and F2 close it. The player stays unharmed and
+# standing; a menu that crashes or blocks the game fails the expect after it.
+# Run: tools\ingame.ps1 luzmenu-keys
+test luzmenu-keys
+snap closed
+press F2
+wait 400
+press DOWN 3
+press UP 3
+wait 200
+press BACK
+press F2
+wait 400
+expect IS_ENTITY_DEAD me == false
+expect GET_ENTITY_SPEED me < 0.5
+diff closed
+test end

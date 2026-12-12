@@ -34,6 +34,8 @@ const std::wstring& lhHome();     // mods\Luz: plugins, manifests, settings, Luz
 const std::wstring& lhDevDir();   // mods\Luz\dev: the console's and tracer's files (made on first use)
 bool lhDev();                     // dev mode: settings\LuzHook.ini dev=1
 void requestReload();              // plugins reload at the end of this tick
+void pressKey(int vk, int times);  // script thread: the plugins get VK pressed TIMES (down, then up the next frame)
+size_t pressPending();             // keys pressKey has queued that the plugins have not had yet
 extern thread_local bool t_ours;   // set while LuzHook or a plugin is the caller: the tracer skips those calls
 int cellsOf(const char* type);     // cells a parameter or return type takes
 
@@ -70,6 +72,19 @@ bool consoleArgs(const char* params, const std::vector<std::string>& args, size_
                  const std::function<bool(const std::string& word, char type, uint64_t out[2])>& lookup,
                  std::vector<uint64_t>& cells, std::string& error);
 
+// crash.cpp: crash reports in mods\Luz\crash (what Luz shows at the next start through getLastCrash)
+void crashBegin(const std::wstring& home);           // DllMain, before LuzHook.log is begun: keeps an unreported crash's log
+void crashStart(std::wstring (*pluginList)());       // once the plugins are loaded: the unhandled-exception filter
+void crashTick();                                    // script thread, every 10 s: the filter first again, breadcrumbs.txt
+void crashEnd();                                     // a clean exit
+void crashNote(uint64_t id);                         // a plugin calls a native (in the script crashScript named)
+void crashScript(HMODULE module);                    // this plugin's script runs now (null: none)
+void crashReportForTest(EXCEPTION_POINTERS* ep);
+
+// saves.cpp: save-game backups in mods\Luz\saves
+void savesBegin(const std::wstring& home);  // DllMain: a restore asked for, then a backup if the saves changed
+void savesBeforeRisk(const char* what);     // script thread: a backup before a risky command (at most every 2 min)
+
 // patterns.cpp: engine functions and globals that are not natives, found by byte pattern (none by fixed address)
 enum EnginePattern { P_PIN, P_UNPIN, P_SCRIPT_CALL, P_NEWOBJ, P_YOUNG_SPACE, P_OLD_SPACE, P_COUNT };
 struct PatternResult {
@@ -97,5 +112,9 @@ void traceTick();          // script thread: ends a count when its time is up
 // flow.cpp: the console's "flow" command (story flow runner and controller: status, nodes, post a node event,
 // stop/start, the game's flow jump)
 std::vector<std::pair<std::string, bool>> flowCommand(const std::vector<std::string>& t);
-std::string storyCash();   // script fiber: runs the "playercash" story cheat; "" or why not
+std::string storyCash();
+// snap.cpp: the console's "snap" and "diff" (before / after: every named getter and chosen memory, what changed)
+std::vector<std::pair<std::string, bool>> snapCommand(const std::vector<std::string>& t,
+                                                      bool (*entityOf)(const std::string&, uint64_t&));
+std::vector<std::string> snapGettersForTest();   // script fiber: runs the "playercash" story cheat; "" or why not
 void flowTick();           // script thread: reports a flow jump's outcome when the controller is no longer busy

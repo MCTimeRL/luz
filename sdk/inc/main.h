@@ -141,3 +141,23 @@ LH_API int getPluginInfo(int index, char* name, int cap, uint32_t* error);
 LH_API int getHomePath(char* out, int cap);
 // TRUE in dev mode (settings\LuzHook.ini dev=1, read when the game starts): the console (`), the tracer, dev\.
 LH_API BOOL isDevMode();
+// The last crash report LuzHook wrote in mods\Luz\crash that nobody has acknowledged yet, as "key=value" lines into
+// OUT (UTF-8, cut to CAP bytes): kind (crash, or no-report for a game that ended without a clean exit and without a
+// report), summary (the exception and where), suspect (the plugin that most likely caused it, may be empty), folder
+// (the report's folder). Returns the whole length, 0 when there is none. Any thread.
+LH_API int getLastCrash(char* out, int cap);
+// Marks the last crash report as seen: getLastCrash returns 0 until the next one.
+LH_API void ackLastCrash();
+
+// ---- Save-game backups (mods\Luz\saves; 20 kept) -----------------------------------------------------------------
+// Copies the game's save folder now, before something risky. REASON names it ("before-flow-jump"). 1 when it was
+// copied, 0 when not (no save folder found, a file not readable). Any thread; takes a moment (the saves are ~1 MB).
+LH_API int savesBackup(const char* reason);
+// The backups, newest first, one per line: "NAME<TAB>REASON" (NAME is yyyyMMdd-HHmmss-reason). Returns the whole
+// length; OUT gets it cut to CAP bytes. Any thread.
+LH_API int getSaveBackups(char* out, int cap);
+// Puts backup NAME back at the next game start, before the game reads its saves (the saves it replaces are kept
+// beside them as saves-before-luz-<time>). 1 when NAME exists. Tell the player to restart the game.
+LH_API int savesRestore(const char* name);
+// The game's save folder LuzHook backs up (UTF-8), "" when none was found.
+LH_API int getSavesPath(char* out, int cap);

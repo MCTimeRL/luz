@@ -477,6 +477,186 @@ void spawn(const std::vector<std::string>& t) {
     print("$" + std::to_string(g_results.size()) + " = " + formatCells("e", cells, 2), kOk);
 }
 
+// ---- In-game tests: a LuzConsole.run script checks what the game says (tests/ingame/*.run, tools/ingame.ps1) --------
+//   test NAME            a test begins (LuzTest.log)
+//   expect NATIVE args... OP VALUE  |  expect $n OP VALUE    OP: == != < > <= >= ~= (within 1 %)
+//   press KEY [N]        the plugins get KEY pressed N times (F2, UP, DOWN, LEFT, RIGHT, ENTER, BACK, ESC, A, 5, 0x71)
+//   test end             the verdict, then "DONE NAME" (what tools/ingame.ps1 waits for)
+std::string g_test;
+int g_pass, g_fail;
+
+void testLog(const std::string& s) {
+    FILE* f = _wfsopen((lhDevDir() + L"\\LuzTest.log").c_str(), L"a", _SH_DENYNO);
+    if (!f) return;
+    SYSTEMTIME t;
+    GetLocalTime(&t);
+    fprintf(f, "[%04d-%02d-%02d %02d:%02d:%02d] %s\n", t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond, s.c_str());
+    fclose(f);
+}
+
+void verdict(bool ok, const std::string& what) {
+    (ok ? g_pass : g_fail)++;
+    const std::string l = (ok ? "PASS " : "FAIL ") + what;
+    testLog(l);
+    print(l, ok ? kOk : kErr);
+}
+
+int keyOf(const std::string& word) {
+    const std::string u = upper(word);
+    struct { const char* name; int vk; } names[] = {
+        {"UP", VK_UP}, {"DOWN", VK_DOWN}, {"LEFT", VK_LEFT}, {"RIGHT", VK_RIGHT}, {"ENTER", VK_RETURN},
+        {"RETURN", VK_RETURN}, {"BACK", VK_BACK}, {"BACKSPACE", VK_BACK}, {"ESC", VK_ESCAPE}, {"ESCAPE", VK_ESCAPE},
+        {"SPACE", VK_SPACE}, {"TAB", VK_TAB}, {"HOME", VK_HOME}, {"END", VK_END}, {"PGUP", VK_PRIOR},
+        {"PGDN", VK_NEXT}, {"DELETE", VK_DELETE}, {"SHIFT", VK_SHIFT}, {"CTRL", VK_CONTROL}};
+    for (auto& n : names)
+        if (u == n.name) return n.vk;
+    if (u.size() >= 2 && u[0] == 'F' && isdigit(static_cast<unsigned char>(u[1]))) {
+        int f = atoi(u.c_str() + 1);
+        if (f >= 1 && f <= 24) return VK_F1 + f - 1;
+    }
+    if (u.size() == 1 && (isalnum(static_cast<unsigned char>(u[0])))) return u[0];
+    uint64_t v;
+    if (u.size() > 2 && u[0] == '0' && u[1] == 'X' && parseInt(word, v) && v > 0 && v < 255) return static_cast<int>(v);
+    return 0;
+}
+
+void press(const std::vector<std::string>& t) {
+    uint64_t n = 1;
+    const int vk = t.size() > 1 ? keyOf(t[1]) : 0;
+    if (!vk || (t.size() > 2 && !parseInt(t[2], n))) return print("press KEY [N]   (F2, UP, DOWN, LEFT, RIGHT, ENTER, BACK, ESC, A, 5, 0x71)", kErr);
+    pressKey(vk, static_cast<int>(std::clamp<uint64_t>(n, 1, 100)));
+    print("pressing " + t[1] + (n > 1 ? " x" + std::to_string(n) : ""), kDim);
+}
+
+void testCmd(const std::vector<std::string>& t) {
+    if (t.size() < 2) return print(g_test.empty() ? "no test running: test NAME" : "test " + g_test + ": " + std::to_string(g_pass) + " passed, " + std::to_string(g_fail) + " failed", kDim);
+    if (upper(t[1]) == "END") {
+        if (g_test.empty()) return print("no test running", kErr);
+        const std::string l = "TEST " + g_test + ": " + std::to_string(g_pass) + " passed, " + std::to_string(g_fail) +
+                              " failed: " + (g_fail ? "FAILED" : "PASSED");
+        testLog(l);
+        testLog("DONE " + g_test);
+        print(l, g_fail ? kErr : kOk);
+        g_test.clear();
+        return;
+    }
+    if (!g_test.empty()) testCmd({"test", "end"});
+    g_test = t[1];
+    g_pass = g_fail = 0;
+    testLog("TEST " + g_test + " begins");
+    print("test " + g_test + " begins", kDim);
+}
+
+bool compareOp(double got, const std::string& op, double want, bool& known) {
+    known = true;
+    if (op == "==") return got == want;
+    if (op == "!=") return got != want;
+    if (op == "<") return got < want;
+    if (op == ">") return got > want;
+    if (op == "<=") return got <= want;
+    if (op == ">=") return got >= want;
+    if (op == "~=" || op == "~") return std::fabs(got - want) <= std::max(0.01, std::fabs(want) * 0.01);
+    known = false;
+    return false;
+}
+
+void expectCmd(const std::vector<std::string>& t) {
+    std::string what;
+    for (size_t i = 1; i < t.size(); i++) what += (i > 1 ? " " : "") + t[i];
+    if (t.size() < 4) return verdict(false, what + "  (expect NATIVE args... OP VALUE, or expect $n OP VALUE)");
+    const std::string op = t[t.size() - 2], w = t.back();
+    double want;
+    if (upper(w) == "TRUE") want = 1;
+    else if (upper(w) == "FALSE") want = 0;
+    else {
+        char* end = nullptr;
+        want = strtod(w.c_str(), &end);
+        if (end == w.c_str() || (*end && !((*end == 'f' || *end == 'F') && !end[1]))) return verdict(false, what + "  (not a number: " + w + ")");
+    }
+    uint64_t cells[16] = {};
+    char type;
+    if (t[1][0] == '$') {
+        uint64_t two[2];
+        if (!lookup(t[1], 'a', two)) return verdict(false, what + "  (no result " + t[1] + ")");
+        cells[0] = two[0];
+        uint64_t i = 0;
+        parseInt(t[1].substr(1), i);
+        type = g_results[i - 1].type[0];
+    } else {
+        const NativeInfo* n = nativeByName(upper(t[1]));
+        if (!n || !nativeExists(n->id)) return verdict(false, what + "  (no native " + t[1] + " in this game)");
+        type = *n->ret;
+        if (!type || type == 'v' || type == 'c') return verdict(false, what + "  (" + n->name + " gives no single value back)");
+        std::vector<std::string> args(t.begin(), t.end() - 2);
+        std::vector<uint64_t> in;
+        std::string err;
+        if (!consoleArgs(n->params, args, 2, lookup, in, err)) return verdict(false, what + "  (" + err + ")");
+        nativeInit(n->id);
+        for (uint64_t c : in) nativePush64(c);
+        memcpy(cells, nativeCallUncounted(), sizeof(cells));
+        if (int fault = nativeLastFault()) {
+            char b[64];
+            snprintf(b, sizeof(b), "  (faulted 0x%08X)", static_cast<unsigned>(fault));
+            return verdict(false, what + b);
+        }
+    }
+    double got;
+    char shown[64];
+    if (type == 'f') {
+        float f;
+        auto lo = static_cast<uint32_t>(cells[0]);
+        memcpy(&f, &lo, 4);
+        got = f;
+        snprintf(shown, sizeof(shown), "%g", f);
+    } else if (type == 'b') {
+        got = static_cast<uint32_t>(cells[0]) ? 1 : 0;
+        snprintf(shown, sizeof(shown), "%s", got ? "true" : "false");
+    } else if (type == 'h') {
+        got = static_cast<uint32_t>(cells[0]);
+        snprintf(shown, sizeof(shown), "0x%08X", static_cast<uint32_t>(cells[0]));
+    } else {
+        got = static_cast<int32_t>(cells[0]);
+        snprintf(shown, sizeof(shown), "%d", static_cast<int32_t>(cells[0]));
+    }
+    bool known;
+    const bool ok = compareOp(got, op, want, known);
+    if (!known) return verdict(false, what + "  (no operator " + op + ": == != < > <= >= ~=)");
+    verdict(ok, what + "  (got " + shown + ")");
+}
+
+// saves: the save-game backups (saves.cpp).
+void saves(const std::vector<std::string>& t) {
+    char path[MAX_PATH * 3];
+    getSavesPath(path, sizeof(path));
+    const std::string sub = t.size() > 1 ? upper(t[1]) : "";
+    if (sub == "BACKUP") {
+        const bool ok = savesBackup(t.size() > 2 ? t[2].c_str() : "console");
+        return print(ok ? "saves backed up into mods\\Luz\\saves" : "no backup: no save folder (see LuzHook.log)", ok ? kOk : kErr);
+    }
+    if (sub == "RESTORE") {
+        if (t.size() < 3) return print("saves restore NAME   (saves lists the names)", kErr);
+        const bool ok = savesRestore(t[2].c_str());
+        return print(ok ? "restored at the next game start: quit the game and start it again" : "no backup " + t[2], ok ? kOk : kErr);
+    }
+    print(*path ? std::string("the game's saves: ") + path : "no save folder found (settings\\LuzHook.ini saves=PATH)", kDim);
+    std::vector<char> list(64 * 1024);
+    getSaveBackups(list.data(), static_cast<int>(list.size()));
+    int n = 0;
+    for (const char* p = list.data(); *p && n < 12; n++) {
+        const char* e = strchr(p, '\n');
+        print("  " + std::string(p, e ? e - p : strlen(p)));
+        p = e ? e + 1 : p + strlen(p);
+    }
+    print(n ? "saves backup [REASON] | saves restore NAME" : "no backups yet: saves backup [REASON]", kDim);
+}
+
+// snap's ENTITY: me, veh, $n (an entity result), or a handle.
+bool entityOf(const std::string& word, uint64_t& out) {
+    uint64_t two[2];
+    if (lookup(word, 'e', two)) return out = static_cast<uint32_t>(two[0]), true;
+    return parseInt(word, out);
+}
+
 void help() {
     for (const char* s : {
              "NAME args...      call a native, e.g. SET_CLOCK_TIME 12 0 0  or  GET_ENTITY_COORDS me false",
@@ -488,6 +668,11 @@ void help() {
              "pin ADDR|$n           hold a task object strongly so it isn't reclaimed; unpin [N] lists/releases",
              "tasktypes [token]     this script program's task type ranges, or the record a token selects",
              "spawn object|vehicle|ped KEY  create one 3 m in front of you (KEY: a 64-bit model key or $n)",
+             "snap NAME [ENTITY] [@ADDR [BYTES]]...   before/after: every named getter on the entity (me) and",
+             "   the memory given; snap lists them; diff A [B] shows what changed (to now without B), LuzDiff.log",
+             "test NAME | test end  an in-game test (LuzTest.log); expect NATIVE args... OP VALUE (or $n OP",
+             "   VALUE; OP == != < > <= >= ~=) is one check; press KEY [N] sends a key to the plugins",
+             "saves [backup [REASON] | restore NAME]   save-game backups (also before flow jumps and cash)",
              "find TEXT             natives whose name contains TEXT",
              "info NAME             a native's parameters, id, address and confidence",
              "trace NAME|PREFIX*|0xID   log the game's own calls to it into LuzTrace.log",
@@ -612,11 +797,25 @@ void run(const std::string& line) {
         return;
     }
     if (cmd == "TASKTYPES") return taskTypes(t);
+    if (cmd == "TEST") return testCmd(t);
+    if (cmd == "EXPECT") return expectCmd(t);
+    if (cmd == "PRESS") return press(t);
+    if (cmd == "SNAP" || cmd == "DIFF") {
+        for (auto& l : snapCommand(t, entityOf)) print(l.first, l.second ? kOk : kErr);
+        return;
+    }
+    if (cmd == "SAVES") return saves(t);
     if (cmd == "FLOW") {
+        if (t.size() > 1) {  // the story-changing ones: a save backup first (at most every 2 minutes)
+            const std::string sub = upper(t[1]);
+            if (sub == "PASS" || sub == "POST" || sub == "JUMP" || (sub == "ARM" && t.size() > 2 && upper(t[2]) != "CLEAR"))
+                savesBeforeRisk(("before-flow-" + t[1]).c_str());
+        }
         for (auto& l : flowCommand(t)) print(l.first, l.second ? kOk : kErr);
         return;
     }
     if (cmd == "CASH") {
+        savesBeforeRisk("before-cash");
         std::string e = storyCash();
         return print(e.empty() ? "the playercash cheat ran: +$250,000, as far as the carried cash has room" : e, e.empty() ? kOk : kErr);
     }
@@ -708,7 +907,7 @@ void runFile() {
             record("LuzConsole.run changed: " + std::to_string(g_runLines.size()) + " lines");
         }
     }
-    while (!g_runLines.empty() && now >= g_runResume) {
+    while (!g_runLines.empty() && now >= g_runResume && !pressPending()) {  // keys pressed first, then on
         std::string l = g_runLines.front();
         g_runLines.erase(g_runLines.begin());
         std::vector<std::string> t = consoleTokens(l);

@@ -4,6 +4,8 @@
 //                                                  the exe as an image, binds natives by id as in game)
 #include "../src/core.cpp"
 
+#include <filesystem>
+
 namespace {
 
 int g_failed;
@@ -177,8 +179,184 @@ void inputTests() {
 
 }  // namespace
 
+// Crash reports (crash.cpp) in a folder of their own: an unreported crash of the last session is kept, a report is
+// written with the plugin and natives that ran, getLastCrash gives it once, and a clean exit ends the session.
+void crashTests() {
+    wchar_t temp[MAX_PATH];
+    GetTempPathW(MAX_PATH, temp);
+    const std::wstring home = std::wstring(temp) + L"luzhook-crashtest";
+    const std::wstring dir = home + L"\\crash";
+    std::error_code ec;
+    std::filesystem::remove_all(home, ec);  // a run before this one
+    CreateDirectoryW(home.c_str(), nullptr);
+    CreateDirectoryW(dir.c_str(), nullptr);
+    auto put = [](const std::wstring& p, const char* s) {
+        FILE* f = _wfopen(p.c_str(), L"wb");
+        if (f) fputs(s, f), fclose(f);
+    };
+    auto get = [](const std::wstring& p) {
+        std::string s;
+        FILE* f = _wfopen(p.c_str(), L"rb");
+        if (!f) return s;
+        char b[4096];
+        size_t n;
+        while ((n = fread(b, 1, sizeof(b), f)) > 0) s.append(b, n);
+        fclose(f);
+        return s;
+    };
+    put(dir + L"\\session.txt", "state=running\nstart=20261212-010203\n");  // the last game: neither ended nor reported
+    put(home + L"\\LuzHook.log", "the last session's log\n");
+    crashBegin(home);
+    expect(get(dir + L"\\20261212-010203-no-report\\LuzHook.log") == "the last session's log\n",
+           "crash: the log of a session that died unreported is kept before a new one begins");
+    char buf[1024];
+    expect(getLastCrash(buf, sizeof(buf)) > 0 && std::string(buf).find("kind=no-report") != std::string::npos,
+           "crash: getLastCrash tells of the unreported end");
+    ackLastCrash();
+    expect(getLastCrash(buf, sizeof(buf)) == 0, "crash: after ackLastCrash there is nothing to show");
+    expect(get(dir + L"\\session.txt").rfind("state=running", 0) == 0, "crash: this session is marked running");
+
+    HMODULE plugin = GetModuleHandleW(L"kernel32.dll");  // stands in for a plugin whose script runs
+    crashScript(plugin);
+    crashNote(0x6471F11FF69D8A77ull);  // PLAYER_PED_ID
+    crashNote(0xF9F5FD94F97BC258ull);  // SET_ENTITY_COORDS
+    EXCEPTION_RECORD rec{};
+    rec.ExceptionCode = EXCEPTION_ACCESS_VIOLATION;
+    rec.ExceptionAddress = reinterpret_cast<void*>(&GetTickCount64);
+    rec.NumberParameters = 2;
+    rec.ExceptionInformation[0] = 0;
+    rec.ExceptionInformation[1] = 0x10;
+    CONTEXT ctx{};
+    RtlCaptureContext(&ctx);
+    EXCEPTION_POINTERS ep{&rec, &ctx};
+    crashReportForTest(&ep);
+    crashScript(nullptr);
+    const int n = getLastCrash(buf, sizeof(buf));
+    const std::string last = n > 0 ? buf : "";
+    const size_t at = last.find("folder=");
+    std::wstring folder;
+    if (at != std::string::npos) {
+        std::string f = last.substr(at + 7, last.find('\n', at) - at - 7);
+        folder.assign(f.begin(), f.end());
+    }
+    const std::string report = get(folder + L"\\report.txt");
+    expect(last.find("kind=crash") != std::string::npos && last.find("access violation") != std::string::npos,
+           "crash: getLastCrash gives the exception");
+    expect(report.find("read of 0x10") != std::string::npos && report.find("KERNEL32.DLL") != std::string::npos &&
+               report.find("SET_ENTITY_COORDS") != std::string::npos && report.find("PLAYER_PED_ID") != std::string::npos,
+           "crash: report.txt says where, which script ran, and the last natives by name");
+    WIN32_FILE_ATTRIBUTE_DATA a{};
+    expect(GetFileAttributesExW((folder + L"\\minidump.dmp").c_str(), GetFileExInfoStandard, &a) && a.nFileSizeLow > 0,
+           "crash: a minidump is written");
+    expect(get(dir + L"\\session.txt").rfind("state=crashed", 0) == 0, "crash: the session is marked crashed");
+}
+
+// The getters snap asks: named ones that take the entity (or nothing) and give a value back; none that hands out
+// something new each call.
+void snapTests() {
+    std::vector<std::string> g = snapGettersForTest();
+    auto has = [&](const char* n) { return std::find(g.begin(), g.end(), n) != g.end(); };
+    printf("snap asks %zu getters\n", g.size());
+    expect(g.size() > 200, "snap: a few hundred getters");
+    expect(has("GET_ENTITY_HEALTH") && has("GET_ENTITY_COORDS") && has("IS_PED_IN_ANY_VEHICLE") && has("GET_CLOCK_HOURS"),
+           "snap: health, position, in a vehicle, the clock");
+    expect(!has("GET_RANDOM_INT_IN_RANGE") && !has("GET_GAME_TIMER") && !has("GET_FRAME_COUNT"),
+           "snap: no random numbers, timers or frame counts");
+    expect(std::none_of(g.begin(), g.end(), [](const std::string& s) { return s.rfind("_0x", 0) == 0; }),
+           "snap: no unnamed natives");
+}
+
+// The console's "press": the plugins get the key down, then up the next frame, then the next key.
+std::vector<std::pair<DWORD, BOOL>> g_pressed;
+void pressedHandler(DWORD vk, WORD, BYTE, BOOL, BOOL, BOOL, BOOL up) { g_pressed.push_back({vk, up}); }
+void pressTests() {
+    {
+        std::lock_guard<std::mutex> lock(g_kbLock);
+        g_keyboard.push_back(pressedHandler);
+    }
+    pressKey(VK_F2, 1);
+    pressKey(VK_DOWN, 2);
+    expect(pressPending() == 3, "press: three keys queued");
+    for (int i = 0; i < 8; i++) pollKeyboard();
+    const std::vector<std::pair<DWORD, BOOL>> want = {{VK_F2, FALSE}, {VK_F2, TRUE}, {VK_DOWN, FALSE}, {VK_DOWN, TRUE},
+                                                      {VK_DOWN, FALSE}, {VK_DOWN, TRUE}};
+    std::vector<std::pair<DWORD, BOOL>> got;
+    for (auto& p : g_pressed) if (p.first == VK_F2 || p.first == VK_DOWN) got.push_back(p);
+    expect(got == want && pressPending() == 0, "press: down, then up the next frame, in order");
+    std::lock_guard<std::mutex> lock(g_kbLock);
+    g_keyboard.clear();
+}
+
+// Save backups (saves.cpp) on a save folder of its own: one at the start, none while nothing changed, one when a
+// save changed; a restore asked for comes back at the next start and the saves it replaced are kept.
+void savesTests() {
+    wchar_t temp[MAX_PATH];
+    GetTempPathW(MAX_PATH, temp);
+    const std::wstring root = std::wstring(temp) + L"luzhook-savestest", home = root + L"\\Luz", data = root + L"\\data";
+    std::error_code ec;
+    std::filesystem::remove_all(root, ec);  // a run before this one
+    CreateDirectoryW(root.c_str(), nullptr);
+    CreateDirectoryW(home.c_str(), nullptr);
+    CreateDirectoryW((home + L"\\settings").c_str(), nullptr);
+    CreateDirectoryW(data.c_str(), nullptr);
+    const std::wstring saves = data + L"\\saves", slot = saves + L"\\SARC0015~x";
+    CreateDirectoryW(saves.c_str(), nullptr);
+    CreateDirectoryW(slot.c_str(), nullptr);
+    auto put = [](const std::wstring& p, const char* s) {
+        FILE* f = _wfsopen(p.c_str(), L"wb", _SH_DENYWR);
+        if (f) fputs(s, f), fclose(f);
+    };
+    auto get = [](const std::wstring& p) {
+        std::string s;
+        if (FILE* f = _wfsopen(p.c_str(), L"rb", _SH_DENYNO)) {
+            char b[256];
+            size_t n;
+            while ((n = fread(b, 1, sizeof(b), f)) > 0) s.append(b, n);
+            fclose(f);
+        }
+        return s;
+    };
+    WritePrivateProfileStringW(L"LuzHook", L"saves", saves.c_str(), (home + L"\\settings\\LuzHook.ini").c_str());
+    put(slot + L"\\0", "first");
+    auto count = [] {
+        char b[4096];
+        getSaveBackups(b, sizeof(b));
+        int n = 0;
+        for (const char* p = b; *p; p++) n += *p == '\n';
+        return n;
+    };
+    savesBegin(home);
+    expect(count() == 1, "saves: a backup when the game starts");
+    Sleep(1100);
+    savesBegin(home);
+    expect(count() == 1, "saves: none while nothing changed");
+    char list[4096];
+    getSaveBackups(list, sizeof(list));
+    const std::string first(list, strchr(list, '\t') - list);
+    Sleep(1100);
+    put(slot + L"\\0", "second");
+    expect(savesBackup("before-test") == 1 && count() == 2, "saves: savesBackup copies now");
+    expect(savesRestore("..\\x") == 0 && savesRestore("nothing") == 0, "saves: no restore of a name that is not a backup");
+    expect(savesRestore(first.c_str()) == 1, "saves: a restore is asked for");
+    Sleep(1100);
+    savesBegin(home);
+    expect(get(slot + L"\\0") == "first", "saves: the backup is back at the next start");
+    WIN32_FIND_DATAW fd;
+    HANDLE h = FindFirstFileW((data + L"\\saves-before-luz-*").c_str(), &fd);
+    bool kept = false;
+    if (h != INVALID_HANDLE_VALUE) {
+        kept = get(data + L"\\" + fd.cFileName + L"\\SARC0015~x\\0") == "second";
+        FindClose(h);
+    }
+    expect(kept, "saves: the saves it replaced are kept beside them");
+}
+
 int wmain(int argc, wchar_t** argv) {
     parserTests();
+    savesTests();
+    pressTests();
+    snapTests();
+    crashTests();
     tracerTests();
     inputTests();    cutoffTests();
     // Before any search (or after one that found nothing) every feature that needs an engine pattern is off, and says

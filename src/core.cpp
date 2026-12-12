@@ -270,11 +270,23 @@ bool gameHasFocus() {
     return fg && pid == GetCurrentProcessId();
 }
 
+// Keys the console's "press" sends to the plugins, as if pressed: down one frame, up the next. Script thread only.
+std::vector<int> g_synthKeys;
+bool g_synthDown;
+
 void pollKeyboard() {
     std::vector<KeyboardHandler> hs;
     {
         std::lock_guard<std::mutex> lock(g_kbLock);
         hs = g_keyboard;
+    }
+    if (!g_synthKeys.empty()) {
+        const int vk = g_synthKeys.front();
+        const BOOL up = g_synthDown ? TRUE : FALSE;
+        BYTE scan = static_cast<BYTE>(MapVirtualKeyW(vk, MAPVK_VK_TO_VSC));
+        for (auto h : hs) h(static_cast<DWORD>(vk), 1, scan, FALSE, FALSE, up, up);
+        g_synthDown = !g_synthDown;
+        if (!g_synthDown) g_synthKeys.erase(g_synthKeys.begin());
     }
     bool focus = gameHasFocus();
     bool alt = keyDownRaw(VK_MENU);
@@ -333,7 +345,9 @@ void runScripts() {
         if (!s->fiber) s->fiber = CreateFiber(1 << 20, scriptEntry, s);
         if (!s->fiber) { s->dead = true; continue; }
         g_current = s;
+        crashScript(s->module);
         SwitchToFiber(s->fiber);
+        crashScript(nullptr);
         g_current = nullptr;
     }
     purgeDead();
@@ -422,7 +436,13 @@ void onTick() {
     if (thread <= 0 || !elected(frame, thread)) return;
     g_lastFrame = frame;
     g_tickThread = GetCurrentThreadId();
-    report(GetTickCount64());
+    const ULONGLONG now = GetTickCount64();
+    report(now);
+    static ULONGLONG s_crumbsAt;
+    if (now - s_crumbsAt >= 10000) {
+        s_crumbsAt = now;
+        crashTick();
+    }
     overlayBeginFrame();
     pollKeyboard();
     runScripts();
@@ -477,6 +497,16 @@ std::vector<PluginEntry> g_pluginList;
 std::mutex g_pluginListLock;
 std::wstring g_shadowRoot;
 int g_generation;
+
+// The plugins for a crash report, one per line. Not waiting for the lock: a crash may come while it is held.
+std::wstring pluginListText() {
+    std::unique_lock<std::mutex> lock(g_pluginListLock, std::try_to_lock);
+    if (!lock.owns_lock()) return L"  (the list was being changed)\n";
+    std::wstring out;
+    for (const PluginEntry& e : g_pluginList)
+        out += L"  " + e.file + (e.error ? L" (did not load: Windows error " + std::to_wstring(e.error) + L")" : L"") + L"\n";
+    return out.empty() ? L"  (none)\n" : out;
+}
 
 using ModNameW = DWORD(WINAPI*)(HMODULE, LPWSTR, DWORD);
 using ModNameA = DWORD(WINAPI*)(HMODULE, LPSTR, DWORD);
@@ -715,6 +745,7 @@ DWORD WINAPI start(void*) {
     AddDllDirectory(g_dir.c_str());
     AddDllDirectory(g_home.c_str());
     loadPlugins();
+    crashStart(pluginListText);
     lhLog(g_dev ? "ready (dev mode): ` opens the console, Insert reloads the plugins" : "ready: Insert reloads the plugins");
     return 0;
 }
@@ -725,6 +756,10 @@ DWORD WINAPI start(void*) {
 // Exports
 // ---------------------------------------------------------------------------
 void requestReload() { g_reload = true; }
+void pressKey(int vk, int times) {
+    for (int i = 0; i < times && g_synthKeys.size() < 256; i++) g_synthKeys.push_back(vk);
+}
+size_t pressPending() { return g_synthKeys.size(); }
 bool nativeHooked(uint64_t id) { return id == kPlayerPedId; }
 
 LH_API void scriptRegister(HMODULE module, void (*main)()) {
@@ -799,6 +834,7 @@ uint64_t* callNative(bool counted) {
         warnOnce(g_id, "not in this game build");
         return g_ret;
     }
+    crashNote(g_id);
     int& run = g_faultRun[g_id];
     if (counted && run >= kFaultCutoff) return g_ret;
     NativeContext ctx{g_args, g_ret, g_argc, 4};
@@ -892,6 +928,7 @@ LH_API int getLogPath(char* out, int cap) { return copyOutUtf8(g_home + L"\\LuzH
 LH_API int getHomePath(char* out, int cap) { return copyOutUtf8(g_home, out, cap); }
 
 BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, void*) {
+    if (reason == DLL_PROCESS_DETACH) crashEnd();  // the game is ending normally (a crash doesn't get here)
     if (reason != DLL_PROCESS_ATTACH) return TRUE;
     g_self = inst;
     DisableThreadLibraryCalls(inst);
@@ -902,10 +939,12 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, void*) {
     g_home = g_dir + L"\\Luz";
     CreateDirectoryW(g_home.c_str(), nullptr);
     CreateDirectoryW((g_home + L"\\settings").c_str(), nullptr);
+    crashBegin(g_home);  // before the log begins again: an unreported crash keeps the old one
     g_log = _wfsopen((g_home + L"\\LuzHook.log").c_str(), L"w", _SH_DENYNO);  // readable while the game runs
     g_dev = readDevMode(g_home + L"\\settings\\LuzHook.ini");
     lhLog("LuzHook %d.%d.%d in %ls%s", kHookVersion >> 16, (kHookVersion >> 8) & 0xFF, kHookVersion & 0xFF,
           g_home.c_str(), g_dev ? " (dev mode)" : "");
+    savesBegin(g_home);  // before the game reads its saves: a restore Luz asked for, then a backup
     if (HANDLE t = CreateThread(nullptr, 0, start, nullptr, 0, nullptr)) CloseHandle(t);
     return TRUE;
 }

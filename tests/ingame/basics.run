@@ -1,0 +1,18 @@
+# LuzHook in-game basics: the player is there, alive, and the clock does what it is told.
+# Run: tools\ingame.ps1 basics   (dev mode on, the game in story mode)
+test basics
+expect IS_ENTITY_DEAD me == false
+expect GET_ENTITY_HEALTH me > 0
+expect GET_ENTITY_MAX_HEALTH me false >= 100
+snap before
+SET_CLOCK_TIME 6 30 0 false
+wait 300
+expect GET_CLOCK_HOURS == 6
+SET_CLOCK_TIME 21 0 0 false
+wait 300
+expect GET_CLOCK_HOURS == 21
+SET_CLOCK_TIME 12 0 0 false
+wait 300
+expect GET_CLOCK_HOURS == 12
+diff before
+test end
