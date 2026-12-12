@@ -260,6 +260,22 @@ void gameTick(Shared& shared, const GameHost& host) {
         host.log(line);
     }
     s.otherAvailable = PLAYER::VI_GET_SECONDARY_PLAYER_PED().valid();
+    // What the game gives for the vitals and stamina, raw, into LuzHook.log: once a minute while it changes, to learn
+    // what they are (the card shows "–" where a maximum is 0).
+    static ULONGLONG s_vitalsLogAt;
+    static char s_vitalsLast[320];
+    if (host.log && now - s_vitalsLogAt >= 60000) {
+        char line[320];
+        int n = snprintf(line, sizeof(line), "LuzMenu: vitals (value/max)");
+        for (int i = 0; i < 8 && n < static_cast<int>(sizeof(line)) - 40; i++)
+            n += snprintf(line + n, sizeof(line) - n, " %d:%g/%g", i, PED::VI_GET_PED_VITAL(p, i), PED::VI_GET_PED_VITAL_MAX(p, i));
+        snprintf(line + n, sizeof(line) - n, "; stamina %g/%g", g_stamina, g_staminaMax);
+        if (strcmp(line, s_vitalsLast) != 0) {
+            strcpy_s(s_vitalsLast, line);
+            s_vitalsLogAt = now;
+            host.log(line);
+        }
+    }
     shared.setSnapshot(s);
 }
 

@@ -228,6 +228,15 @@ int wmain(int argc, wchar_t** argv) {
     run(0.4);
     check(shared.want[m::kJump] == 15 && iniVal("player.jumpHeight") == "1.5", L"jump height: five presses, x1.5");
     shot(L"-jump.png");
+    screen.hold(Key::Right);  // held for a second: repeats, in growing steps
+    run(1.0);
+    screen.hold(Key::Open);
+    run(0.2);
+    const int heldTo = shared.want[m::kJump];
+    check(heldTo >= 30, L"jump height: 6 held for a second climbs on by itself, faster and faster");
+    screen.key(Key::Default);
+    press(Key::Right, 5);
+    run(0.3);
 
     // The wanted level: a star more, then pinned there.
     press(Key::Down);

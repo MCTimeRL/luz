@@ -20,6 +20,7 @@ HMODULE g_module;
 luz::menu::Shared g_shared;
 std::unique_ptr<luz::menu::MenuScreen> g_screen;
 DWORD g_fls = FLS_OUT_OF_INDEXES;
+int g_heldVk;  // the navigation key held down, 0 none
 
 // The menu's keys, kept from the game while the card is open (LuzHook's blockGameKey).
 constexpr int kMenuKeys[] = {VK_NUMPAD8, VK_NUMPAD2, VK_NUMPAD4, VK_NUMPAD6, VK_NUMPAD5, VK_NUMPAD0, VK_NUMPAD7,
@@ -63,10 +64,35 @@ void scriptMain() {
     }
 }
 
+// The navigation key VK is, or Key::Open for none.
+luz::menu::Key navKey(int vk) {
+    using luz::menu::Key;
+    switch (vk) {
+    case VK_NUMPAD8: case VK_UP: case VK_GAMEPAD_DPAD_UP: return Key::Up;
+    case VK_NUMPAD2: case VK_DOWN: case VK_GAMEPAD_DPAD_DOWN: return Key::Down;
+    case VK_NUMPAD4: case VK_LEFT: case VK_GAMEPAD_DPAD_LEFT: return Key::Left;
+    case VK_NUMPAD6: case VK_RIGHT: case VK_GAMEPAD_DPAD_RIGHT: return Key::Right;
+    default: return Key::Open;
+    }
+}
+
 void onKey(DWORD key, WORD, BYTE, BOOL, BOOL, BOOL wasDownBefore, BOOL isUpNow) {
-    if (isUpNow || !g_screen) return;
+    if (!g_screen) return;
     using luz::menu::Key;
     const int vk = static_cast<int>(key);
+    // Held navigation keys: LuzHook reports each change once, so the card repeats them (MenuScreen::hold).
+    if (const Key nav = navKey(vk); nav != Key::Open) {
+        if (isUpNow) {
+            if (g_heldVk == vk) g_heldVk = 0, g_screen->hold(Key::Open);
+            return;
+        }
+        if (wasDownBefore) return;  // a repeat, should a hook send them: the card makes its own
+        if (g_screen->open() && !g_screen->capturing()) {
+            g_heldVk = vk;
+            g_screen->hold(nav);
+        }
+    }
+    if (isUpNow) return;
     if (g_screen->capturing()) {  // binding a key: the next one down is it
         if (!wasDownBefore) g_screen->key(Key::Capture, vk);
         return;

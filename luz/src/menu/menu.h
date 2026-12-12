@@ -32,6 +32,9 @@ public:
 
     // From the keyboard handler: any thread.
     void key(Key k, int vk = 0);
+    // A navigation key held down (Up, Down, Left, Right) or let go (Key::Open: none). LuzHook reports a key once
+    // when it goes down, so the card repeats it itself while it is held: after 0.35 s, then every 45 ms.
+    void hold(Key k) { held_ = static_cast<int>(k); }
     bool open() const { return want_; }
     bool capturing() const { return capturing_; }
     bool typing() const { return typing_; }
@@ -105,6 +108,9 @@ private:
     // Between threads.
     std::atomic<bool> want_{false}, capturing_{false}, typing_{false}, pending_{false};
     std::atomic<int> openVk_{VK_F2};
+    std::atomic<int> held_{static_cast<int>(Key::Open)};
+    int heldSeen_ = static_cast<int>(Key::Open);  // render thread: the held key it is repeating, since HELD_AT
+    double heldAt_ = 0, nextRepeat_ = 0;
     std::mutex keysLock_;
     std::vector<std::pair<Key, int>> keys_;
 

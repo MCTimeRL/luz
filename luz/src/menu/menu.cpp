@@ -702,6 +702,16 @@ void MenuScreen::tick(double t) {
         }
         for (auto& [k, vk] : keys) onKey(k, vk, t);
     }
+    // A held key repeats.
+    const int held = held_;
+    if (held != heldSeen_) {
+        heldSeen_ = held;
+        heldAt_ = t;
+        nextRepeat_ = t + 0.35;
+    } else if (held != static_cast<int>(Key::Open) && isOpen_ && !capturing_ && t >= nextRepeat_) {
+        nextRepeat_ = std::max(nextRepeat_ + 0.045, t - 0.1);
+        onKey(static_cast<Key>(held), 0, t);
+    }
 }
 
 // ---- Paint ------------------------------------------------------------------------------------------------------
