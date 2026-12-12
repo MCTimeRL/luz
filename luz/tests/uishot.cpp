@@ -224,7 +224,7 @@ int wmain(int argc, wchar_t** argv) {
     run(0.6);
     shot(L"-slider.png");
     check(iniVal(L"player", L"runRate") == L"1.1", L"Running speed written to settings\\LuzMenu.ini as 1.1");
-    press(Key::Down, 5);  // Keys: Open LuzMenu, F8 like worldsmith's
+    press(Key::Down, 11);  // Keys: Open LuzMenu, F8 like worldsmith's
     run(0.6);
     shot(L"-conflict.png");
     press(Key::TabNext);  // Profiles

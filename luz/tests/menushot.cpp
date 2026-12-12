@@ -173,8 +173,22 @@ int wmain(int argc, wchar_t** argv) {
     check(shared.pinned[m::kHealth] == 134 && iniVal("pin.health") == "134", L"health: 5 pins it where it was set");
     shot(L"-health.png");
 
-    // Stamina: pinned from the INI; 5 unpins it, 5 pins it full again; 4 and 6 do nothing.
+    // Maximum health and healing by itself: sliders.
     press(Key::Down);
+    press(Key::Right, 2);
+    press(Key::Down);
+    screen.key(Key::Select);
+    run(0.3);
+    check(shared.want[m::kMaxHealth] == 110 && shared.want[m::kRegen] == 50 && iniVal("player.regen") == "5",
+          L"maximum health 110 %, healing by itself x5");
+    shot(L"-condition.png");
+    screen.key(Key::Default);
+    press(Key::Up);
+    screen.key(Key::Default);
+    run(0.2);
+
+    // Stamina: pinned from the INI; 5 unpins it, 5 pins it full again; 4 and 6 do nothing.
+    press(Key::Down, 2);
     press(Key::Select);
     run(0.2);
     check(shared.pinned[m::kStamina] == m::kUnpinned && iniVal("pin.stamina").empty(), L"stamina: 5 unpins it");
@@ -184,7 +198,7 @@ int wmain(int argc, wchar_t** argv) {
     check(shared.pinned[m::kStamina] == 1000 && takeLive(m::kStamina) == -1, L"stamina: pinned full, not settable");
 
     // The vitals' page.
-    press(Key::Down);
+    press(Key::Down, 2);
     press(Key::Select);
     run(0.1);
     press(Key::Right);
@@ -198,12 +212,15 @@ int wmain(int argc, wchar_t** argv) {
     run(0.4);
 
     // Invincible, then the running speed typed, back to the game's and to it again.
-    press(Key::Down, 2);
+    press(Key::Down, 3);
     press(Key::Select);
     run(0.2);
     check(shared.want[m::kGod] == 1 && iniVal("player.god") == "1", L"invincible: on, written");
     press(Key::Down, 2);
+    press(Key::Right, 4);  // Gliding 20 %
+    press(Key::Down);
     run(0.3);
+    check(shared.want[m::kGlide] == 20, L"gliding: 20 %");
     type(L"1,85");
     run(0.3);
     shot(L"-typing.png");
@@ -222,7 +239,12 @@ int wmain(int argc, wchar_t** argv) {
     run(0.2);
     check(shared.want[m::kRunRate] == 185, L"running speed: what is no number changes nothing");
 
-    // Jump height: held, the steps stay small at first.
+    // Swimming speed, then jump height: held, the steps stay small at first.
+    press(Key::Down);
+    type(L"2.5");
+    press(Key::Select);
+    run(0.2);
+    check(shared.want[m::kSwim] == 25 && iniVal("player.swimSpeed") == "2.5", L"swimming speed: x2.5 typed");
     press(Key::Down);
     press(Key::Right, 5);
     run(0.4);
@@ -250,11 +272,14 @@ int wmain(int argc, wchar_t** argv) {
     press(Key::Down);
     press(Key::Left, 2);
     press(Key::Down);
+    type(L"50");
+    press(Key::Select);
+    press(Key::Down);
     press(Key::Right);
     press(Key::Down);
     press(Key::Left, 3);
     run(0.4);
-    check(shared.want[m::kMaxWanted] == 3 && shared.want[m::kIgnore] == 1 && iniVal("player.visibility") == "85",
+    check(shared.want[m::kMaxWanted] == 3 && shared.want[m::kWantedRate] == 50 && shared.want[m::kIgnore] == 1 && iniVal("player.visibility") == "85",
           L"highest wanted level 3, the police ignore you, 85 % visible");
     shot(L"-noticed.png");
     press(Key::Down, 2);  // +$250,000

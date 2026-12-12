@@ -20,6 +20,10 @@ neu starten. Die Werkzeuge beschreibt [dev-mode.md](dev-mode.md).
    Datei sich ändert.
 6. **Aufschreiben:** `docs/research/<thema>.md`: was, wie gefunden, welcher Build, Status (vermutet / bestätigt).
 
+Offline, ohne Spiel: `python -I tools/native_handler.py NAME` zeigt den Handler eines Natives disassembliert,
+`--similar NAME` seine Geschwister (Natives, die dieselben Engine-Funktionen aufrufen). Damit arbeitet auch der
+Forschungsagent ([forschungsagent.md](forschungsagent.md)); seine Funde liegen in `docs/research/agent/`.
+
 Reicht kein Native: Engine-Funktion per Byte-Muster (`src/patterns.cpp`, geprüft in `tests/selftest.cpp` am Dump),
 Versuche im Spiel mit SpawnLab (`build\Release\SpawnLab.asi` nach `mods\Luz`, Einfg).
 

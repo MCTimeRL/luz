@@ -42,16 +42,28 @@ enum Feature {
     kRunRate,     // Rate100; 100 the game's
     kJump,        // Rate10, how many times as high; 10 the game's
     kMaxWanted,   // stars; 5 the game's
+    kMaxHealth,   // percent of the game's maximum health
+    kRegen,       // Rate10, how fast health comes back by itself; 10 the game's, 0 never
+    kStaminaUse,  // percent of the game's stamina use; 0 never tires
+    kGlide,       // percent; 0 off, 100 falls no faster than 2 m/s
+    kSwim,        // Rate10, swimming speed; 10 the game's
+    kWantedRate,  // percent of how fast the police notice crimes; 100 the game's
     kFeatureCount
 };
 
-inline const char* const kFeatureKeys[kFeatureCount] = {"god",      "ragdoll",    "ignore",   "visibility",
-                                                        "runRate",  "jumpHeight", "maxWanted"};
+inline const char* const kFeatureKeys[kFeatureCount] = {
+    "god",       "ragdoll", "ignore",     "visibility", "runRate",   "jumpHeight", "maxWanted",
+    "maxHealth", "regen",   "staminaUse", "glide",      "swimSpeed", "wantedRate"};
 inline constexpr Range kFeatureRange[kFeatureCount] = {
-    {0, 1, 1, 0, Unit::Count},       {0, 1, 1, 0, Unit::Count},        {0, 2, 1, 0, Unit::Count},
-    {0, 100, 5, 100, Unit::Percent}, {50, 300, 5, 100, Unit::Rate100}, {10, 100, 1, 10, Unit::Rate10},
-    {0, 5, 1, 5, Unit::Count},
+    {0, 1, 1, 0, Unit::Count},        {0, 1, 1, 0, Unit::Count},        {0, 2, 1, 0, Unit::Count},
+    {0, 100, 5, 100, Unit::Percent},  {50, 500, 5, 100, Unit::Rate100}, {10, 100, 1, 10, Unit::Rate10},
+    {0, 5, 1, 5, Unit::Count},        {50, 500, 5, 100, Unit::Percent}, {0, 200, 5, 10, Unit::Rate10},
+    {0, 300, 5, 100, Unit::Percent},  {0, 100, 5, 0, Unit::Percent},    {10, 50, 1, 10, Unit::Rate10},
+    {0, 300, 5, 100, Unit::Percent},
 };
+
+// Gliding at PERCENT: the fastest fall allowed, in m/s (40 at 1 %, a fall barely slowed; 2 at 100 %, a feather).
+inline float glideCap(int percent) { return 40.f - 38.f * percent / 100.f; }
 
 // Live values: the game's, shown as they change, set once by the card, or pinned (held where they are). The order is
 // LuzMenu.ini's [pin].
@@ -67,7 +79,7 @@ inline constexpr Range kLiveRange[kLiveCount] = {
 inline constexpr int kUnpinned = -1;
 
 // One-off actions, done on the script thread in the next frame.
-enum class Act { Heal, Launch, AddCash, BringOther, SetLive };
+enum class Act { Heal, Launch, AddCash, BringOther, SetLive, Clean };
 struct Action {
     Act act;
     int arg = 0;    // SetLive: which (Live)

@@ -3,7 +3,7 @@
   "luz": 1,
   "name": "LuzMenu",
   "author": "acuteflower",
-  "version": "0.2",
+  "version": "0.3",
   "description": "The Luz family's trainer: the same card as Luz, with the game's features. F2 opens it.",
   "liveUnload": true,
   "settingsFile": "settings\\LuzMenu.ini",
@@ -44,7 +44,7 @@
         },
         {
           "type": "slider", "label": "Running speed", "setting": "player.runRate", "default": "1",
-          "min": 0.5, "max": 3, "step": 0.05, "format": "x%.2f", "help": "How fast you walk and run; x1 is the game's."
+          "min": 0.5, "max": 5, "step": 0.05, "format": "x%.2f", "help": "How fast you walk and run; x1 is the game's."
         },
         {
           "type": "slider", "label": "Jump height", "setting": "player.jumpHeight", "default": "1",
@@ -65,6 +65,30 @@
         {
           "type": "slider", "label": "Visibility", "setting": "player.visibility", "default": "100",
           "min": 0, "max": 100, "step": 5, "format": "%g %%", "help": "100 % as in the game, 0 % invisible."
+        },
+        {
+          "type": "slider", "label": "Maximum health", "setting": "player.maxHealth", "default": "100",
+          "min": 50, "max": 500, "step": 5, "format": "%g %%", "help": "How much health you can have; 100 % is the game's."
+        },
+        {
+          "type": "slider", "label": "Healing by itself", "setting": "player.regen", "default": "1",
+          "min": 0, "max": 20, "step": 0.5, "format": "x%g", "help": "How fast health comes back on its own; x1 is the game's."
+        },
+        {
+          "type": "slider", "label": "Stamina use", "setting": "player.staminaUse", "default": "100",
+          "min": 0, "max": 300, "step": 5, "format": "%g %%", "help": "How fast you tire; 0 % never, 100 % as in the game."
+        },
+        {
+          "type": "slider", "label": "Gliding", "setting": "player.glide", "default": "0",
+          "min": 0, "max": 100, "step": 5, "format": "%g %%", "help": "Falls slow down; 0 % off, 100 % like a feather."
+        },
+        {
+          "type": "slider", "label": "Swimming speed", "setting": "player.swimSpeed", "default": "1",
+          "min": 1, "max": 5, "step": 0.1, "format": "x%.1f", "help": "How fast you swim; x1 is the game's."
+        },
+        {
+          "type": "slider", "label": "How fast you are wanted", "setting": "player.wantedRate", "default": "100",
+          "min": 0, "max": 300, "step": 5, "format": "%g %%", "help": "How quickly the police notice what you do; 100 % as in the game."
         }
       ]
     },
@@ -104,6 +128,18 @@
       "Everyone": "Alle",
       "Visibility": "Sichtbarkeit",
       "100 % as in the game, 0 % invisible.": "100 % wie im Spiel, 0 % unsichtbar.",
+      "Maximum health": "Höchstgesundheit",
+      "How much health you can have; 100 % is the game's.": "Wie viel Gesundheit du haben kannst; 100 % ist der Wert des Spiels.",
+      "Healing by itself": "Selbstheilung",
+      "How fast health comes back on its own; x1 is the game's.": "Wie schnell die Gesundheit von selbst zurückkommt; x1 ist der Wert des Spiels.",
+      "Stamina use": "Ausdauer-Verbrauch",
+      "How fast you tire; 0 % never, 100 % as in the game.": "Wie schnell du ermüdest; 0 % nie, 100 % wie im Spiel.",
+      "Gliding": "Gleiten",
+      "Falls slow down; 0 % off, 100 % like a feather.": "Stürze werden langsamer; 0 % aus, 100 % wie eine Feder.",
+      "Swimming speed": "Schwimmtempo",
+      "How fast you swim; x1 is the game's.": "Wie schnell du schwimmst; x1 ist der Wert des Spiels.",
+      "How fast you are wanted": "Wie schnell gesucht",
+      "How quickly the police notice what you do; 100 % as in the game.": "Wie schnell die Polizei bemerkt, was du tust; 100 % wie im Spiel.",
       "Keys": "Tasten",
       "Opens and closes LuzMenu.": "Öffnet und schließt LuzMenu."
     }

@@ -15,7 +15,7 @@ namespace {
 
 using namespace luz::ui;
 
-constexpr const wchar_t* kVersion = L"0.2";
+constexpr const wchar_t* kVersion = L"0.3";
 
 // LuzMenu's words in German. Anything not here stays English.
 const std::map<std::wstring, std::wstring>& german() {
@@ -48,8 +48,29 @@ const std::map<std::wstring, std::wstring>& german() {
          L"Deine Gesundheit, live aus dem Spiel. 5 heftet sie an: Das Spiel kann sie nicht mehr ändern."},
         {L"One of the six vitals, live from the game; which is which is still being found out.",
          L"Einer der sechs Vitalwerte, live aus dem Spiel; welcher was ist, wird noch erforscht."},
-        {L"How fast you walk and run: half to three times the game's speed. 5 switches between the game's and yours, digits type it.",
-         L"Wie schnell du gehst und rennst: halb bis dreimal so schnell wie im Spiel. 5 wechselt zwischen Spiel und deinem Wert, Ziffern tippen ihn."},
+        {L"How fast you walk and run: half to five times the game's speed. 5 switches between the game's and yours, digits type it.",
+         L"Wie schnell du gehst und rennst: halb bis fünfmal so schnell wie im Spiel. 5 wechselt zwischen Spiel und deinem Wert, Ziffern tippen ihn."},
+        {L"Maximum health", L"Höchstgesundheit"},
+        {L"How much health you can have, from half to five times the game's.",
+         L"Wie viel Gesundheit du haben kannst, von halb bis fünfmal so viel wie im Spiel."},
+        {L"Healing by itself", L"Selbstheilung"},
+        {L"How fast health comes back on its own: x0 never, x1 as in the game, up to x20.",
+         L"Wie schnell die Gesundheit von selbst zurückkommt: x0 nie, x1 wie im Spiel, bis x20."},
+        {L"Stamina use", L"Ausdauer-Verbrauch"},
+        {L"How fast running, swimming and climbing tire you: 0 % never, 100 % as in the game.",
+         L"Wie schnell dich Rennen, Schwimmen und Klettern ermüden: 0 % nie, 100 % wie im Spiel."},
+        {L"Clean up", L"Sauber machen"},
+        {L"Blood, dirt and wetness off you.", L"Blut, Schmutz und Nässe weg."},
+        {L"Cleaned up", L"Sauber"},
+        {L"Gliding", L"Gleiten"},
+        {L"Falls slow down: at 100 % you sink like a feather and land softly, from any height.",
+         L"Stürze werden langsamer: bei 100 % sinkst du wie eine Feder und landest sanft, aus jeder Höhe."},
+        {L"Swimming speed", L"Schwimmtempo"},
+        {L"How fast you swim, on the water and under it: up to five times the game's speed.",
+         L"Wie schnell du schwimmst, an der Oberfläche und darunter: bis fünfmal so schnell wie im Spiel."},
+        {L"How fast you are wanted", L"Wie schnell gesucht"},
+        {L"How quickly the police notice what you do: 0 % hardly at all, 100 % as in the game.",
+         L"Wie schnell die Polizei bemerkt, was du tust: 0 % kaum, 100 % wie im Spiel."},
         {L"How high you jump: x1 is the game's own jump, x10 about ten times as high.",
          L"Wie hoch du springst: x1 ist der Sprung des Spiels, x10 etwa zehnmal so hoch."},
         {L"Live from the game. 5 pins it: at no star you are never wanted, at three the chase never ends.",
@@ -148,7 +169,7 @@ const std::map<std::wstring, std::wstring>& german() {
 const char* kLangValues[] = {"auto", "en", "de"};
 
 // What 5 switches a slider to from the game's value, before it has had one of its own.
-constexpr int kFirstOwn[kFeatureCount] = {1, 1, 1, 0, 200, 50, 2};
+constexpr int kFirstOwn[kFeatureCount] = {1, 1, 1, 0, 200, 50, 2, 200, 50, 0, 60, 20, 50};
 
 // How long a value set from the card is shown before the game's own is again.
 constexpr double kEditShown = 1.5;
@@ -214,12 +235,18 @@ void MenuScreen::buildTabs() {
     p.push_back(header(L"Condition"));
     p.push_back(live(Kind::Live, kHealth, L"Health",
                      L"Your health, live from the game. 5 pins it: the game can't change it any more."));
+    p.push_back(feature(Kind::Slider, kMaxHealth, L"Maximum health",
+                        L"How much health you can have, from half to five times the game's."));
+    p.push_back(feature(Kind::Slider, kRegen, L"Healing by itself",
+                        L"How fast health comes back on its own: x0 never, x1 as in the game, up to x20."));
     {
         Row r = live(Kind::Live, kStamina, L"Stamina",
                      L"Live from the game. 5 pins it full: run, swim and climb without tiring.");
         r.settable = false;
         p.push_back(r);
     }
+    p.push_back(feature(Kind::Slider, kStaminaUse, L"Stamina use",
+                        L"How fast running, swimming and climbing tire you: 0 % never, 100 % as in the game."));
     {
         Row r = row(Kind::Page, L"Vitals",
                     L"The six values the game keeps for you besides your health, each live and each pinnable.");
@@ -227,6 +254,7 @@ void MenuScreen::buildTabs() {
         p.push_back(r);
     }
     p.push_back(action(Act::Heal, L"Fill up", L"Health, stamina and the six vitals full. The preview shows your health now and after."));
+    p.push_back(action(Act::Clean, L"Clean up", L"Blood, dirt and wetness off you."));
     p.push_back(header(L"Protection"));
     p.push_back(feature(Kind::Toggle, kGod, L"Invincible",
                         L"No damage from bullets, falls, explosions or fire. Off: you can be hurt again."));
@@ -235,9 +263,13 @@ void MenuScreen::buildTabs() {
         r.options = {L"As in the game", L"Never"};
         p.push_back(r);
     }
+    p.push_back(feature(Kind::Slider, kGlide, L"Gliding",
+                        L"Falls slow down: at 100 % you sink like a feather and land softly, from any height."));
     p.push_back(header(L"Movement"));
     p.push_back(feature(Kind::Slider, kRunRate, L"Running speed",
-                        L"How fast you walk and run: half to three times the game's speed. 5 switches between the game's and yours, digits type it."));
+                        L"How fast you walk and run: half to five times the game's speed. 5 switches between the game's and yours, digits type it."));
+    p.push_back(feature(Kind::Slider, kSwim, L"Swimming speed",
+                        L"How fast you swim, on the water and under it: up to five times the game's speed."));
     p.push_back(feature(Kind::Slider, kJump, L"Jump height",
                         L"How high you jump: x1 is the game's own jump, x10 about ten times as high.",
                         L"With Invincible off, a high landing can hurt"));
@@ -246,6 +278,8 @@ void MenuScreen::buildTabs() {
                      L"Live from the game. 5 pins it: at no star you are never wanted, at three the chase never ends."));
     p.push_back(feature(Kind::Stars, kMaxWanted, L"Highest wanted level",
                         L"The most stars the police can give you; five is the game's own."));
+    p.push_back(feature(Kind::Slider, kWantedRate, L"How fast you are wanted",
+                        L"How quickly the police notice what you do: 0 % hardly at all, 100 % as in the game."));
     {
         Row r = feature(Kind::Choice, kIgnore, L"Who ignores you",
                         L"Who doesn't react to you: the police, even while you are wanted, or everyone.");

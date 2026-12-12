@@ -180,15 +180,15 @@ int main() {
 
         // Values: steps, held keys, typed numbers, how they look and how the INI keeps them.
         const Range& run = kFeatureRange[kRunRate];
-        check(nudge(run, 100, 1, 0) == 105 && nudge(run, 100, -1, 0) == 95 && nudge(run, 300, 1, 0) == 300 &&
+        check(nudge(run, 100, 1, 0) == 105 && nudge(run, 100, -1, 0) == 95 && nudge(run, 500, 1, 0) == 500 &&
                   nudge(run, 50, -1, 0) == 50,
               "LuzMenu: a press moves one step, never past the ends");
-        check(nudge(run, 100, 1, 6) == 125 && nudge(run, 100, 1, 30) == 125 && nudge(kFeatureRange[kJump], 10, 1, 30) == 19,
+        check(nudge(run, 100, 1, 6) == 145 && nudge(run, 100, 1, 30) == 145 && nudge(kFeatureRange[kJump], 10, 1, 30) == 19,
               "LuzMenu: held, the steps grow, at most a tenth of the range");
         check(nudge(run, 187, 1, 0) == 190 && nudge(run, 187, -1, 0) == 185, "LuzMenu: from a typed value onto the steps");
         int v = 0;
         check(parseTyped(L"1.85", run, v) && v == 185 && parseTyped(L"1,5", run, v) && v == 150 &&
-                  parseTyped(L"9", run, v) && v == 300 && !parseTyped(L"x", run, v) && !parseTyped(L".", run, v) &&
+                  parseTyped(L"9", run, v) && v == 500 && !parseTyped(L"x", run, v) && !parseTyped(L".", run, v) &&
                   !parseTyped(L"", run, v),
               "LuzMenu: typed values, with . or , and clamped");
         check(parseTyped(L"73", kLiveRange[kVital0], v) && v == 730 && parseTyped(L"3.5", kFeatureRange[kJump], v) && v == 35,
@@ -199,7 +199,7 @@ int main() {
               "LuzMenu: values shown as x1.85, x3.5, 45 %");
         check(iniText(185, Unit::Rate100) == "1.85" && iniText(100, Unit::Rate100) == "1" &&
                   iniValue("1.85", run, 100) == 185 && iniValue("", run, 100) == 100 && iniValue("abc", run, 100) == 100 &&
-                  iniValue("7", run, 100) == 300 && iniText(1000, Unit::Permille) == "100",
+                  iniValue("7", run, 100) == 500 && iniText(1000, Unit::Permille) == "100",
               "LuzMenu: the INI keeps values as people read them (runRate=1.85)");
         Snapshot sn;
         sn.health = 132;

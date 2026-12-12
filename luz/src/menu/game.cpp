@@ -68,6 +68,15 @@ void applyVisibility(Ped p, int percent) {
     else ENTITY::SET_ENTITY_ALPHA(p, percent * 255 / 100, FALSE);
 }
 
+// Maximum health at PERCENT of the game's own, which is noted the first time it is changed.
+int g_baseMaxHealth;
+void applyMaxHealth(Ped p, int percent) {
+    if (!g_baseMaxHealth) g_baseMaxHealth = ENTITY::GET_ENTITY_MAX_HEALTH(p, FALSE);
+    if (g_baseMaxHealth <= 0) return;
+    const int want = g_baseMaxHealth * percent / 100;
+    if (ENTITY::GET_ENTITY_MAX_HEALTH(p, FALSE) != want) PED::SET_PED_MAX_HEALTH(p, want);
+}
+
 void applyIgnore(Ped p, int who) {
     PLAYER::SET_POLICE_IGNORE_PLAYER(p, who >= 1 ? TRUE : FALSE);
     PLAYER::SET_EVERYONE_IGNORE_PLAYER(p, who >= 2 ? TRUE : FALSE);
@@ -87,8 +96,40 @@ void applyFeature(int f, int v, Ped p) {
         if (v == 100) PED::SET_PED_MOVE_RATE_OVERRIDE(p, 1.0f);
         break;
     case kMaxWanted: PLAYER::SET_MAX_WANTED_LEVEL(v); break;
+    case kMaxHealth: applyMaxHealth(p, v); break;
+    case kRegen: PLAYER::SET_PLAYER_HEALTH_RECHARGE_MULTIPLIER(PLAYER::GET_PLAYER_INDEX(), v / 10.f); break;
+    case kStaminaUse: PED::_SET_STAMINA_DEPLETION_MULTIPLIER(p, v / 100.f); break;
+    case kWantedRate:
+        if (v == 100) PLAYER::RESET_WANTED_LEVEL_DIFFICULTY(p);
+        else PLAYER::SET_WANTED_LEVEL_DIFFICULTY(p, v / 100.f);
+        break;
     default: break;
     }
+}
+
+// Where the player was a frame ago, to tell how fast it moves (there is no velocity getter).
+struct Motion {
+    Vector3 pos{};
+    ULONGLONG at = 0;
+    bool known = false;
+};
+Motion g_motion;
+
+// Gliding: a fall faster than CAP m/s is held at CAP, the sideways speed kept.
+void glide(Ped p, float cap, const Vector3& v) {
+    if (!ENTITY::IS_ENTITY_IN_AIR(p) || PED::IS_PED_IN_ANY_VEHICLE(p, FALSE, FALSE, FALSE)) return;
+    if (v.z < -cap) ENTITY::SET_ENTITY_VELOCITY(p, vec(v.x, v.y, -cap));
+}
+
+// Swimming FACTOR (Rate10) times as fast: while the player wants to move, a push along where it faces, at the
+// game's swim speed for that move (about 0.9 m/s per step of walk, run, sprint) times FACTOR.
+void swim(Ped p, int factor) {
+    if (!PED::IS_PED_SWIMMING(p)) return;
+    const float blend = TASK::GET_PED_DESIRED_MOVE_BLEND_RATIO(p);
+    if (blend < 0.1f) return;
+    const float speed = 0.9f * blend * factor / 10.f;
+    const Vector3 f = ENTITY::GET_ENTITY_FORWARD_VECTOR(p);
+    ENTITY::SET_ENTITY_VELOCITY(p, vec(f.x * speed, f.y * speed, f.z * speed));
 }
 
 // A pin that changed. Unpinning the wanted level gives the game its wanted level back.
@@ -106,6 +147,12 @@ void doAction(const Action& a, Ped p, Shared& shared, const GameHost& host) {
         shared.addResult({"Healed"});
         break;
     case Act::Launch: launch(p, 0.f, 25.f); break;
+    case Act::Clean:
+        PED::CLEAR_PED_BLOOD_DAMAGE(p);
+        PED::CLEAR_PED_ENV_DIRT(p);
+        PED::CLEAR_PED_WETNESS(p);
+        shared.addResult({"Cleaned up"});
+        break;
     case Act::SetLive:
         if (a.arg == kHealth) setHealth(p, a.value);
         else if (a.arg == kWanted) setWanted(p, a.value);
@@ -203,9 +250,20 @@ void gameTick(Shared& shared, const GameHost& host) {
     }
     for (const Action& a : shared.takeActions()) doAction(a, p, shared, host);
 
-    // Every frame.
+    // Every frame. How fast the player moves, from where it was a frame ago.
+    const ULONGLONG tickNow = GetTickCount64();
+    const Vector3 pos = ENTITY::GET_ENTITY_COORDS(p, FALSE);
+    Vector3 vel{};
+    const bool velKnown = g_motion.known && tickNow > g_motion.at && tickNow - g_motion.at < 200;
+    if (velKnown) {
+        const float dt = (tickNow - g_motion.at) / 1000.f;
+        vel = vec((pos.x - g_motion.pos.x) / dt, (pos.y - g_motion.pos.y) / dt, (pos.z - g_motion.pos.z) / dt);
+    }
+    g_motion = {pos, tickNow, true};
     if (want[kRunRate] != 100) PED::SET_PED_MOVE_RATE_OVERRIDE(p, want[kRunRate] / 100.f);
     if (want[kJump] > 10) jump(p, want[kJump]);
+    if (want[kGlide] > 0 && velKnown) glide(p, glideCap(want[kGlide]), vel);
+    if (want[kSwim] != 10) swim(p, want[kSwim]);
     if (pinned[kHealth] != kUnpinned && ENTITY::GET_ENTITY_HEALTH(p) != pinned[kHealth]) setHealth(p, pinned[kHealth]);
     if (pinned[kWanted] == 0) {
         PLAYER::CLEAR_PLAYER_WANTED_LEVEL(p);
@@ -222,6 +280,10 @@ void gameTick(Shared& shared, const GameHost& host) {
         if (want[kRagdoll]) PED::SET_PED_CAN_RAGDOLL(p, FALSE);
         if (want[kIgnore]) applyIgnore(p, want[kIgnore]);
         if (want[kVisibility] != 100) applyVisibility(p, want[kVisibility]);
+        if (want[kMaxHealth] != 100) applyMaxHealth(p, want[kMaxHealth]);
+        if (want[kRegen] != 10) PLAYER::SET_PLAYER_HEALTH_RECHARGE_MULTIPLIER(PLAYER::GET_PLAYER_INDEX(), want[kRegen] / 10.f);
+        if (want[kStaminaUse] != 100) PED::_SET_STAMINA_DEPLETION_MULTIPLIER(p, want[kStaminaUse] / 100.f);
+        if (want[kWantedRate] != 100) PLAYER::SET_WANTED_LEVEL_DIFFICULTY(p, want[kWantedRate] / 100.f);
         if (pinned[kWanted] == 0) {
             PLAYER::SET_MAX_WANTED_LEVEL(0);
         } else if (pinned[kWanted] > 0) {

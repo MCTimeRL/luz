@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+**LuzMenu 0.3:** the Player tab's stage B (luz/docs/luzmenu-konzept.md 5.5). Not run in game yet.
+
+- New rows: maximum health 50 to 500 %, healing by itself x0 to x20, stamina use 0 to 300 %, clean up (blood, dirt,
+  wetness); gliding 0 to 100 % (falls held at 40 down to 2 m/s); swimming speed x1 to x5; how fast you are wanted
+  0 to 300 %. Running speed now goes to x5.
+- Held keys repeat (LuzHook reports a key once): 4 and 6 run on, faster and faster; Up and Down scroll.
+- LuzHook.log gets the raw vitals and stamina once a minute while they change, to name the vitals.
+- Research agent: docs/forschungsagent.md (a local model that names natives offline, writing only to
+  docs/research/agent/), tools/native_handler.py (a native's handler disassembled; its siblings by shared engine
+  functions) and tools/research_check.py (checks the agent's files).
+
 **LuzMenu 0.2:** the Player tab, rebuilt (luz/docs/luzmenu-konzept.md, section 5, stage A). Not run in game yet.
 
 - Every value is a slider over a range: 4 and 6 (faster while held), typed digits, Del for the game's value (marked on

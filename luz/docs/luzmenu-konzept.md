@@ -17,7 +17,7 @@ LuzMenu ersetzt ViceMenu Tab für Tab.
 | 3 | Gemeinsame UI-Bibliothek `luzui` | erledigt: `src/ui/style.h`, `kit.*`, `cardlock.*`; Luz zeichnet damit, Bilder byte-gleich |
 | 4 | LuzMenu-Gerüst | erledigt: `LuzMenu.asi`, Brücke, Tabs mit Symbolen, Live-Status, `LuzMenu.ini` live, Manifest |
 | 5 | **Tab „Spieler“, vollständig** (Abschnitt 5) | gebaut, offline getestet; **im Spiel testen fehlt** |
-| 5b | **Tab „Spieler“, Entwurf 2** (Abschnitt 5): voll variabel, Anheften, aufgeräumt | Stufe A gebaut (LuzMenu 0.2), offline getestet; **im Spiel testen fehlt** |
+| 5b | **Tab „Spieler“, Entwurf 2** (Abschnitt 5): voll variabel, Anheften, aufgeräumt | Stufe A (LuzMenu 0.2) und B (0.3) gebaut, offline getestet; A läuft im Spiel, **B im Spiel testen fehlt**; C: Forschung, mit dem Forschungsagenten (docs/forschungsagent.md) |
 | 6 | Weitere Tabs, einer nach dem anderen | Waffen, Fahrzeug, Spawnen, Teleport, Welt, Story; jeder wird erst geplant, dann gebaut |
 
 ## 2. Der Hook
@@ -173,6 +173,20 @@ Abweichungen und was im Spiel zu prüfen ist:
 - **Sprunghöhe** erkennt einen Sprung an `IS_PED_JUMPING` oder, wo das nie wahr wird (larp, also wohl auch VODKA), an
   der Leertaste kurz vor dem Abheben. Mit dem Controller unter larp springt sie deshalb noch nicht höher.
 - Gehalten wird wie vorher: jedes Bild (Tempo, angeheftete Gesundheit, Fahndung bei 0) oder jede halbe Sekunde.
+
+**Stufe B gebaut (2026-12-12, LuzMenu 0.3):** Höchstgesundheit, Selbstheilung, Ausdauer-Verbrauch, Sauber machen;
+Gleiten; Lauftempo bis x5, Schwimmtempo; Wie schnell gesucht. Im Spiel zu prüfen:
+
+- **Höchstgesundheit:** `SET_PED_MAX_HEALTH` relativ zum Höchstwert beim ersten Ändern; ob die Gesundheitsleiste mitgeht.
+- **Selbstheilung, Ausdauer-Verbrauch, Wie schnell gesucht:** die Natives sind benannt (zwei davon aus dritter Hand),
+  aber nicht im Spiel aufgerufen. Wirkt eins nicht, fliegt die Zeile wieder raus.
+- **Gleiten** bremst den Fall jedes Bild auf höchstens 40 m/s (1 %) bis 2 m/s (100 %); die Fallgeschwindigkeit misst
+  LuzMenu selbst aus der Position, weil es kein Native dafür gibt.
+- **Schwimmtempo** schiebt in Blickrichtung, solange du schwimmst und dich bewegen willst (`IS_PED_SWIMMING`,
+  `GET_PED_DESIRED_MOVE_BLEND_RATIO`). Die Grundgeschwindigkeit (0,9 m/s je Stufe Gehen, Rennen, Sprinten) ist
+  geschätzt.
+- **Lauftempo** über x3: ob `SET_PED_MOVE_RATE_OVERRIDE` so weit geht; sonst kommt ein Schub dazu.
+- **Nässe** (Aussehen) ist noch nicht drin: kommt mit dem Abschnitt Aussehen in Stufe C.
 
 **Fertig heißt:** Jede Zeile ist im Spiel unter VODKA getestet (an, aus, nach dem Neuladen, nach dem Laden eines
 Spielstands, im Auto, in einer Mission), Englisch und Deutsch, Render-Bilder von jeder Ansicht, und das
