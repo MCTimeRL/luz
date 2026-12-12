@@ -3,7 +3,7 @@
     python tools\\release.py [1.0.0]
 
 Only acuteflower/luz, only drafts: publishing stays a click on GitHub. The token comes from git's credential helper
-(the one git push uses) and is never written anywhere. Running it again adds missing files and updates the notes.
+(the one git push uses) and is never written anywhere. Running it again uploads changed files, removes others and updates the notes.
 """
 import json
 import os
@@ -97,6 +97,10 @@ if release and not release['draft']:
 fields = dict(tag_name=tag, target_commitish=head(), name=f'Luz {version}', body=notes, draft=True)
 release = api(f'{REPO}/releases/{release["id"]}', 'PATCH', fields) if release else api(REPO + '/releases', 'POST', fields)
 have = {a['name']: a for a in release['assets']}
+for name, asset in have.items():  # left from an older draft
+    if name not in {f.name for f in files}:
+        api(f'{REPO}/releases/assets/{asset["id"]}', 'DELETE')
+        print('removed', name)
 for f in files:
     if f.name in have and have[f.name]['size'] == f.stat().st_size:
         continue
