@@ -188,6 +188,15 @@ Gleiten; Lauftempo bis x5, Schwimmtempo; Wie schnell gesucht. Im Spiel zu prüfe
 - **Lauftempo** über x3: ob `SET_PED_MOVE_RATE_OVERRIDE` so weit geht; sonst kommt ein Schub dazu.
 - **Nässe** (Aussehen) ist noch nicht drin: kommt mit dem Abschnitt Aussehen in Stufe C.
 
+**Erste Funde im Spiel (VODKA, 2026-12-12):**
+
+- **Ausdauer lesen geht:** `_GET_PED_STAMINA` / `_GET_PED_MAX_STAMINA` gaben 61,2 / 61,2 (LuzHook.log).
+- **Vitalwerte gibt es unter VODKA nicht:** `VI_GET_PED_VITAL` gab für jeden Index -1. Der Handler (über
+  `tools/native_handler.py`, Engine-Funktion `0x2B84B60`) kennt nur die Indizes 0 bis 5. Er holt über das Feld `+0x9C`
+  des Peds einen Datensatz, die Vitalwerte liegen dort ab `+0x188` in Schritten von 24 Bytes. Ist der Zeiger bei
+  `+0x10` eines Platzes leer, gibt er -1 zurück: Der Platz ist nicht angelegt. Die Unterseite bleibt deshalb zu
+  und zeigt „nicht aktiv“, solange kein Wert kommt. Wer die Plätze anlegt, ist Forschung (Agent, Priorität A1).
+
 **Fertig heißt:** Jede Zeile ist im Spiel unter VODKA getestet (an, aus, nach dem Neuladen, nach dem Laden eines
 Spielstands, im Auto, in einer Mission), Englisch und Deutsch, Render-Bilder von jeder Ansicht, und das
 Zurücksetzen stellt nachweislich den Zustand des Spiels wieder her.

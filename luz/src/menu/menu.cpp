@@ -35,6 +35,8 @@ const std::map<std::wstring, std::wstring>& german() {
         {L"Live from the game. 5 pins it full: run, swim and climb without tiring.",
          L"Live aus dem Spiel. 5 heftet sie voll an: Rennen, Schwimmen und Klettern ohne Erschöpfung."},
         {L"Vitals", L"Vitalwerte"},
+        {L"not active", L"nicht aktiv"},
+        {L"The game keeps no vitals for you now", L"Das Spiel führt gerade keine Vitalwerte für dich"},
         {L"The six values the game keeps for you besides your health, each live and each pinnable.",
          L"Die sechs Werte, die das Spiel neben der Gesundheit für dich führt, jeder live und jeder anheftbar."},
         {L"Vital 1", L"Wert 1"},
@@ -437,6 +439,12 @@ bool MenuScreen::rowActive(const Row& r) const {
     return false;
 }
 
+bool MenuScreen::vitalsKnown() const {
+    for (int i = 0; i < 6; i++)
+        if (liveValue(snap_, kVital0 + i) >= 0) return true;
+    return false;
+}
+
 std::wstring MenuScreen::valueText(const Row& r, int v) const {
     if (v < 0) return L"–";
     const bool de = lang_ == "de";
@@ -576,6 +584,10 @@ void MenuScreen::select(Row& r, double t) {
         break;
     case Kind::KeyBind: capturing_ = true; break;
     case Kind::Page:
+        if (r.page == 0 && !vitalsKnown()) {
+            say(tr(L"The game keeps no vitals for you now"), amber(), t);
+            break;
+        }
         pageSel_ = sel_;
         page_ = r.page;
         sel_ = -1;
@@ -995,7 +1007,10 @@ void MenuScreen::paintCard(Gfx& g, float w, float h, double t, double dt) {
             kit_.chip(g, label, x1, cy, hot ? kChipWaiting : hl ? kChipLight : kChipCard, t);
             break;
         }
-        case Kind::Page: kit_.chevron(g, x1 - 10 * s, cy, dim); break;
+        case Kind::Page:
+            if (r.page == 0 && !vitalsKnown()) kit_.textMid(g, tr(L"not active"), valueF, x1, cy, dim, 2);
+            else kit_.chevron(g, x1 - 10 * s, cy, dim);
+            break;
         case Kind::Action: kit_.textMid(g, L"\xE768", glyphF, x1, cy, dim, 2); break;
         case Kind::Reset: kit_.textMid(g, L"\xE72C", glyphF, x1, cy, dim, 2); break;
         default: break;
@@ -1076,7 +1091,9 @@ void MenuScreen::paintCard(Gfx& g, float w, float h, double t, double dt) {
             break;
         case Kind::Action:
         case Kind::Reset: hints.push_back({tr(L"DO"), L"5"}); break;
-        case Kind::Page: hints.push_back({tr(L"OPEN"), L"5"}); break;
+        case Kind::Page:
+            if (r.page != 0 || vitalsKnown()) hints.push_back({tr(L"OPEN"), L"5"});
+            break;
         case Kind::KeyBind: hints.push_back({tr(L"CHANGE"), L"5"}); break;
         default: break;
         }

@@ -90,6 +90,9 @@ private:
     Range rangeOf(const Row& r) const;
     int rowValue(const Row& r, double t) const;
     bool rowActive(const Row& r) const;
+    // Whether the game keeps vitals for the player now: VI_GET_PED_VITAL gives -1 for a vital slot that isn't set
+    // up (in VODKA, all six), and the page row then stays closed.
+    bool vitalsKnown() const;
     std::wstring valueText(const Row& r, int v) const;
     void say(const std::wstring& text, D2D1_COLOR_F color, double t);
     void writeIni(const std::string& key, const std::string& v);
