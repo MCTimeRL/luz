@@ -3,7 +3,7 @@
   "luz": 1,
   "name": "LuzMenu",
   "author": "acuteflower",
-  "version": "1.0.0",
+  "version": "1.0.0-rc.1",
   "description": "The Luz family's trainer: the same card as Luz, with the game's features. F2 opens it.",
   "liveUnload": true,
   "settingsFile": "settings\\LuzMenu.ini",

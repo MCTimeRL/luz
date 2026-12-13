@@ -27,7 +27,8 @@ enum class Icon {
     Check,
     Plus,
     Pin,
-    Play
+    Play,
+    Update
 };
 struct Entry {
     unsigned seq = 0;

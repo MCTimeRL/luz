@@ -24,6 +24,9 @@ struct Json {
 // Parses TEXT. False, with ERR set ("line 3: expected ':'"), when it is no JSON.
 bool parseJson(std::string_view text, Json& out, std::string* err);
 
+// Encodes S as a JSON string literal (including surrounding quotes).
+std::string jsonQuote(std::string_view s);
+
 // What Luz shows about a mod, from its <mod>.luz.json.
 struct ManifestInfo {
     std::string name, author, version, description;

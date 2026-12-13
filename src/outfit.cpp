@@ -25,10 +25,21 @@ constexpr uint64_t kForceApplyOutfitFromCollection = 0x445E49C55E96BD9Eull;
 constexpr uint64_t kReleaseOutfitCollection = 0x8D7FC24751107432ull;
 constexpr uint64_t kRequestOutfitPreload = 0xF2713A2FA9ED06ECull;
 
+constexpr uint64_t kGetCurrentVehicleItem = 0xDE8970004F3DF5DEull;
+constexpr uint64_t kGetModItemsOnVehicle = 0xA94B764BC661FD57ull;
+constexpr uint64_t kAddModItemToVehicle = 0xF8D9720AB9633C40ull;
+constexpr uint64_t kRemoveModItemFromVehicle = 0xBAF45734DD937C4Eull;
+constexpr uint64_t kApplyVehiclePresetByHash = 0x6641A3E95C5A9BCFull;
+constexpr uint64_t kGetPedNearbyPeds = 0x8173B594DC070A03ull;
+constexpr uint64_t kGetPedNearbyVehicles = 0x05DEF27D30079634ull;
+
 constexpr uint32_t kMaxArrayCount = 512;
 constexpr uint32_t kMaxApplyKits = 256;
+constexpr uint32_t kMaxVehicleMods = 128;
 
 bool g_loggedReadLayoutWarn = false;
+bool g_loggedVehModWarn = false;
+bool g_loggedNearbyWarn = false;
 
 bool readable(uint64_t p, size_t n) {
     MEMORY_BASIC_INFORMATION mi;
@@ -156,4 +167,160 @@ LH_API BOOL applyPedOutfitKits(Ped ped, uint32_t baseOutfitHash, const LhOutfitK
     nativePush64(static_cast<uint64_t>(static_cast<uint32_t>(col)));
     nativeCall();
     return applied;
+}
+
+LH_API int getVehicleModItems(Vehicle veh, uint32_t* outItems, int cap, uint32_t* outBaseItem) {
+    if (outBaseItem) *outBaseItem = 0;
+    if (!veh.valid()) return -1;
+
+    if (outBaseItem && nativeExists(kGetCurrentVehicleItem)) {
+        nativeInit(kGetCurrentVehicleItem);
+        pushEntity(veh);
+        uint64_t* baseRes = nativeCall();
+        if (nativeLastFault() == 0 && baseRes) *outBaseItem = static_cast<uint32_t>(baseRes[0]);
+    }
+
+    if (!nativeExists(kGetModItemsOnVehicle)) return -1;
+
+    uint64_t arr = 0;
+    nativeInit(kGetModItemsOnVehicle);
+    pushEntity(veh);
+    nativePush64(reinterpret_cast<uint64_t>(&arr));
+    nativeCall();
+    if (nativeLastFault() != 0) return -1;
+    if (!arr) return 0;
+
+    uint8_t hdr[0x28] = {};
+    if (!rd(arr, hdr, sizeof(hdr))) {
+        if (!g_loggedVehModWarn) {
+            g_loggedVehModWarn = true;
+            lhLog("getVehicleModItems: returned array 0x%llX is not readable", static_cast<unsigned long long>(arr));
+        }
+        return -1;
+    }
+    uint32_t count = 0, stride = 0;
+    std::memcpy(&count, hdr + 0x08, 4);
+    std::memcpy(&stride, hdr + 0x10, 4);
+    const uint8_t arrFlags = hdr[0x14];
+
+    if (count == 0) return 0;
+    if (count > kMaxArrayCount || stride < 4 || stride > 32 || (arrFlags & 1u) != 0) {
+        if (!g_loggedVehModWarn) {
+            g_loggedVehModWarn = true;
+            lhLog("getVehicleModItems: unexpected managed array header (count=%u, stride=%u, flags=0x%02X)", count,
+                  stride, arrFlags);
+        }
+        return -1;
+    }
+
+    const uint32_t toRead = (outItems && cap > 0) ? std::min<uint32_t>(count, static_cast<uint32_t>(cap)) : 0u;
+    for (uint32_t i = 0; i < toRead; ++i) {
+        uint32_t itemHash = 0;
+        if (!rd(arr + 0x28ull + static_cast<uint64_t>(i) * stride, &itemHash, sizeof(itemHash)))
+            return static_cast<int>(i);
+        outItems[i] = itemHash;
+    }
+    return static_cast<int>(count);
+}
+
+LH_API BOOL applyVehicleModItems(Vehicle veh, uint32_t baseItem, const uint32_t* items, int count) {
+    if (!veh.valid() || count < 0 || (count > 0 && !items)) return FALSE;
+    const int n = std::min<int>(count, static_cast<int>(kMaxVehicleMods));
+
+    BOOL didWork = FALSE;
+    if (baseItem != 0 && nativeExists(kApplyVehiclePresetByHash)) {
+        nativeInit(kApplyVehiclePresetByHash);
+        pushEntity(veh);
+        nativePush64(static_cast<uint64_t>(baseItem));
+        nativeCall();
+        if (nativeLastFault() != 0) return FALSE;
+        didWork = TRUE;
+    }
+
+    uint32_t cur[kMaxVehicleMods] = {};
+    const int curCount = getVehicleModItems(veh, cur, static_cast<int>(kMaxVehicleMods), nullptr);
+    const int curN = (curCount > 0) ? std::min<int>(curCount, static_cast<int>(kMaxVehicleMods)) : 0;
+
+    auto contains = [](const uint32_t* list, int len, uint32_t val) {
+        for (int i = 0; i < len; ++i)
+            if (list[i] == val) return true;
+        return false;
+    };
+
+    // Remove equipped items no longer in the target set (skip 0).
+    if (curN > 0 && nativeExists(kRemoveModItemFromVehicle)) {
+        for (int i = 0; i < curN; ++i) {
+            if (cur[i] == 0) continue;
+            if (contains(items, n, cur[i])) continue;
+            nativeInit(kRemoveModItemFromVehicle);
+            pushEntity(veh);
+            nativePush64(static_cast<uint64_t>(cur[i]));
+            nativeCall();
+            if (nativeLastFault() != 0) return FALSE;
+            didWork = TRUE;
+        }
+    }
+
+    // Add missing target items (skip 0).
+    if (n > 0 && nativeExists(kAddModItemToVehicle)) {
+        for (int i = 0; i < n; ++i) {
+            if (items[i] == 0) continue;
+            if (curN > 0 && contains(cur, curN, items[i])) continue;
+            nativeInit(kAddModItemToVehicle);
+            pushEntity(veh);
+            nativePush64(static_cast<uint64_t>(items[i]));
+            nativeCall();
+            if (nativeLastFault() != 0) return FALSE;
+            didWork = TRUE;
+        }
+    }
+
+    return didWork || (baseItem == 0 && n == 0 && curN == 0);
+}
+
+LH_API int getNearbyEntities(Ped center, BOOL vehicles, Entity* out, int cap) {
+    if (!center.valid()) return -1;
+    const uint64_t nativeId = vehicles ? kGetPedNearbyVehicles : kGetPedNearbyPeds;
+    if (!nativeExists(nativeId)) return -1;
+
+    uint64_t arr = 0;
+    nativeInit(nativeId);
+    pushEntity(center);
+    nativePush64(reinterpret_cast<uint64_t>(&arr));
+    if (!vehicles) nativePush64(static_cast<uint64_t>(static_cast<uint32_t>(-1)));  // ignorePedType = -1 (none)
+    nativeCall();
+    if (nativeLastFault() != 0) return -1;
+    if (!arr) return 0;
+
+    uint8_t hdr[0x28] = {};
+    if (!rd(arr, hdr, sizeof(hdr))) {
+        if (!g_loggedNearbyWarn) {
+            g_loggedNearbyWarn = true;
+            lhLog("getNearbyEntities: returned array 0x%llX is not readable", static_cast<unsigned long long>(arr));
+        }
+        return -1;
+    }
+    uint32_t count = 0, stride = 0;
+    std::memcpy(&count, hdr + 0x08, 4);
+    std::memcpy(&stride, hdr + 0x10, 4);
+    const uint8_t arrFlags = hdr[0x14];
+
+    if (count == 0) return 0;
+    if (count > kMaxArrayCount || stride != sizeof(Entity) || (arrFlags & 1u) != 0) {
+        if (!g_loggedNearbyWarn) {
+            g_loggedNearbyWarn = true;
+            lhLog("getNearbyEntities: unexpected managed array header (count=%u, stride=%u, flags=0x%02X)", count,
+                  stride, arrFlags);
+        }
+        return -1;
+    }
+
+    const uint32_t toRead = (out && cap > 0) ? std::min<uint32_t>(count, static_cast<uint32_t>(cap)) : 0u;
+    uint32_t written = 0;
+    for (uint32_t i = 0; i < toRead; ++i) {
+        Entity e{};
+        if (!rd(arr + 0x28ull + static_cast<uint64_t>(i) * sizeof(Entity), &e, sizeof(e))) break;
+        if (e.valid()) out[written++] = e;
+    }
+    return static_cast<int>(written);
 }

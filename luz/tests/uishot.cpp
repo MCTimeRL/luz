@@ -115,6 +115,17 @@ int wmain(int argc, wchar_t** argv) {
     WritePrivateProfileStringW(L"player", L"god", L"1", ini.c_str());
     WritePrivateProfileStringW(L"keys", L"open", L"F8", ini.c_str());  // as worldsmith's
     WritePrivateProfileStringW(L"luz", L"language", lang.c_str(), (set + L"\\Luz.ini").c_str());
+    WritePrivateProfileStringW(L"updates", L"check", L"1", (set + L"\\Luz.ini").c_str());
+    const std::wstring mockCatalog = set + L"\\mock-catalog.json";
+    if (_wfopen_s(&o_, mockCatalog.c_str(), L"wb") == 0 && o_) {
+        const char catJson[] =
+            "{\"schema\":1,\"components\":["
+            "{\"id\":\"luzhook\",\"name\":\"LuzHook\",\"restartRequired\":true,\"releases\":[{\"version\":\"1.0.0-rc.1\",\"prerelease\":true}]},"
+            "{\"id\":\"luzmenu\",\"name\":\"LuzMenu\",\"restartRequired\":false,\"releases\":[{\"version\":\"1.0.0-rc.2\",\"prerelease\":true,\"changelogEn\":\"Improved driving HUD and vehicle physics.\",\"changelogDe\":\"Verbessertes Fahr-HUD und Fahrzeug-Physik.\"}]}"
+            "]}";
+        fwrite(catJson, 1, sizeof(catJson) - 1, o_);
+        fclose(o_);
+    }
     // The last game ended without closing: NightCruise had been switched on, Invincible too.
     if (_wfopen_s(&o_, (set + L"\\session.txt").c_str(), L"wb") == 0 && o_) {
         fputs("pid=4294967290\r\nrunning=1\r\nchange=NightCruise.asi||0|1\r\nchange=LuzMenu.asi|player.god|0|1\r\n", o_);
@@ -160,7 +171,8 @@ int wmain(int argc, wchar_t** argv) {
     ComPtr<ID2D1Bitmap1> target;
     dc->CreateBitmap(D2D1::SizeU(W, H), nullptr, 0, &props, &target);
 
-    luz::ui::Screen screen(dir, L"LuzHook.dll", L"Luz.asi", L"LuzHook", L"1.0.0");
+    luz::ui::Screen screen(dir, L"LuzHook.dll", L"Luz.asi", L"LuzHook", L"1.0.0-rc.1");
+    screen.setCatalogUrlOverride(L"file://" + mockCatalog);
     luz::ui::Gfx g{d2d.Get(), dc.Get(), dw.Get()};
     double t = 10;
     bool frameFailed = false;
@@ -285,6 +297,9 @@ int wmain(int argc, wchar_t** argv) {
     press(Key::TabNext);
     run(0.5);
     shot(L"-history.png");
+    press(Key::TabNext);
+    run(0.6);
+    shot(L"-updates.png");
     press(Key::Back);  // close
     run(0.5);
     press(Key::TabPrev);  // ignored while closed
@@ -308,7 +323,8 @@ int wmain(int argc, wchar_t** argv) {
     journal.greeted=0;
     journal.hour=18;
     WritePrivateProfileStringW(L"keys",L"open",L"F2",ini.c_str());
-    Screen fresh(dir,L"LuzHook.dll",L"Luz.asi",L"LuzHook",L"1.0.0");
+    WritePrivateProfileStringW(L"updates", L"check", L"0", (set + L"\\Luz.ini").c_str());
+    Screen fresh(dir,L"LuzHook.dll",L"Luz.asi",L"LuzHook",L"1.0.0-rc.1");
     auto bannerFrame=[&](double when) {
         dc->SetTarget(target.Get());
         dc->BeginDraw();
@@ -324,7 +340,7 @@ int wmain(int argc, wchar_t** argv) {
     fresh.tick(6);
     check(!fresh.active(),L"banner expires");
     fresh.onStop();
-    Screen reloaded(dir,L"LuzHook.dll",L"Luz.asi",L"LuzHook",L"1.0.0");
+    Screen reloaded(dir,L"LuzHook.dll",L"Luz.asi",L"LuzHook",L"1.0.0-rc.1");
     reloaded.tick(0);
     check(!reloaded.active(),L"no repeat on plugin reload");
     reloaded.onStop();

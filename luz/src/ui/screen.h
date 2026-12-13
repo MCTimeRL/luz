@@ -6,11 +6,13 @@
 #pragma once
 #include <atomic>
 #include <map>
+#include <memory>
 #include <mutex>
 #include <string>
 #include <unordered_map>
 #include <vector>
 
+#include "core/catalog.h"
 #include "core/manifest.h"
 #include "core/mods.h"
 #include "core/state.h"
@@ -39,6 +41,9 @@ public:
     // The process is ending normally (DllMain, DLL_PROCESS_DETACH at exit).
     void processExit();
 
+    // Injects an offline catalog URL for testing (overrides default GitHub Pages URL).
+    void setCatalogUrlOverride(std::wstring url) { catalogUrlOverride_ = std::move(url); }
+
     bool active() override;
     void tick(double t) override;
     void paint(Gfx& g, float w, float h, double t) override;
@@ -57,17 +62,18 @@ private:
         Manifest manifest;
         float knob = 0;
         std::wstring error;
+        std::wstring updateVersion;  // non-empty if a newer version exists in catalog
     };
     struct SetRow {
         bool header = false;
-        bool action = false;     // a row that does something (profiles, safe start)
+        bool action = false;     // a row that does something (profiles, safe start, updates)
         std::wstring title, sub; // a header's or an action's text
         const Setting* item = nullptr;
         std::string value;
         float knob = 0, shown = 0;
-        int index = -1;          // profiles: which profile (-1: "save the current mods"); safe start: 0 undo, 1 keep
+        int index = -1;          // profiles: which profile (-1: "save the current mods"); safe start: 0 undo, 1 keep; updates: action id
     };
-    enum class View { Mods, Profiles, Luz, ModSettings, Safe, History };
+    enum class View { Mods, Profiles, Luz, ModSettings, Safe, History, Updates };
     struct KeyUse {
         int vk;
         std::wstring owner, ownerFile, what;
@@ -85,6 +91,11 @@ private:
     void buildProfiles();
     void buildSafe();
     void buildHistory();
+    void buildUpdates();
+    void startUpdateCheck(bool forceToast = false);
+    void pollUpdateCheck(double t);
+    void launchInstaller(bool autoUpdate, double t);
+    const luz::UpdateItem* updateForMod(const std::wstring& fileName) const;
     void favorite(ModRow& row);
     void onKey(Key k, int vk, double t);
     void change(SetRow& r, int dir, double t);
@@ -153,6 +164,27 @@ private:
     bool startup_ = true, banner_ = false, bannerWarning_ = false;
     double bannerAt_ = -1;
     std::wstring bannerInfo_, bannerKeys_;
+
+    // Async update check state (shared with detached worker so hot-reload/unload never dangles).
+    struct UpdateAsync {
+        std::mutex lock;
+        std::atomic<bool> done{false};
+        bool ok = false;
+        bool forceToast = false;
+        std::string error;
+        luz::InstalledState installed;
+        std::vector<luz::UpdateItem> updates;
+    };
+    std::shared_ptr<UpdateAsync> updateJob_;
+    bool updateCheckEnabled_ = true;
+    bool includePrerelease_ = true;
+    bool updateChecking_ = false;
+    bool updateChecked_ = false;
+    bool updateCheckFailed_ = false;
+    bool updateNotified_ = false;
+    std::wstring catalogUrlOverride_;
+    luz::InstalledState installedState_;
+    std::vector<luz::UpdateItem> updates_;
 
     Kit kit_;
     CardLock cardLock_{1};

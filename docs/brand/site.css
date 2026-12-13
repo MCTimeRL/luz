@@ -46,7 +46,7 @@ footer{color:var(--muted);font-size:13px;font-weight:400;border-top:1px solid va
 @media(max-width:500px){nav{justify-content:center;gap:10px 24px}.steps li{grid-template-columns:90px 1fr}body{font-size:16px}}
 
 .brandmark{height:34px;vertical-align:middle;margin:-6px -4px -8px -10px}
-.family{display:grid;grid-template-columns:repeat(3,1fr);gap:22px}
+.family{display:grid;grid-template-columns:repeat(2,1fr);gap:22px}
 .family article{background:linear-gradient(160deg,#ffffff10,#ffffff04);border:1px solid var(--line);border-radius:20px;padding:26px}
 .family h3{font-size:25px;letter-spacing:-.02em;display:flex;justify-content:space-between;align-items:center}
 .family em{display:block;color:#fff;font-style:normal;font-weight:650;margin:6px 0 12px}

@@ -41,6 +41,7 @@ const Api* bind(const char** missing) {
     get(api.isDevMode, "isDevMode");
     api.setStoryCash = reinterpret_cast<decltype(api.setStoryCash)>(GetProcAddress(m, "setStoryCash"));
     api.spawnVehicle = reinterpret_cast<decltype(api.spawnVehicle)>(GetProcAddress(m, "spawnVehicle"));
+    api.getHookVersionString = reinterpret_cast<decltype(api.getHookVersionString)>(GetProcAddress(m, "getHookVersionString"));
     return ok ? &api : nullptr;
 }
 

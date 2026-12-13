@@ -3,7 +3,7 @@
   "luz": 1,
   "name": "LuzHook",
   "author": "acuteflower",
-  "version": "1.0.0",
+  "version": "1.0.0-rc.1",
   "description": "The hook under the Luz family: runs the plugins in mods\\Luz on the game's script thread. Always on.",
   "settingsFile": "settings\\LuzHook.ini",
   "settingsFormat": "keyvalue",

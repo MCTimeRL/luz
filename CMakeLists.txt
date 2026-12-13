@@ -34,6 +34,9 @@ target_compile_options(LuzHook PRIVATE /W4 /EHa)
 # The Luz family's plugins: Luz.asi (mod manager, F3), LuzMenu.asi (trainer, F2), on luzcore and luzui (luz/).
 add_subdirectory(luz)
 
+# The native Luz Installer & Updater (LuzInstaller.exe, VODKA auto-detection, dependencies, in-game hot-reload).
+add_subdirectory(installer)
+
 # Release zip: mods\LuzHook.dll and mods\Luz\ (plugins, manifests), as they go into a layer's mods folder; SDK\.
 install(TARGETS LuzHook RUNTIME DESTINATION mods ARCHIVE DESTINATION SDK/lib)
 install(TARGETS Luz LuzMenu RUNTIME DESTINATION mods/Luz)

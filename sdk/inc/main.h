@@ -123,6 +123,20 @@ LH_API int getPedOutfitKits(Ped ped, LhOutfitKit* out, int cap);
 // and releases the collection. Never mutates story PERSCHAR records. Script fiber only.
 LH_API BOOL applyPedOutfitKits(Ped ped, uint32_t baseOutfitHash, const LhOutfitKit* kits, int count, int flags);
 
+// ---- Shared world helpers (vehicle mods & nearby entity arrays) -----------
+// Reads equipped vehicle mod-item hashes (paint, wheels, spoilers, liveries, tuning) from
+// VEHICLE::_GET_MOD_ITEMS_ON_VEHICLE and the current vehicle base/preset item from VEHICLE::_GET_CURRENT_VEHICLE_ITEM
+// (SEH-protected, no build-specific RVAs). Writes up to CAP hashes into OUTITEMS, optional base hash into OUTBASEITEM,
+// and returns the total equipped count (or -1 if unavailable or unreadable). Script fiber only.
+LH_API int getVehicleModItems(Vehicle veh, uint32_t* outItems, int cap, uint32_t* outBaseItem);
+// Applies optional BASEITEM preset (_APPLY_VEHICLE_PRESET_BY_HASH) and reconciles equipped mod items on VEH via
+// _REMOVE_MOD_ITEM_FROM_VEHICLE and _ADD_MOD_ITEM_TO_VEHICLE. Script fiber only.
+LH_API BOOL applyVehicleModItems(Vehicle veh, uint32_t baseItem, const uint32_t* items, int count);
+// Reads nearby peds (VEHICLES == FALSE, GET_PED_NEARBY_PEDS) or nearby vehicles (VEHICLES == TRUE,
+// GET_PED_NEARBY_VEHICLES) around CENTER from GTA VI's managed entity value-array (SEH-protected).
+// Writes up to CAP valid handles into OUT and returns the total count, or -1 if unavailable. Script fiber only.
+LH_API int getNearbyEntities(Ped center, BOOL vehicles, Entity* out, int cap);
+
 // ---- Story ----------------------------------------------------------------
 // Runs the story cheat "playercash" (+$250,000; the carried cash stops at its cap). From a script fiber. FALSE when
 // it did not run (unknown game build, no cheat object yet); LuzHook.log says why.
@@ -143,6 +157,8 @@ LH_API int flowRun(const char* line, char* out, int cap);
 LH_API uint32_t getGameVersion();
 // LuzHook's own version, 0xMMmmpp.
 LH_API uint32_t getHookVersion();
+// LuzHook's full SemVer string (e.g. "1.0.0-rc.1"), UTF-8 into OUT, cut to CAP bytes; returns the whole length.
+LH_API int getHookVersionString(char* out, int cap);
 // Writes a line to LuzHook.log (mods\Luz\LuzHook.log).
 LH_API void logLine(const char* utf8);
 // Address of the mapped game image (for advanced plugins).

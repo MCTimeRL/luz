@@ -1,6 +1,7 @@
 #include "ui/screen.h"
 
 #include <windows.h>
+#include <shellapi.h>
 
 #include <algorithm>
 #include <cmath>
@@ -8,6 +9,7 @@
 #include <cstdlib>
 #include <cwctype>
 #include <set>
+#include <thread>
 
 #include "core/keys.h"
 
@@ -16,7 +18,7 @@ using Microsoft::WRL::ComPtr;
 namespace luz::ui {
 namespace {
 
-constexpr const wchar_t* kLuzVersion = L"1.0.0";
+constexpr const wchar_t* kLuzVersion = L"1.0.0-rc.1";
 
 // How long after the last change Luz has the plugins reloaded, so a run of changes is one reload.
 constexpr double kReloadDelay = 0.9;
@@ -135,6 +137,29 @@ const std::map<std::wstring, std::wstring>& german() {
          L"Diese Änderungen waren vor dem Absturz aktiv. Du kannst sie zurücknehmen oder mit denselben Einstellungen weiterspielen."},
         {L"Undone", L"Rückgängig gemacht"},
         {L"TABS", L"TABS"},
+        {L"UPDATES", L"UPDATES"},
+        {L"Update now (Installer)", L"Jetzt aktualisieren (Installer)"},
+        {L"Open Luz Installer", L"Luz Installer öffnen"},
+        {L"Manage components, LuzLink & VODKA paths", L"Komponenten, LuzLink & VODKA-Pfade verwalten"},
+        {L"Check for updates", L"Nach Updates suchen"},
+        {L"Checking for updates…", L"Suche nach Updates …"},
+        {L"All installed components are up to date", L"Alle installierten Komponenten sind aktuell"},
+        {L"Could not reach update catalog (offline)", L"Update-Katalog nicht erreichbar (offline)"},
+        {L"Press 5 to check now", L"Mit 5 jetzt prüfen"},
+        {L"AVAILABLE UPDATES", L"VERFÜGBARE UPDATES"},
+        {L"INSTALLED", L"INSTALLIERT"},
+        {L"Hot-reload in game", L"Hot-Reload im Spiel"},
+        {L"Game restart required", L"Spiel-Neustart nötig"},
+        {L"Required dependency update", L"Pflicht-Update (Abhängigkeit)"},
+        {L"Luz Installer opened…", L"Luz Installer geöffnet …"},
+        {L"Luz Installer not installed — opened Releases page", L"Luz Installer nicht installiert — Releases-Seite geöffnet"},
+        {L"Could not start Luz Installer", L"Luz Installer konnte nicht gestartet werden"},
+        {L"Update available: ", L"Update verfügbar: "},
+        {L"  ·  Open Updates tab (9)", L"  ·  Reiter Updates (9) öffnen"},
+        {L" available  ·  F3 → Updates", L" verfügbar  ·  F3 → Updates"},
+        {L" updates available  ·  F3 → Updates", L" Updates verfügbar  ·  F3 → Updates"},
+        {L"INSTALLER", L"INSTALLER"},
+        {L"RUN", L"STARTEN"},
     };
     return t;
 }
@@ -205,8 +230,22 @@ Screen::Screen(std::wstring dir, std::wstring host, std::wstring self, std::wstr
     appearance.items.push_back(make(SettingType::Toggle,"Reduced motion","ui.reduced","Keep short fades and stop sliding, pulsing and scenery movement.","0"));
     appearance.items.push_back(make(SettingType::Toggle,"Welcome banner","ui.banner","Show active mods and shortcuts once per game session.","1"));
     appearance.items.push_back(make(SettingType::Toggle,"Notification sounds","ui.sound","Play a quiet two-note cue for new notifications.","0"));
-    m.pages = {general, appearance, keys};
+    Page updates{"Updates", {}};
+    updates.items.push_back(make(SettingType::Toggle, "Check for updates on start", "updates.check",
+                                 "Fetches catalog.json once on startup (read-only, no telemetry) to notify you about newer Luz versions.",
+                                 "1"));
+    updates.items.push_back(make(SettingType::Toggle, "Include pre-releases", "updates.prerelease",
+                                 "Also notify about test and release-candidate builds (recommended while in testing).",
+                                 "1"));
+    m.pages = {general, appearance, keys, updates};
     m.i18n["de"] = {
+        {"Updates", "Updates"},
+        {"Check for updates on start", "Beim Start nach Updates suchen"},
+        {"Fetches catalog.json once on startup (read-only, no telemetry) to notify you about newer Luz versions.",
+         "Ruft beim Spielstart einmal catalog.json ab (nur lesend, keine Telemetrie), um neue Luz-Versionen anzuzeigen."},
+        {"Include pre-releases", "Vorabversionen einschließen"},
+        {"Also notify about test and release-candidate builds (recommended while in testing).",
+         "Benachrichtigt auch über Test- und Vorabversionen (während der Testphase empfohlen)."},
         {"General", "Allgemein"},
         {"Appearance","Erscheinungsbild"}, {"Dawn","Morgenrot"}, {"Day","Tag"}, {"Dusk","Abendrot"}, {"Night","Nacht"},
         {"Automatic follows the game clock. Vice Sunset is used when the clock is unavailable.",
@@ -298,6 +337,8 @@ void Screen::loadLuzSettings() {
     int open = vkFromName(iniGet(ini, "keys.open", "F3"));
     openVk_ = open ? open : VK_F3;
     profileVk_ = vkFromName(iniGet(ini, "keys.profile", "F7"));
+    updateCheckEnabled_ = iniGet(ini, "updates.check", "1") != "0";
+    includePrerelease_ = iniGet(ini, "updates.prerelease", "1") != "0";
 }
 
 std::wstring Screen::tr(const std::wstring& en) const {
@@ -382,6 +423,7 @@ void Screen::rescan() {
         if (it == startedOn_.end()) it = startedOn_.emplace(m.name, m.enabled).first;
         r.startedOn = it->second;
         r.knob = m.enabled ? 1.f : 0.f;
+        if (const auto* upd = updateForMod(m.name)) r.updateVersion = wide(upd->latestVersion);
         mods_.push_back(std::move(r));
     }
     std::stable_partition(mods_.begin(),mods_.end(),[](const ModRow& r){return r.favorite;});
@@ -538,6 +580,209 @@ void Screen::buildHistory() {
     }
 }
 
+const luz::UpdateItem* Screen::updateForMod(const std::wstring& fileName) const {
+    std::string id;
+    if (_wcsicmp(fileName.c_str(), host_.c_str()) == 0) id = "luzhook";
+    else if (_wcsicmp(fileName.c_str(), self_.c_str()) == 0) id = "luz";
+    else if (_wcsicmp(fileName.c_str(), L"LuzMenu.asi") == 0) id = "luzmenu";
+    else if (_wcsicmp(fileName.c_str(), L"LuzLink.asi") == 0) id = "luzlink";
+    if (id.empty()) return nullptr;
+    for (const auto& u : updates_)
+        if (u.id == id) return &u;
+    return nullptr;
+}
+
+void Screen::startUpdateCheck(bool forceToast) {
+    if (updateChecking_) return;
+    updateChecking_ = true;
+    updateCheckFailed_ = false;
+    auto job = std::make_shared<UpdateAsync>();
+    job->forceToast = forceToast;
+    updateJob_ = job;
+
+    const std::wstring modsDir = modsDir_;
+    const std::wstring homeDir = dir_;
+    const std::string luzVer = utf8(kLuzVersion);
+    const std::string hookVer = utf8(hostVersion_);
+    const bool pre = includePrerelease_;
+    const std::wstring overrideUrl = catalogUrlOverride_;
+
+    std::thread([job, modsDir, homeDir, luzVer, hookVer, pre, overrideUrl]() {
+        auto installed = luz::loadInstalledState(modsDir, luzVer, hookVer);
+        luz::Catalog cat;
+        std::string raw, err;
+        bool ok = luz::fetchCatalog(cat, &raw, &err, overrideUrl, 5000);
+        if (ok) {
+            luz::saveUpdateCache(homeDir, raw);
+        } else {
+            ok = luz::loadUpdateCache(homeDir, cat);
+        }
+        std::vector<luz::UpdateItem> ups;
+        if (ok) ups = luz::computeAvailableUpdates(cat, installed, pre);
+        {
+            std::lock_guard<std::mutex> lock(job->lock);
+            job->ok = ok;
+            job->error = std::move(err);
+            job->installed = std::move(installed);
+            job->updates = std::move(ups);
+        }
+        job->done.store(true);
+    }).detach();
+}
+
+void Screen::pollUpdateCheck(double t) {
+    if (!updateJob_ || !updateJob_->done.load()) return;
+    auto job = std::move(updateJob_);
+    updateChecking_ = false;
+    updateChecked_ = true;
+    bool forceToast = false;
+    {
+        std::lock_guard<std::mutex> lock(job->lock);
+        updateCheckFailed_ = !job->ok;
+        forceToast = job->forceToast;
+        installedState_ = std::move(job->installed);
+        updates_ = std::move(job->updates);
+    }
+    for (auto& r : mods_) {
+        if (const auto* upd = updateForMod(r.mod.name)) r.updateVersion = wide(upd->latestVersion);
+        else r.updateVersion.clear();
+    }
+    if (view_ == View::Updates) {
+        const int prevSel = setSel_;
+        buildUpdates();
+        if (prevSel < static_cast<int>(rows_.size()) && selectable(rows_[prevSel])) setSel_ = prevSel;
+        else {
+            setSel_ = 0;
+            while (setSel_ < static_cast<int>(rows_.size()) && !selectable(rows_[setSel_])) setSel_++;
+        }
+    }
+    if (!updates_.empty() && (!updateNotified_ || forceToast)) {
+        updateNotified_ = true;
+        bool restart = false;
+        for (const auto& u : updates_) restart |= u.restartRequired;
+        std::wstring msg;
+        if (updates_.size() == 1) {
+            msg = wide(updates_[0].name) + L" " + wide(updates_[0].latestVersion) + tr(L" available  ·  F3 → Updates");
+        } else {
+            msg = std::to_wstring(updates_.size()) + tr(L" updates available  ·  F3 → Updates");
+        }
+        feed().post(L"LUZ UPDATE", msg.c_str(), restart ? Tone::Warning : Tone::Info, Icon::Update, true);
+        (void)t;
+        wake();
+    } else if (forceToast && view_ == View::Updates) {
+        status_ = updateCheckFailed_ ? tr(L"Could not reach update catalog (offline)")
+                                     : tr(L"All installed components are up to date");
+        statusTone_ = updateCheckFailed_ ? Tone::Warning : Tone::Success;
+    }
+}
+
+void Screen::launchInstaller(bool autoUpdate, double t) {
+    const std::wstring exe = luz::findInstalledLuzInstaller();
+    if (exe.empty()) {
+        ShellExecuteW(nullptr, L"open", luz::kLuzReleasesUrl, nullptr, nullptr, SW_SHOWNORMAL);
+        status_ = tr(L"Luz Installer not installed — opened Releases page");
+        statusTone_ = Tone::Warning;
+        toast(tr(L"INSTALLER"), status_, t, Tone::Warning);
+        return;
+    }
+    saveResume();
+    std::wstring cmd = L"\"" + exe + L"\" --from-game";
+    if (autoUpdate) cmd += L" --auto-update";
+    cmd += L" --pid " + std::to_wstring(GetCurrentProcessId());
+    cmd += L" --mods \"" + modsDir_ + L"\"";
+
+    STARTUPINFOW si{};
+    si.cb = sizeof(si);
+    PROCESS_INFORMATION pi{};
+    std::wstring mutableCmd = cmd;
+    if (CreateProcessW(exe.c_str(), mutableCmd.data(), nullptr, nullptr, FALSE, 0, nullptr, nullptr, &si, &pi)) {
+        AllowSetForegroundWindow(pi.dwProcessId);
+        CloseHandle(pi.hThread);
+        CloseHandle(pi.hProcess);
+        status_ = tr(L"Luz Installer opened…");
+        statusTone_ = Tone::Success;
+        feed().post(L"LUZ", status_.c_str(), Tone::Info, Icon::Update, false);
+    } else {
+        status_ = tr(L"Could not start Luz Installer");
+        statusTone_ = Tone::Error;
+        toast(tr(L"INSTALLER"), status_, t, Tone::Error);
+    }
+}
+
+void Screen::buildUpdates() {
+    rows_.clear();
+    rowsManifest_ = nullptr;
+    if (!updates_.empty()) {
+        SetRow updNow;
+        updNow.action = true;
+        updNow.index = 1;
+        updNow.title = tr(L"Update now (Installer)");
+        bool restart = false;
+        std::wstring summary;
+        for (const auto& u : updates_) {
+            restart |= u.restartRequired;
+            if (!summary.empty()) summary += L", ";
+            summary += wide(u.name) + L" " + wide(u.latestVersion);
+        }
+        updNow.sub = summary + L"  ·  " + tr(restart ? L"Game restart required" : L"Hot-reload in game");
+        rows_.push_back(std::move(updNow));
+    }
+
+    SetRow openInst;
+    openInst.action = true;
+    openInst.index = 2;
+    openInst.title = tr(L"Open Luz Installer");
+    openInst.sub = tr(L"Manage components, LuzLink & VODKA paths");
+    rows_.push_back(std::move(openInst));
+
+    SetRow checkRow;
+    checkRow.action = true;
+    checkRow.index = 3;
+    checkRow.title = tr(L"Check for updates");
+    if (updateChecking_) checkRow.sub = tr(L"Checking for updates…");
+    else if (updateCheckFailed_) checkRow.sub = tr(L"Could not reach update catalog (offline)");
+    else if (updateChecked_ && updates_.empty()) checkRow.sub = tr(L"All installed components are up to date");
+    else checkRow.sub = tr(L"Press 5 to check now");
+    rows_.push_back(std::move(checkRow));
+
+    if (!updates_.empty()) {
+        SetRow h;
+        h.header = true;
+        h.title = tr(L"AVAILABLE UPDATES");
+        rows_.push_back(std::move(h));
+        for (int i = 0; i < static_cast<int>(updates_.size()); ++i) {
+            const auto& u = updates_[i];
+            SetRow r;
+            r.action = true;
+            r.index = 100 + i;
+            r.title = wide(u.name) + L"  ·  " + wide(u.installedVersion) + L"  →  " + wide(u.latestVersion);
+            r.sub = tr(u.restartRequired ? L"Game restart required" : L"Hot-reload in game");
+            if (u.pulledByDependency) r.sub += L"  ·  " + tr(L"Required dependency update");
+            rows_.push_back(std::move(r));
+        }
+    }
+
+    if (installedState_.components.empty()) {
+        installedState_ = luz::loadInstalledState(modsDir_, utf8(kLuzVersion), utf8(hostVersion_));
+    }
+    if (!installedState_.components.empty()) {
+        SetRow h;
+        h.header = true;
+        h.title = tr(L"INSTALLED");
+        rows_.push_back(std::move(h));
+        for (const auto& c : installedState_.components) {
+            SetRow r;
+            std::wstring label = wide(c.id);
+            if (c.id == "luzhook") label = L"LuzHook";
+            else if (c.id == "luz") label = L"Luz";
+            else if (c.id == "luzmenu") label = L"LuzMenu";
+            else if (c.id == "luzlink") label = L"LuzLink";
+            r.title = label + L"  ·  " + wide(c.version);
+            rows_.push_back(std::move(r));
+        }
+    }
+}
+
 void Screen::buildSafe() {
     rows_.clear();
     rowsManifest_ = nullptr;
@@ -602,6 +847,7 @@ void Screen::showView(View v, double t, int dir) {
     if (v == View::Profiles) buildProfiles();
     else if (v == View::Safe) buildSafe();
     else if (v == View::History) buildHistory();
+    else if (v == View::Updates) buildUpdates();
     else if (v == View::Luz) buildSettings(luzManifest_, luzIni(), self_);
     while (setSel_ < static_cast<int>(rows_.size()) && !selectable(rows_[setSel_])) setSel_++;
 }
@@ -840,7 +1086,7 @@ void Screen::openNow(double t) {
         view_ = v;
         if (resumeRow_ >= 0 && resumeRow_ < static_cast<int>(rows_.size()) && selectable(rows_[resumeRow_]))
             setSel_ = resumeRow_;
-    } else if (v == View::Profiles || v == View::Luz || v == View::History) {
+    } else if (v == View::Profiles || v == View::Luz || v == View::History || v == View::Updates) {
         showView(v, t, 1);
         if (resumeRow_ >= 0 && resumeRow_ < static_cast<int>(rows_.size()) && selectable(rows_[resumeRow_]))
             setSel_ = resumeRow_;
@@ -878,12 +1124,12 @@ void Screen::onKey(Key k, int vk, double t) {
         return;
     }
     if (!isOpen_) return;
-    // The tabs: Mods, Profiles, Luz.
+    // The tabs: Mods, Profiles, Luz, History, Updates.
     if ((k == Key::TabPrev || k == Key::TabNext) && view_ != View::Safe && !capturing_) {
-        static const View tabs[] = {View::Mods, View::Profiles, View::Luz, View::History};
-        int cur = view_ == View::Profiles ? 1 : view_ == View::Luz ? 2 : view_ == View::History ? 3 : 0;
-        int next = (cur + (k == Key::TabNext ? 1 : 3)) % 4;
-        if (view_ == View::ModSettings) next = k == Key::TabNext ? 1 : 3;
+        static const View tabs[] = {View::Mods, View::Profiles, View::Luz, View::History, View::Updates};
+        int cur = view_ == View::Profiles ? 1 : view_ == View::Luz ? 2 : view_ == View::History ? 3 : view_ == View::Updates ? 4 : 0;
+        int next = (cur + (k == Key::TabNext ? 1 : 4)) % 5;
+        if (view_ == View::ModSettings) next = k == Key::TabNext ? 1 : 4;
         showView(tabs[next], t, k == Key::TabNext ? 1 : -1);
         return;
     }
@@ -997,6 +1243,16 @@ void Screen::onKey(Key k, int vk, double t) {
         showView(View::Mods, t, -1);
         return;
     }
+    if (view_ == View::Updates) {
+        if (k != Key::Switch) return;
+        if (r.index == 1 || r.index >= 100) launchInstaller(true, t);
+        else if (r.index == 2) launchInstaller(false, t);
+        else if (r.index == 3) {
+            startUpdateCheck(true);
+            buildUpdates();
+        }
+        return;
+    }
     if (!r.item) return;
     switch (k) {
     case Key::Left: change(r, -1, t); break;
@@ -1013,6 +1269,7 @@ void Screen::tick(double t) {
     if (startup_) {
         startup_=false;
         notices_.start(true);
+        if (updateCheckEnabled_) startUpdateCheck(false);
         banner_=!InterlockedExchange(&feed().greeted,1) && kit_.look.banner && !want_ && resumeView_<0 && !resumeToast_;
         if (banner_) {
             rescan();
@@ -1066,6 +1323,7 @@ void Screen::tick(double t) {
         toast(L"LUZ", status_, t, Tone::Error);
     }
     notices_.tick(t,want_,kit_.look);
+    pollUpdateCheck(t);
 }
 
 // ---- Paint ------------------------------------------------------------------------------------------------------
@@ -1121,9 +1379,11 @@ void Screen::paintCard(Gfx& g, float w, float h, double t, double dt) {
         kit_.textMid(g,std::to_wstring(safe_.size())+(lang_=="de"?L" ÄNDERUNGEN":L" CHANGES"),
                      heading(22,s),x1,titleCy,muted(),2);
     } else {
-        const int active = view_ == View::Profiles ? 1 : view_ == View::Luz ? 2 : view_ == View::History ? 3 : 0;
+        const int active = view_ == View::Profiles ? 1 : view_ == View::Luz ? 2 : view_ == View::History ? 3 : view_ == View::Updates ? 4 : 0;
+        const std::wstring updTab = updates_.empty() ? tr(L"UPDATES")
+                                                     : tr(L"UPDATES") + L" (" + std::to_wstring(updates_.size()) + L")";
         kit_.tabs(g,c,{{tr(L"MODS"),Icon::Mods},{tr(L"PROFILES"),Icon::Profile},
-                       {tr(L"LUZ"),Icon::Settings},{tr(L"HISTORY"),Icon::History}},active,t);
+                       {tr(L"LUZ"),Icon::Settings},{tr(L"HISTORY"),Icon::History},{updTab,Icon::Update}},active,t);
     }
 
     // The list.
@@ -1192,6 +1452,11 @@ void Screen::paintCard(Gfx& g, float w, float h, double t, double dt) {
                 kit_.textMid(g,version,ver,after,cy-12*s,dim);
                 after+=kit_.size(g,version,ver).width+12*s;
             }
+            if (!r.updateVersion.empty()) {
+                const std::wstring badge = L"↑ " + r.updateVersion;
+                kit_.textMid(g, badge, ver, after, cy - 12 * s, hl ? rgba(139, 66, 0) : rgba(kAqua));
+                after += kit_.size(g, badge, ver).width + 10 * s;
+            }
             if (r.favorite) kit_.icon(g,Icon::Star,after+11*s,cy-13*s,22*s,hl?rgba(171,86,0):amber(),true);
             const auto* clash = r.mod.enabled ? conflictOf(r.mod.name, "") : nullptr;
             if (clash) {
@@ -1255,6 +1520,11 @@ void Screen::paintCard(Gfx& g, float w, float h, double t, double dt) {
                 } else if (view_==View::Safe) {
                     color=r.index==0?2:1;
                     id=r.index==0 ? Icon::Undo : Icon::Check;
+                } else if (view_==View::Updates) {
+                    if (r.index == 1) { color = 0; id = Icon::Update; }
+                    else if (r.index == 2) { color = 1; id = Icon::Mods; }
+                    else if (r.index == 3) { color = 3; id = Icon::Check; }
+                    else { color = 2; id = Icon::Update; }
                 }
                 const float cs=kit_.letterChip(g,x0,cy,color,1,hl,L"",kit_.look.motion()?ignite(since-0.1):1);
                 kit_.icon(g,id,x0+cs/2,cy,30*s,ink());
@@ -1266,14 +1536,16 @@ void Screen::paintCard(Gfx& g, float w, float h, double t, double dt) {
                 if (isActive) kit_.chip(g, tr(L"ACTIVE"), x1, cy, hl ? kChipLight : kChipCard, t);
                 continue;
             }
-            if (!r.item) {  // a line of text (safe start: what was changed)
+            if (!r.item) {  // a line of text (safe start: what was changed; updates: installed list)
                 if (view_==View::Safe) {
                     g.dc->DrawLine({x0+18*s,y},{x0+18*s,y+rh},kit_.solid(amber(0.36f)),2*s);
                     g.dc->FillEllipse(D2D1::Ellipse({x0+18*s,cy},5*s,5*s),kit_.solid(amber()));
+                } else if (view_ == View::Updates) {
+                    g.dc->FillEllipse(D2D1::Ellipse({x0 + 14 * s, cy}, 4.5f * s, 4.5f * s), kit_.solid(green()));
                 }
                 auto info=dimF;
                 info.maxWidth-=48*s;
-                kit_.textMid(g,r.title,info,x0+42*s,cy,white(0.86f));
+                kit_.textMid(g,r.title,info,x0+(view_==View::Updates?32*s:42*s),cy,white(0.86f));
                 continue;
             }
             const Setting& it = *r.item;
@@ -1355,6 +1627,9 @@ void Screen::paintCard(Gfx& g, float w, float h, double t, double dt) {
         } else if (const auto* cl = cur->mod.enabled ? conflictOf(cur->mod.name, "") : nullptr) {
             status = clashText(*cl);
             tone = Tone::Warning;
+        } else if (!cur->updateVersion.empty()) {
+            status = tr(L"Update available: ") + cur->updateVersion + tr(L"  ·  Open Updates tab (9)");
+            tone = Tone::Info;
         }
     } else if ((view_ == View::ModSettings || view_ == View::Luz) && rowsManifest_ && selIdx >= 0 && rows_[selIdx].item) {
         const Setting& it = *rows_[selIdx].item;
@@ -1402,6 +1677,17 @@ void Screen::paintCard(Gfx& g, float w, float h, double t, double dt) {
         title = tr(L"SAFE START");
         meta = L"Luz\\session.txt";
         body = tr(L"Changed in Luz during the last game, which then crashed. If one of them caused it, undo them.");
+    } else if (view_ == View::Updates && selIdx >= 0) {
+        const SetRow& r = rows_[selIdx];
+        title = upper(r.title);
+        meta = L"Luz Installer  ·  VODKA";
+        if (r.index >= 100 && r.index - 100 < static_cast<int>(updates_.size())) {
+            const auto& u = updates_[r.index - 100];
+            const std::string& cl = lang_ == "de" && !u.changelogDe.empty() ? u.changelogDe : u.changelogEn;
+            body = !cl.empty() ? wide(cl) : r.sub;
+        } else {
+            body = r.sub;
+        }
     }
     kit_.detail(g, c, title, meta, body, status, tone);
 
@@ -1424,6 +1710,9 @@ void Screen::paintCard(Gfx& g, float w, float h, double t, double dt) {
         hints.push_back({tr(L"CLOSE"), openKey});
     } else if (view_==View::History) {
         hints.push_back({tr(L"CLOSE"),openKey});
+    } else if (view_ == View::Updates) {
+        hints.push_back({tr(L"RUN"), L"5"});
+        hints.push_back({tr(L"CLOSE"), openKey});
     } else if (view_ == View::Safe) {
         hints.push_back({tr(L"CHOOSE"), L"5"});
     } else {

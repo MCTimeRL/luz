@@ -1,14 +1,14 @@
-"""Puts dist\\ (tools\\package.ps1) on GitHub as a DRAFT release of acuteflower/luz, tag v<version> on the pushed main.
+"""Creates or updates a GitHub release (draft or published pre-release) for acuteflower/luz.
 
-    python tools\\release.py [1.0.0]
+    python tools\\release.py 1.0.0-rc.1 [--publish] [--prerelease]
 
-Only acuteflower/luz, only drafts: publishing stays a click on GitHub. The token comes from git's credential helper
-(the one git push uses) and is never written anywhere. Running it again uploads changed files, removes others and updates the notes.
+The token comes from git's credential helper for acuteflower and is never written anywhere.
 """
+import argparse
+import hashlib
 import json
 import os
 import subprocess
-import sys
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -16,8 +16,6 @@ from pathlib import Path
 REPO = '/repos/acuteflower/luz'
 repo = Path(__file__).resolve().parents[1]
 dist = repo / 'dist'
-version = sys.argv[1] if len(sys.argv) > 1 else '1.0.0'
-tag = 'v' + version
 
 
 def token():
@@ -43,7 +41,7 @@ def api(path, method='GET', data=None, upload=None):
         data = json.dumps(data).encode()
         headers['Content-Type'] = 'application/json'
     try:
-        with urllib.request.urlopen(urllib.request.Request(base + path, data, headers, method=method), timeout=120) as r:
+        with urllib.request.urlopen(urllib.request.Request(base + path, data, headers, method=method), timeout=180) as r:
             body = r.read()
             return json.loads(body) if body else {}
     except urllib.error.HTTPError as e:
@@ -54,58 +52,82 @@ def head():
     return subprocess.run(['git', 'rev-parse', 'origin/main'], cwd=repo, capture_output=True, text=True, check=True).stdout.strip()
 
 
-full, sdk = f'Luz-v{version}-windows-x64.zip', f'LuzHook-v{version}-sdk.zip'
-files = [dist / n for n in (full, sdk, 'Luz.asi', 'LuzMenu.asi', 'SHA256SUMS.txt')]
-missing = [f.name for f in files if not f.exists()]
-if missing:
-    raise SystemExit(f'Missing in dist: {missing}. Run tools\\package.ps1 first.')
+def main():
+    p = argparse.ArgumentParser()
+    p.add_argument('version', nargs='?', default='1.0.0-rc.1')
+    p.add_argument('--publish', action='store_true', help='Publish instead of draft')
+    p.add_argument('--prerelease', action='store_true', help='Mark as pre-release')
+    args = p.parse_args()
 
-notes = f'''**Windows x64 · GTA VI offline story mode · English & Deutsch**
+    version = args.version
+    tag = 'v' + version
+    is_pre = args.prerelease or ('-' in version)
+
+    inst = f'LuzInstaller-v{version}-win64.exe'
+    hook = f'LuzHook-v{version}-win64.zip'
+    luz = f'Luz-v{version}-win64.zip'
+    menu = f'LuzMenu-v{version}-win64.zip'
+    full = f'Luz-v{version}-windows-x64.zip'
+    sdk = f'LuzHook-v{version}-sdk.zip'
+    files = [dist / n for n in (inst, hook, luz, menu, full, sdk, 'Luz.asi', 'LuzMenu.asi', 'SHA256SUMS.txt')]
+    missing = [f.name for f in files if not f.exists()]
+    if missing:
+        raise SystemExit(f'Missing in dist: {missing}. Run tools\\package.ps1 -Version {version} first.')
+
+    if api('/user')['login'].lower() != 'acuteflower':
+        raise SystemExit('git credentials are not acuteflower\'s')
+
+    inst_sha = hashlib.sha256((dist / inst).read_bytes()).hexdigest()
+    notes = f'''**Windows x64 · GTA VI offline story mode (VODKA) · English & Deutsch**
 
 ![Luz](https://raw.githubusercontent.com/acuteflower/luz/{head()}/docs/brand/hero-luz.png)
 
 ## Downloads
 
-| | |
+| File | Description |
 |---|---|
-| **`{full}`** | **Everything, take this one:** LuzHook, Luz (F3), LuzMenu (F2), the SDK and `install.ps1`. |
-| `{sdk}` | For writing plugins: LuzHook.dll, SDK headers and import library, manifest schema, an example. |
-| `Luz.asi` · `LuzMenu.asi` | One part alone, to update it in `mods\\Luz`. Only with LuzHook {version}. |
-| `SHA256SUMS.txt` | Checksums of the files above. |
+| **`{inst}`** | **Recommended:** Native Luz Installer & Updater. Auto-detects VODKA, creates `mods\\`, resolves dependencies, installs/updates **LuzHook**, **Luz**, **LuzMenu** & **[LuzLink](https://github.com/acuteflower/luzlink)**, with in-game update notifications and live hot-reload. |
+| `{full}` | Manual all-in-one ZIP: LuzHook, Luz (F3), LuzMenu (F2), SDK and `install.ps1`. |
+| `{hook}` · `{luz}` · `{menu}` | Individual component packages used by Luz Installer (SHA-256 verified). |
+| `{sdk}` | For writing plugins: `LuzHook.dll`, SDK headers & import library, manifest schema, example. |
+| `SHA256SUMS.txt` | SHA-256 checksums for every file above. |
 
-## Install
+## Quick Install (Recommended)
 
-1. Close the game. Unpack `{full}`.
-2. In that folder: `powershell -ExecutionPolicy Bypass -File install.ps1 -Mods "<layer>\\mods"`
-   ([every layer's mods folder](https://github.com/acuteflower/luz#install)). It moves anything it replaces aside.
-3. Start story mode: F3 opens Luz, F2 LuzMenu.
+1. Run **`{inst}`** — it detects your VODKA & GTA VI folders automatically and installs itself to `%LOCALAPPDATA%\\Luz\\`.
+2. Pick the components you want (LuzHook is installed automatically as required base; LuzLink co-op is optional) and click **Install**.
+3. Start story mode: **F3** opens Luz (with built-in **Updates** tab), **F2** opens LuzMenu, **F4** opens LuzLink.
 
 ## Deutsch
 
-`{full}` ist das ganze Paket, nimm dieses. Spiel schließen, entpacken, `install.ps1 -Mods "<Layer>\\mods"` ausführen,
-im Storymodus F3 (Luz) und F2 (LuzMenu) drücken. [Anleitung](https://github.com/acuteflower/luz/blob/main/README.de.md)
+**`{inst}`** herunterladen und starten — erkennt VODKA & GTA VI automatisch, legt fehlende `mods`-Ordner an, installiert/aktualisiert LuzHook, Luz (F3), LuzMenu (F2) und optional LuzLink (F4) und lädt Plugin-Updates live per Hot-Reload ins laufende Spiel. [Anleitung](https://github.com/acuteflower/luz/blob/main/README.de.md)
 
-[What changed](https://github.com/acuteflower/luz/blob/main/CHANGELOG.md) · [Report a problem](https://github.com/acuteflower/luz/issues/new/choose) · [Credits](https://github.com/acuteflower/luz/blob/main/NOTICE.md)
+SHA-256 (`{inst}`): `{inst_sha}`
+
+[What changed](https://github.com/acuteflower/luz/blob/main/CHANGELOG.md) · [LuzLink Co-op](https://github.com/acuteflower/luzlink) · [Credits](https://github.com/acuteflower/luz/blob/main/NOTICE.md)
 
 Independent fan project for offline story mode. Not affiliated with Rockstar Games or Take-Two Interactive.'''
 
-if api('/user')['login'].lower() != 'acuteflower':
-    raise SystemExit('git credentials are not acuteflower\'s')
-release = next((r for r in api(REPO + '/releases') if r['tag_name'] == tag), None)
-if release and not release['draft']:
-    raise SystemExit(f'{tag} is already published: {release["html_url"]}')
-fields = dict(tag_name=tag, target_commitish=head(), name=f'Luz {version}', body=notes, draft=True)
-release = api(f'{REPO}/releases/{release["id"]}', 'PATCH', fields) if release else api(REPO + '/releases', 'POST', fields)
-have = {a['name']: a for a in release['assets']}
-for name, asset in have.items():  # left from an older draft
-    if name not in {f.name for f in files}:
-        api(f'{REPO}/releases/assets/{asset["id"]}', 'DELETE')
-        print('removed', name)
-for f in files:
-    if f.name in have and have[f.name]['size'] == f.stat().st_size:
-        continue
-    if f.name in have:
-        api(f'{REPO}/releases/assets/{have[f.name]["id"]}', 'DELETE')
-    api(f'{REPO}/releases/{release["id"]}/assets?name={f.name}', 'POST', upload=f.read_bytes())
-    print('uploaded', f.name)
-print('draft', release['html_url'])
+    release = next((r for r in api(REPO + '/releases') if r['tag_name'] == tag), None)
+    fields = dict(tag_name=tag, target_commitish=head(), name=f'Luz {version}', body=notes,
+                  draft=not args.publish, prerelease=is_pre)
+    if release:
+        release = api(f'{REPO}/releases/{release["id"]}', 'PATCH', fields)
+    else:
+        release = api(REPO + '/releases', 'POST', fields)
+
+    have = {a['name']: a for a in release.get('assets', [])}
+    for name, asset in have.items():
+        if name not in {f.name for f in files}:
+            api(f'{REPO}/releases/assets/{asset["id"]}', 'DELETE')
+            print('removed', name)
+    for f in files:
+        if f.name in have:
+            api(f'{REPO}/releases/assets/{have[f.name]["id"]}', 'DELETE')
+        api(f'{REPO}/releases/{release["id"]}/assets?name={f.name}', 'POST', upload=f.read_bytes())
+        print('uploaded', f.name)
+    print('published' if args.publish else 'draft', release['html_url'])
+
+
+if __name__ == '__main__':
+    main()

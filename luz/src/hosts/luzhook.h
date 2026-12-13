@@ -47,6 +47,7 @@ struct Api {
     // Optional (null in an older LuzHook):
     int (*setStoryCash)(long long);  // the cash to the dollar: 1 done, 2 not yet, 0 no
     BOOL (*spawnVehicle)(uint64_t, HookVector, float, HookEntity*);
+    int (*getHookVersionString)(char*, int);
 };
 
 // The exports of the LuzHook.dll in this process. Null when it isn't loaded or lacks an export; the missing export's

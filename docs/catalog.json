@@ -1,0 +1,151 @@
+{
+  "schema": 1,
+  "generatedAt": "2026-12-13T01:17:28Z",
+  "components": [
+    {
+      "id": "installer",
+      "name": "Luz Installer",
+      "repo": "acuteflower/luz",
+      "summaryEn": "Native Windows installer & updater for the Luz family (VODKA auto-detection, dependencies, live hot-reload).",
+      "summaryDe": "Nativer Windows-Installer & Updater für die Luz-Familie (VODKA-Erkennung, Abhängigkeiten, Live-Hot-Reload).",
+      "installRoot": "installer",
+      "primaryFile": "LuzInstaller.exe",
+      "manifestFile": "",
+      "required": false,
+      "defaultSelected": false,
+      "restartRequired": false,
+      "releases": [
+        {
+          "version": "1.0.0-rc.1",
+          "prerelease": true,
+          "downloadUrl": "https://github.com/acuteflower/luz/releases/download/v1.0.0-rc.1/LuzInstaller-v1.0.0-rc.1-win64.exe",
+          "sha256": "5526522462f4fe3d5a40d29a9f31bbe526b8bd93168b64224da6b6d3ff459b53",
+          "size": 607744,
+          "releaseUrl": "https://github.com/acuteflower/luz/releases/tag/v1.0.0-rc.1",
+          "changelogEn": "Initial native C++20 Direct2D Luz Installer with VODKA auto-detection, strict dependency resolution, SHA-256 verification, in-game hot-reload and automatic game restart for LuzHook updates.",
+          "changelogDe": "Erster nativer C++20 Direct2D Luz Installer mit VODKA-Auto-Erkennung, strikter Abhängigkeitsauflösung, SHA-256-Prüfung, In-Game-Hot-Reload und automatischem Spiel-Neustart bei LuzHook-Updates.",
+          "depends": []
+        }
+      ]
+    },
+    {
+      "id": "luzhook",
+      "name": "LuzHook",
+      "repo": "acuteflower/luz",
+      "summaryEn": "Script hook runtime, 6,829 named natives, hot-reload shadow copies, crash reports & save backups.",
+      "summaryDe": "Script-Hook-Laufzeit, 6.829 benannte Natives, Shadow-Copy-Hot-Reload, Absturzberichte & Spielstand-Backups.",
+      "installRoot": "mods",
+      "primaryFile": "LuzHook.dll",
+      "manifestFile": "LuzHook.luz.json",
+      "required": true,
+      "defaultSelected": true,
+      "restartRequired": true,
+      "releases": [
+        {
+          "version": "1.0.0-rc.1",
+          "prerelease": true,
+          "downloadUrl": "https://github.com/acuteflower/luz/releases/download/v1.0.0-rc.1/LuzHook-v1.0.0-rc.1-win64.zip",
+          "sha256": "ac709fa556463c30bbf4ab23670170fed1d64c2ebb38d488706cc3b5b41273cb",
+          "size": 705630,
+          "releaseUrl": "https://github.com/acuteflower/luz/releases/tag/v1.0.0-rc.1",
+          "changelogEn": "6,829 named natives, entityTrack cleanup, mouse dev console, exact story cash, outfit kit SDK bridge for LuzLink, and live installer hot-reload / clean-exit IPC bridge.",
+          "changelogDe": "6.829 benannte Natives, entityTrack-Aufräumen, Maus-Konsole, exaktes Bargeld, Outfit-Kit-Bridge für LuzLink sowie Live-Hot-Reload- und Clean-Exit-IPC-Brücke für den Luz Installer.",
+          "depends": []
+        }
+      ]
+    },
+    {
+      "id": "luz",
+      "name": "Luz",
+      "repo": "acuteflower/luz",
+      "summaryEn": "In-game mod manager (F3): profiles, favourites, key conflicts, safe start & live update notifications.",
+      "summaryDe": "In-Game Mod-Manager (F3): Profile, Favoriten, Tastenkonflikte, Sicherer Start & Update-Hinweise.",
+      "installRoot": "mods/Luz",
+      "primaryFile": "Luz.asi",
+      "manifestFile": "",
+      "required": false,
+      "defaultSelected": true,
+      "restartRequired": false,
+      "releases": [
+        {
+          "version": "1.0.0-rc.1",
+          "prerelease": true,
+          "downloadUrl": "https://github.com/acuteflower/luz/releases/download/v1.0.0-rc.1/Luz-v1.0.0-rc.1-win64.zip",
+          "sha256": "134df1b578a78fed0b2ab0066c7ff5cf7179bc6bf60700849759d1239170970c",
+          "size": 1005336,
+          "releaseUrl": "https://github.com/acuteflower/luz/releases/tag/v1.0.0-rc.1",
+          "changelogEn": "Glass mod manager with profiles, safe start, notification history, and new async update check with toast, mod badges, Updates tab, and 1-click Luz Installer launch.",
+          "changelogDe": "Glass-Mod-Manager mit Profilen, Sicherem Start, Meldungsverlauf sowie neuer asynchroner Update-Prüfung mit Toast, Mod-Badges, Updates-Reiter und 1-Klick-Start des Luz Installers.",
+          "depends": [
+            {
+              "id": "luzhook",
+              "minVersion": "1.0.0-rc.1"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "luzmenu",
+      "name": "LuzMenu",
+      "repo": "acuteflower/luz",
+      "summaryEn": "Player & vehicle trainer, exact story cash, and customisable 6-element driving HUD (F2).",
+      "summaryDe": "Spieler- & Fahrzeug-Trainer, exaktes Bargeld und anpassbares 6-Elemente-Fahr-HUD (F2).",
+      "installRoot": "mods/Luz",
+      "primaryFile": "LuzMenu.asi",
+      "manifestFile": "LuzMenu.luz.json",
+      "required": false,
+      "defaultSelected": true,
+      "restartRequired": false,
+      "releases": [
+        {
+          "version": "1.0.0-rc.1",
+          "prerelease": true,
+          "downloadUrl": "https://github.com/acuteflower/luz/releases/download/v1.0.0-rc.1/LuzMenu-v1.0.0-rc.1-win64.zip",
+          "sha256": "5f57eab5848dfa0e54bad7c6a82a6ec101fa45c3d8ec2476083518a0796e716c",
+          "size": 344585,
+          "releaseUrl": "https://github.com/acuteflower/luz/releases/tag/v1.0.0-rc.1",
+          "changelogEn": "Player controls, Vehicle tab (spawning, looks, performance parts, cruise control, nitro), exact cash to the dollar, and 6 opt-in HUD widgets.",
+          "changelogDe": "Spieler-Steuerung, Fahrzeug-Tab (Spawning, Optik, Tuning, Tempomat, Nitro), Bargeld auf den Dollar genau und 6 zuschaltbare HUD-Anzeigen.",
+          "depends": [
+            {
+              "id": "luzhook",
+              "minVersion": "1.0.0-rc.1"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "luzlink",
+      "name": "LuzLink",
+      "repo": "acuteflower/luzlink",
+      "summaryEn": "Two-player story co-op (Jason & Lucia) over an encrypted P2P UDP channel (F4).",
+      "summaryDe": "2-Spieler-Koop (Jason & Lucia) über verschlüsselten Peer-to-Peer-UDP-Kanal (F4).",
+      "installRoot": "mods/Luz",
+      "primaryFile": "LuzLink.asi",
+      "manifestFile": "LuzLink.luz.json",
+      "required": false,
+      "defaultSelected": false,
+      "restartRequired": false,
+      "releases": [
+        {
+          "version": "0.12.0-rc.1",
+          "prerelease": true,
+          "downloadUrl": "https://github.com/acuteflower/luzlink/releases/download/v0.12.0-rc.1/LuzLink-v0.12.0-rc.1-win64.zip",
+          "sha256": "99cdb619921dba6ba5d3f7ed038d2647e9822783d2a3732d9b932d8545d1d662",
+          "size": 816161,
+          "releaseUrl": "https://github.com/acuteflower/luzlink/releases/tag/v0.12.0-rc.1",
+          "changelogEn": "Encrypted Protocol 5 co-op channel (ECDH P-256 + AES-256-GCM), F4 Luz card, roles & lead swap, body lifecycle, shared entities, gestures, vitals, appearance sync, diagnostics & ghost mode.",
+          "changelogDe": "Verschlüsselter Protokoll-5-Koop-Kanal (ECDH P-256 + AES-256-GCM), F4-Luz-Karte, Rollen & Figurentausch, eigener Körper, geteilte Entities, Gesten, Vitalwerte, Aussehen-Sync, Diagnose & Geist-Modus.",
+          "depends": [
+            {
+              "id": "luzhook",
+              "minVersion": "1.0.0-rc.1"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

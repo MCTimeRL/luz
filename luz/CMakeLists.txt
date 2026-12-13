@@ -3,9 +3,10 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 add_compile_definitions(UNICODE _UNICODE)
 
-# The core: knows mods, files and settings, nothing about a hook or the game. Tested offline.
-add_library(luzcore STATIC src/core/mods.cpp src/core/json.cpp src/core/manifest.cpp src/core/state.cpp)
+# The core: knows mods, files, settings, catalog and updates, nothing about a hook or the game. Tested offline.
+add_library(luzcore STATIC src/core/mods.cpp src/core/json.cpp src/core/manifest.cpp src/core/state.cpp src/core/catalog.cpp)
 target_include_directories(luzcore PUBLIC src)
+target_link_libraries(luzcore PUBLIC winhttp)
 target_compile_options(luzcore PRIVATE /W4 /utf-8)
 
 # luzui: the Luz card's look and pieces (src/ui: renderer, neon signs, style, kit), shared by Luz and LuzMenu.
@@ -18,7 +19,7 @@ target_compile_options(luzui PRIVATE /W4 /utf-8)
 # (src/hosts/luzhook.h): without LuzHook it stays loaded and does nothing.
 # Luz draws with luzui: Direct2D on a DirectComposition swap chain, in a window over the game.
 add_library(Luz SHARED src/plugin/main.cpp src/hosts/luzhook.cpp src/ui/screen.cpp)
-target_link_libraries(Luz PRIVATE luzcore luzui)
+target_link_libraries(Luz PRIVATE luzcore luzui shell32)
 set_target_properties(Luz PROPERTIES SUFFIX ".asi")
 target_compile_options(Luz PRIVATE /W4 /utf-8)
 
@@ -43,7 +44,7 @@ target_compile_options(coretest PRIVATE /W4 /utf-8)
 
 # Renders the screen off screen into PNGs (tests/uishot.cpp): build/Release/uishot.exe <background.png> <out-prefix>
 add_executable(uishot tests/uishot.cpp src/ui/screen.cpp)
-target_link_libraries(uishot PRIVATE luzcore luzui windowscodecs ole32)
+target_link_libraries(uishot PRIVATE luzcore luzui windowscodecs ole32 shell32)
 target_compile_options(uishot PRIVATE /W4 /utf-8)
 
 # LuzMenu's card off screen, over a made-up game: build/Release/menushot.exe <background.png> <out-prefix> [de|en]

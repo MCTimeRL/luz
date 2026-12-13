@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.0.0-rc.1 · Luz Installer & In-Game Updates (2026-12-13)
+
+- **Luz Installer & Updater (`LuzInstaller.exe`, `installer/`):** Native C++20 Direct2D/Win32 app in the Luz neon-glass look (DE & EN, zero runtime dependencies, self-installing to `%LOCALAPPDATA%\Luz\` with Start Menu shortcut, Apps & Features uninstall entry, `luz://` URI handler, and self-update).
+  - **VODKA auto-detection:** Automatically detects running `vodka.exe`, AmericasLauncher (`config.json`), `LARP_MODS_DIR`, and common game folders; auto-creates `mods\` and `mods\Luz\` if missing; modularly structured for future runners.
+  - **Strict dependency graph:** `LuzHook` is enforced as the required base for `Luz`, `LuzMenu`, and `LuzLink` (including `minVersion` upgrades on updates and dependent warnings on removal); SHA-256 verification (`bcrypt`) and path-safe `miniz` ZIP extraction; migrates conflicting ViceHook files to `_before-luzhook-<time>` while preserving `mods\Luz\settings\`.
+  - **Central catalog (`docs/catalog.json`):** Served via GitHub Pages with raw GitHub fallback; supports Pre-Release and Stable channels.
+- **In-Game Updates & Live Hot-Reload (`LuzHook.dll` + `Luz.asi`):**
+  - `Luz.asi` checks `catalog.json` asynchronously on start (read-only, zero telemetry, toggleable in `Luz → Settings → Updates`), shows a toast notification, `↑ version` badges in Mods, and a dedicated **Updates** tab (`F3`) to launch `LuzInstaller` directly.
+  - `LuzHook.dll` writes `mods\Luz\settings\runtime-session.json` (PID, HWND, exact command line & working directory) and listens on zero-CPU Win32 events (`Local\LuzHook_Reload_<pid>` & `Local\LuzHook_CleanExit_<pid>`): plugin updates (`Luz`, `LuzMenu`, `LuzLink`) hot-reload live in the running game and return focus automatically; `LuzHook.dll` updates offer a clean automatic VODKA restart (preserving exact launch parameters and preventing false Safe-Start alarms) or staging to apply on game exit.
+
 ## 1.0.0 · in testing
 
 The first coordinated package contains LuzHook, Luz, LuzMenu, the SDK and the installer. In-game verification is pending.

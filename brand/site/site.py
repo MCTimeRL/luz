@@ -19,13 +19,14 @@ repo = here.parents[1]
 proof = repo / 'build/brand/proof'
 shots = repo / 'brand/shots'
 names = {'luz': 'Luz', 'luzmenu': 'LuzMenu', 'luzhook': 'LuzHook'}
-colors = {'luz': '#ff8fbd', 'luzmenu': '#ffc98a', 'luzhook': '#78eddc'}
+colors = {'luz': '#ff8fbd', 'luzmenu': '#ffc98a', 'luzhook': '#78eddc', 'luzlink': '#b997ff'}
 files = {'luz': ('index.html', 'de.html'), 'luzmenu': ('luzmenu.html', 'luzmenu.de.html'),
          'luzhook': ('luzhook.html', 'luzhook.de.html')}
 org, site = 'https://github.com/acuteflower/', 'https://acuteflower.github.io/luz/'
 home = code = org + 'luz'
+luzlink_repo = org + 'luzlink'
 releases = home + '/releases'
-VERSION = '1.0.0'
+VERSION = '1.0.0-rc.1'
 
 
 def put(path, text):
@@ -96,8 +97,13 @@ gallery = {
 def images():
     out = repo / 'docs/brand'
     out.mkdir(parents=True, exist_ok=True)
+    if not (proof / 'hero-luz.png').exists():
+        # Keep existing graded docs/brand assets when proof/ was not regenerated in this run.
+        shutil.copy(repo / 'brand/luz-wordmark-clear.svg', out / 'luz-wordmark.svg')
+        shutil.copy(repo / 'brand/luz-wordmark-flat.svg', out / 'luz-wordmark-flat.svg')
+        return
     for old in out.iterdir():  # everything here is made below
-        if old.suffix in ('.png', '.jpg', '.svg'): old.unlink()
+        if old.suffix in ('.png', '.jpg', '.svg') and not old.name.startswith('installer-'): old.unlink()
     for r in names:
         shutil.copy(proof / f'hero-{r}.png', out / f'hero-{r}.png')
         for lang in ('en', 'de'):
@@ -112,12 +118,12 @@ def images():
 # ---- Words ----------------------------------------------------------------------------------------------------------
 
 DOWNLOADS = {
-    'en': [(f'Luz-v{VERSION}-windows-x64.zip', 'Everything: LuzHook, Luz, LuzMenu, their manifests and `install.ps1`. **Take this one.**'),
-           (f'LuzHook-v{VERSION}-sdk.zip', 'For writing plugins: LuzHook.dll, the SDK headers and import library, an example manifest.'),
-           ('Luz.asi · LuzMenu.asi', 'One part alone, to update it in `mods\\Luz`. Only with LuzHook of the same version.')],
-    'de': [(f'Luz-v{VERSION}-windows-x64.zip', 'Alles: LuzHook, Luz, LuzMenu, ihre Manifeste und `install.ps1`. **Nimm dieses.**'),
-           (f'LuzHook-v{VERSION}-sdk.zip', 'Zum Plugin-Schreiben: LuzHook.dll, die SDK-Header und Importbibliothek, ein Beispiel-Manifest.'),
-           ('Luz.asi · LuzMenu.asi', 'Ein Teil allein, um ihn in `mods\\Luz` zu aktualisieren. Nur mit LuzHook derselben Version.')],
+    'en': [(f'LuzInstaller-v{VERSION}-win64.exe', '**Recommended:** Native Luz Installer & Updater for VODKA. Auto-detects paths, resolves dependencies, updates LuzHook, Luz, LuzMenu & [LuzLink](https://github.com/acuteflower/luzlink), with live in-game hot-reload.'),
+           (f'Luz-v{VERSION}-windows-x64.zip', 'Manual all-in-one ZIP: LuzHook, Luz, LuzMenu, their manifests, SDK and `install.ps1`.'),
+           (f'LuzHook-v{VERSION}-sdk.zip', 'For writing plugins: LuzHook.dll, the SDK headers and import library, an example manifest.')],
+    'de': [(f'LuzInstaller-v{VERSION}-win64.exe', '**Empfohlen:** Nativer Luz Installer & Updater für VODKA. Erkennt Pfade automatisch, löst Abhängigkeiten auf, hält LuzHook, Luz, LuzMenu & [LuzLink](https://github.com/acuteflower/luzlink) aktuell — inkl. Live-Hot-Reload im Spiel.'),
+           (f'Luz-v{VERSION}-windows-x64.zip', 'Manuelles Komplett-ZIP: LuzHook, Luz, LuzMenu, Manifeste, SDK und `install.ps1`.'),
+           (f'LuzHook-v{VERSION}-sdk.zip', 'Zum Plugin-Schreiben: LuzHook.dll, SDK-Header und Importbibliothek, ein Beispiel-Manifest.')],
 }
 
 DOCS = [('docs/plugins.md', 'Plugins and SDK', 'Plugins und SDK'), ('docs/dev-mode.md', 'Dev mode', 'Dev-Modus'),
@@ -161,20 +167,28 @@ FAMILY = [  # (repo, key, en (role, line, points), de (...))
       ['Gesundheit, Ausdauer, Heilung, Unverwundbarkeit', 'Laufgeschwindigkeit, Sprunghöhe, Gleiten, Schwimmen',
        'Fahndung, Geld, wer dich ignoriert', 'Ein HUD: Tacho, Koordinaten, FPS, Fahndungs-Timer, Angeheftetes'])),
     ('luzhook', 'Insert', ('Runtime and SDK', 'The hook that runs them.',
-                           ['Finds the game under any layer and binds its 6,800 natives', 'Loads and reloads plugins (Insert)',
-                            'Crash reports and save-game backups', 'A C++ SDK, a native console and in-game tests']),
+                           ['Finds the game under any layer and binds its 6,829 named natives', 'Loads and hot-reloads plugins (Insert & Installer IPC)',
+                            'Crash reports and save-game backups', 'A C++ SDK, mouse native console and in-game tests']),
      ('Laufzeit und SDK', 'Der Hook, der alles ausführt.',
-      ['Findet das Spiel unter jedem Layer und bindet seine 6.800 Natives', 'Lädt Plugins und lädt sie neu (Einfg)',
-       'Absturzberichte und Spielstand-Sicherungen', 'Ein C++-SDK, eine Native-Konsole und Spieltests'])),
+      ['Findet das Spiel unter jedem Layer und bindet alle 6.829 benannten Natives', 'Lädt Plugins und lädt sie live neu (Einfg & Installer-IPC)',
+       'Absturzberichte und Spielstand-Sicherungen', 'Ein C++-SDK, Maus-Native-Konsole und Spieltests'])),
+    ('luzlink', 'F4', ('Two-player co-op', 'Jason and Lucia, together.',
+                       ['Peer-to-peer story co-op over an encrypted UDP channel (Protocol 5)', 'Roles, character swap, shared vehicles/entities, vitals & outfits',
+                        'Built-in F4 Luz card, diagnostics & offline ghost mode', 'Install & update directly via Luz Installer']),
+     ('Koop zu zweit', 'Jason und Lucia, gemeinsam.',
+      ['Peer-to-Peer-Koop über verschlüsselten UDP-Kanal (Protokoll 5)', 'Rollen, Figurentausch, geteilte Fahrzeuge/Entities, Vitalwerte & Outfits',
+       'Eigene F4-Luz-Karte, Diagnose & lokaler Geist-Modus', 'Direkt über den Luz Installer installier- und aktualisierbar'])),
 ]
 
 KEYS = {
-    'en': [('F3', 'Luz: open and close the mod manager'), ('F2', 'LuzMenu: open and close the trainer'),
+    'en': [('F3', 'Luz: open and close the mod manager & Updates tab'), ('F2', 'LuzMenu: open and close the trainer'),
+           ('F4', 'LuzLink: open and close the co-op card (optional)'),
            ('F7', 'Luz: the next profile, from anywhere'), ('Insert', 'LuzHook: reload every plugin'),
            ('7 / 9', 'In a menu: the tab before / after (number pad)'), ('8 / 2', 'In a menu: up / down'),
            ('4 / 6', 'Change the selected value (held: faster)'), ('5', 'Switch, or pin a live value'),
            ('Del', 'Back to the game\'s value'), ('`', 'LuzHook\'s native console (dev mode only)')],
-    'de': [('F3', 'Luz: Mod-Manager öffnen und schließen'), ('F2', 'LuzMenu: Trainer öffnen und schließen'),
+    'de': [('F3', 'Luz: Mod-Manager & Updates-Reiter öffnen/schließen'), ('F2', 'LuzMenu: Trainer öffnen und schließen'),
+           ('F4', 'LuzLink: Koop-Karte öffnen und schließen (optional)'),
            ('F7', 'Luz: nächstes Profil, von überall'), ('Einfg', 'LuzHook: alle Plugins neu laden'),
            ('7 / 9', 'Im Menü: Reiter davor / danach (Nummernblock)'), ('8 / 2', 'Im Menü: hoch / runter'),
            ('4 / 6', 'Markierten Wert ändern (gehalten: schneller)'), ('5', 'Umschalten oder Livewert anheften'),
@@ -187,24 +201,14 @@ LAYERS = [('VIctory and forks (foxhound …)', r'%LOCALAPPDATA%\victory\mods'),
           ('VODKA', r'<vodka.exe folder>\mods  (or LARP_MODS_DIR)')]
 
 INSTALL = {
-    'en': [('You need', 'GTA VI for PC running under a layer (VIctory, darner, larp or VODKA), in story mode. Nothing else: no '
-                        'other script hook. ViceHook must leave the mods folder, the installer moves it aside for you.'),
-           ('Download', f'The newest `Luz-v{VERSION}-windows-x64.zip` from [Releases]({releases}). It holds `mods\\` (LuzHook.dll and the '
-                        'folder Luz with Luz and LuzMenu), the SDK and `install.ps1`.'),
-           ('Install', 'Close the game. Unpack the zip, then in that folder run `powershell -ExecutionPolicy Bypass -File '
-                       'install.ps1 -Mods "<your layer>\\mods"` (the table below has the folders). Without `-Mods` it finds '
-                       'the usual folders itself. Anything it replaces moves to `mods\\_before-luzhook-<time>`.'),
-           ('Play', 'Start the game. A welcome card says Luz is there: F3 for Luz, F2 for LuzMenu. '
-                    '`mods\\Luz\\LuzHook.log` tells what LuzHook found if something is missing.')],
-    'de': [('Du brauchst', 'GTA VI für PC unter einem Layer (VIctory, darner, larp oder VODKA), im Storymodus. Sonst nichts, '
-                           'keinen anderen Script-Hook. ViceHook muss aus dem Mods-Ordner, das Installationsskript schiebt ihn beiseite.'),
-           ('Herunterladen', f'Die neueste `Luz-v{VERSION}-windows-x64.zip` unter [Releases]({releases}). Darin: `mods\\` (LuzHook.dll und '
-                             'der Ordner Luz mit Luz und LuzMenu), das SDK und `install.ps1`.'),
-           ('Installieren', 'Spiel schließen. Zip entpacken, dann in diesem Ordner `powershell -ExecutionPolicy Bypass -File '
-                            'install.ps1 -Mods "<dein Layer>\\mods"` ausführen (die Ordner stehen unten). Ohne `-Mods` sucht es die '
-                            'üblichen Ordner selbst. Was es ersetzt, landet in `mods\\_before-luzhook-<Zeit>`.'),
-           ('Spielen', 'Spiel starten. Eine Willkommenskarte zeigt, dass Luz da ist: F3 für Luz, F2 für LuzMenu. '
-                       '`mods\\Luz\\LuzHook.log` sagt, was LuzHook gefunden hat, falls etwas fehlt.')],
+    'en': [('Run Luz Installer (VODKA)', f'Download **`LuzInstaller-v{VERSION}-win64.exe`** from [Releases]({releases}) and launch it. It installs itself to `%LOCALAPPDATA%\\Luz\\`, automatically detects your VODKA runner & GTA VI game folder, creates `mods\\` if needed, and moves conflicting ViceHook files aside safely.'),
+           ('Pick components', 'LuzHook is installed automatically as the required base; Luz and LuzMenu are pre-selected, and **[LuzLink](https://github.com/acuteflower/luzlink)** co-op can be enabled with one click. Click **Install** — every archive is SHA-256 verified.'),
+           ('Play & stay updated', 'Start story mode: **F3** for Luz, **F2** for LuzMenu, **F4** for LuzLink. When a newer version ships, Luz notifies you in game; clicking **Update now** opens Luz Installer, updates plugins live via **hot-reload**, and returns focus straight to the game (or cleanly restarts VODKA on LuzHook updates).'),
+           ('Manual ZIP (other layers)', f'For VIctory, darner or larp, unpack `Luz-v{VERSION}-windows-x64.zip` and run `powershell -ExecutionPolicy Bypass -File install.ps1 -Mods "<layer>\\mods"`.')],
+    'de': [('Luz Installer starten (VODKA)', f'Lade **`LuzInstaller-v{VERSION}-win64.exe`** unter [Releases]({releases}) herunter und starte ihn. Er richtet sich unter `%LOCALAPPDATA%\\Luz\\` ein, erkennt VODKA-Runner & GTA-VI-Ordner automatisch, erstellt fehlende `mods\\`-Ordner und schiebt alte ViceHook-Dateien sicher beiseite.'),
+           ('Komponenten wählen', 'LuzHook wird als Pflicht-Basis automatisch mitinstalliert; Luz und LuzMenu sind vorgewählt, **[LuzLink](https://github.com/acuteflower/luzlink)** (Koop) lässt sich per Klick zuschalten. Jedes Paket wird vor dem Entpacken per SHA-256 geprüft.'),
+           ('Spielen & aktuell bleiben', 'Im Storymodus: **F3** für Luz, **F2** für LuzMenu, **F4** für LuzLink. Bei neuen Versionen meldet sich Luz im Spiel; **Jetzt aktualisieren** öffnet den Installer, lädt Plugin-Updates live per **Hot-Reload** nach und springt direkt zurück ins Spiel (bei LuzHook-Updates mit sauberem VODKA-Neustart).'),
+           ('Manuelles ZIP (andere Layer)', f'Für VIctory, darner oder larp einfach `Luz-v{VERSION}-windows-x64.zip` entpacken und `powershell -ExecutionPolicy Bypass -File install.ps1 -Mods "<Layer>\\mods"` ausführen.')],
 }
 
 SAFETY = {
@@ -214,14 +218,14 @@ SAFETY = {
                              'natives it called, and a minidump. Luz shows it at the next start.'),
            ('Save backups', 'Your saves (about 1 MB) are copied to `mods\\Luz\\saves` when the game starts and before story '
                             'jumps; the last 20 are kept. One goes back at the next start, and the replaced saves are kept too.'),
-           ('Offline only', 'LuzHook does nothing online and sends nothing anywhere. No account, no telemetry, no updater.')],
+           ('Transparent update check', 'On start, Luz reads `catalog.json` once (read-only HTTPS, zero telemetry, no account) to notify you about updates. You can turn it off anytime in `Luz → Settings → Updates`.')],
     'de': [('Sicherer Start', 'Endete das Spiel mit einem Absturz, öffnet sich Luz von selbst und zeigt die Änderungen kurz davor. '
                               'Eine Taste macht sie rückgängig.'),
            ('Absturzberichte', 'Ein Absturz hinterlässt `mods\\Luz\\crash\\<Zeit>\\report.txt`: wo es abstürzte, welches Plugin lief, '
                                'seine letzten Natives, dazu ein Minidump. Luz zeigt ihn beim nächsten Start.'),
            ('Spielstand-Sicherung', 'Deine Spielstände (rund 1 MB) werden beim Start und vor Story-Sprüngen nach `mods\\Luz\\saves` '
                                     'kopiert, die letzten 20 bleiben. Einer kommt beim nächsten Start zurück, die ersetzten bleiben erhalten.'),
-           ('Nur offline', 'LuzHook macht nichts online und sendet nichts. Kein Konto, keine Telemetrie, kein Updater.')],
+           ('Transparenter Update-Check', 'Beim Start liest Luz einmalig `catalog.json` (nur lesend, keine Telemetrie, kein Konto), um auf Updates hinzuweisen. In `Luz → Einstellungen → Updates` jederzeit abschaltbar.')],
 }
 
 MODDERS = {
@@ -342,11 +346,13 @@ def readme(lang):
     t = lambda k: T[k][de]
     pick = lambda en, dd: dd if de else en
     eyebrow, title, about = LEAD['luz'][lang]
-    web = lambda r: site + files[r][de]
+    web = lambda r: luzlink_repo if r == 'luzlink' else (site + files[r][de])
+    disp = lambda r: 'LuzLink' if r == 'luzlink' else names[r]
     anchor = 'installieren' if de else 'install'
     o = ['<p align="center"><img src="docs/brand/hero-luz.png" alt="Luz" width="100%"></p>', '',
          f'<p align="center"><a href="{web("luz")}">{pick("Website", "Webseite")}</a> &nbsp;·&nbsp; '
          f'<a href="{web("luzmenu")}">LuzMenu</a> &nbsp;·&nbsp; <a href="{web("luzhook")}">LuzHook</a> &nbsp;·&nbsp; '
+         f'<a href="{luzlink_repo}">LuzLink</a> &nbsp;·&nbsp; '
          f'<a href="{releases}">{t("download")}</a> &nbsp;·&nbsp; '
          f'<a href="{"README.md" if de else "README.de.md"}">{pick("Deutsch", "English")}</a></p>', '',
          f'# {title}', '', about, '', f'> **{t("status")}** &nbsp; {t("pending")} {t("offline")}', '']
@@ -355,9 +361,11 @@ def readme(lang):
         f'<td width="20%" valign="top"><a href="docs/brand/{lang}-{k}.jpg"><img src="docs/brand/{lang}-{k}.jpg" '
         f'alt="{escape(pick(en, dd)[0])}"></a><br><sub><b>{escape(pick(en, dd)[0])}</b><br>{escape(pick(en, dd)[1])}</sub></td>'
         for k, _, en, dd in g) + '</tr></table>', '', f'<sub>{t("render")}</sub>', '',
+          f'<p align="center"><img src="docs/brand/installer-{lang}.png" alt="Luz Installer" width="88%"><br><sub>'
+          f'{pick("Luz Installer & Updater: automatic VODKA detection, dependency graph, SHA-256 verification and live hot-reload.", "Luz Installer & Updater: automatische VODKA-Erkennung, Abhängigkeitsgraph, SHA-256-Prüfung und Live-Hot-Reload.")}</sub></p>', '',
           f'<p align="center"><img src="docs/brand/live-hud.jpg" alt="HUD" width="100%"><br><sub>{t("live")}</sub></p>', '']
-    o += [f'## {t("family")}', '', '| | | |', '|---|---|---|',
-          '| ' + ' | '.join(f'**[{names[s]}]({web(s)})** · <kbd>{k}</kbd><br>{pick(en, dd)[0]}' for s, k, en, dd in FAMILY) + ' |',
+    o += [f'## {t("family")}', '', '| | | | |', '|---|---|---|---|',
+          '| ' + ' | '.join(f'**[{disp(s)}]({web(s)})** · <kbd>{k}</kbd><br>{pick(en, dd)[0]}' for s, k, en, dd in FAMILY) + ' |',
           '| ' + ' | '.join(f'*{pick(en, dd)[1]}*<br>' + '<br>'.join('• ' + p for p in pick(en, dd)[2]) for s, k, en, dd in FAMILY) + ' |', '']
     o += [f'## {t("download")}', '', pick(f'Every [release]({releases}) has:', f'Jeder [Release]({releases}) enthält:'), '',
           '| | |', '|---|---|'] + [f'| `{a}` | {b} |' for a, b in DOWNLOADS[lang]] + ['']
@@ -394,7 +402,7 @@ def readme(lang):
 
 EXTRA_CSS = '''
 .brandmark{height:34px;vertical-align:middle;margin:-6px -4px -8px -10px}
-.family{display:grid;grid-template-columns:repeat(3,1fr);gap:22px}
+.family{display:grid;grid-template-columns:repeat(2,1fr);gap:22px}
 .family article{background:linear-gradient(160deg,#ffffff10,#ffffff04);border:1px solid var(--line);border-radius:20px;padding:26px}
 .family h3{font-size:25px;letter-spacing:-.02em;display:flex;justify-content:space-between;align-items:center}
 .family em{display:block;color:#fff;font-style:normal;font-weight:650;margin:6px 0 12px}
@@ -437,7 +445,7 @@ def page(r, lang):
     eyebrow, title, about = LEAD[r][lang]
     anchor = 'installieren' if de else 'install'
     install_href = f'#{anchor}' if r == 'luz' else f'{href("luz", de)}#{anchor}'
-    nav = ''.join(f'<a href="{href(s, de)}"' + (' aria-current="page"' if s == r else '') + f'>{names[s]}</a>' for s in names)
+    nav = ''.join(f'<a href="{href(s, de)}"' + (' aria-current="page"' if s == r else '') + f'>{names[s]}</a>' for s in names) + f'<a href="{luzlink_repo}">LuzLink ↗</a>'
     g = gallery[r]
     tabs = ''.join(f'<button type="button" aria-pressed="{str(i == 1).lower()}" data-image="brand/{lang}-{k}.jpg"><span>0{i}</span>'
                    f'<span><b>{escape(pick(en, dd)[0])}</b><small>{escape(pick(en, dd)[1])}</small></span></button>'
@@ -452,10 +460,14 @@ def page(r, lang):
     s.append(f'<section><figure class="live"><img src="brand/live-hud.jpg" alt="" width="1600" height="900">'
              f'<figcaption>{t("live")}</figcaption></figure></section>')
     if r == 'luz':
-        arts = ''.join(f'''<article style="--c:{colors[sr]}"><h3>{names[sr]} <kbd>{k}</kbd></h3><div class="eyebrow" style="color:{colors[sr]}">{pick(en, dd)[0]}</div>
+        s.append(f'<section><figure class="live"><img src="brand/installer-{lang}.png" alt="Luz Installer" width="940" height="690">'
+                 f'<figcaption>{pick("Luz Installer & Updater: automatic VODKA detection, dependency graph, SHA-256 verification and live in-game hot-reload.", "Luz Installer & Updater: automatische VODKA-Erkennung, Abhängigkeitsgraph, SHA-256-Prüfung und Live-Hot-Reload im Spiel.")}</figcaption></figure></section>')
+        disp = lambda sr: 'LuzLink' if sr == 'luzlink' else names[sr]
+        link_for = lambda sr: luzlink_repo if sr == 'luzlink' else (href(sr, de) if sr != 'luz' else '#preview')
+        arts = ''.join(f'''<article style="--c:{colors[sr]}"><h3>{disp(sr)} <kbd>{k}</kbd></h3><div class="eyebrow" style="color:{colors[sr]}">{pick(en, dd)[0]}</div>
 <em>{pick(en, dd)[1]}</em><ul>{"".join(f"<li>{escape(p)}</li>" for p in pick(en, dd)[2])}</ul>
-<a href="{href(sr, de) if sr != 'luz' else '#preview'}">{pick("More on", "Mehr zu")} {names[sr]} →</a></article>''' for sr, k, en, dd in FAMILY)
-        s.append(f'<section id="family"><div class="eyebrow">{t("family")}</div><h2>{pick("Three parts, one package", "Drei Teile, ein Paket")}</h2>'
+<a href="{link_for(sr)}">{pick("More on", "Mehr zu")} {disp(sr)} →</a></article>''' for sr, k, en, dd in FAMILY)
+        s.append(f'<section id="family"><div class="eyebrow">{t("family")}</div><h2>{pick("Four parts, one installer", "Vier Teile, ein Installer")}</h2>'
                  f'<div class="family">{arts}</div></section>')
         downloads = ''.join(f'<div><code>{escape(a)}</code><p>{md_links(b)}</p></div>' for a, b in DOWNLOADS[lang])
         steps = ''.join(f'<li><div><b>{escape(h)}</b><p>{md_links(b)}</p></div></li>' for h, b in INSTALL[lang])

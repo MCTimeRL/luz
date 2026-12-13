@@ -119,8 +119,13 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID reserved) {
         // LuzHook answers GetModuleFileName with mods\Luz, not the copy in %TEMP% it loaded.
         std::wstring path = modulePath();
         size_t cut = path.find_last_of(L'\\');
-        wchar_t version[32] = L"";
-        if (vh->getHookVersion) {
+        wchar_t version[48] = L"";
+        if (vh->getHookVersionString) {
+            char vbuf[48] = {};
+            if (vh->getHookVersionString(vbuf, static_cast<int>(sizeof(vbuf))) > 0)
+                MultiByteToWideChar(CP_UTF8, 0, vbuf, -1, version, static_cast<int>(std::size(version)));
+        }
+        if (!version[0] && vh->getHookVersion) {
             uint32_t v = vh->getHookVersion();
             swprintf_s(version, L"%u.%u.%u", (v >> 16) & 0xFF, (v >> 8) & 0xFF, v & 0xFF);
         }

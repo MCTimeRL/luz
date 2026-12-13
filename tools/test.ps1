@@ -6,6 +6,7 @@ $ErrorActionPreference = 'Continue'
 $root = Split-Path -Parent $PSScriptRoot
 $bin = Join-Path $root 'build\Release'
 $luz = Join-Path $root 'build\luz\Release'
+$inst = Join-Path $root 'build\installer\Release'
 $shots = Join-Path $env:TEMP 'luz-shots'
 New-Item -ItemType Directory -Force $shots | Out-Null
 $bg = Join-Path $root 'luz\docs\luz-ingame-render.png'
@@ -33,6 +34,9 @@ Invoke-Check 'overlaytest' { & "$bin\overlaytest.exe" $bg (Join-Path $shots 'ove
 Invoke-Check 'coretest' { & "$luz\coretest.exe" }
 Invoke-Check 'uishot (Luz)' { & "$luz\uishot.exe" $bg (Join-Path $shots 'luz') de }
 Invoke-Check 'menushot (LuzMenu)' { & "$luz\menushot.exe" $bg (Join-Path $shots 'menu') de }
+# Luz Installer: detection, dependency resolver, SHA-256, miniz zip, E2E install/update/uninstall, IPC, and GUI screenshots.
+Invoke-Check 'installertest' { & "$inst\installertest.exe" }
+Invoke-Check 'installershot' { & "$inst\installershot.exe" (Join-Path $shots 'installer') }
 # Every manifest is valid JSON.
 Invoke-Check 'manifests' {
     Get-ChildItem (Join-Path $root 'luz\manifests') -Filter *.json | ForEach-Object {

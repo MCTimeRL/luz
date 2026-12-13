@@ -1,12 +1,12 @@
 <p align="center"><img src="docs/brand/hero-luz.png" alt="Luz" width="100%"></p>
 
-<p align="center"><a href="https://acuteflower.github.io/luz/index.html">Website</a> &nbsp;·&nbsp; <a href="https://acuteflower.github.io/luz/luzmenu.html">LuzMenu</a> &nbsp;·&nbsp; <a href="https://acuteflower.github.io/luz/luzhook.html">LuzHook</a> &nbsp;·&nbsp; <a href="https://github.com/acuteflower/luz/releases">Download</a> &nbsp;·&nbsp; <a href="README.de.md">Deutsch</a></p>
+<p align="center"><a href="https://acuteflower.github.io/luz/index.html">Website</a> &nbsp;·&nbsp; <a href="https://acuteflower.github.io/luz/luzmenu.html">LuzMenu</a> &nbsp;·&nbsp; <a href="https://acuteflower.github.io/luz/luzhook.html">LuzHook</a> &nbsp;·&nbsp; <a href="https://github.com/acuteflower/luzlink">LuzLink</a> &nbsp;·&nbsp; <a href="https://github.com/acuteflower/luz/releases">Download</a> &nbsp;·&nbsp; <a href="README.de.md">Deutsch</a></p>
 
 # Light for your story mode.
 
 Luz is a mod manager, a trainer with a driving HUD, and the hook that runs them, in one download. Everything opens inside the game, in one look: F3 for your mods, F2 for your character and your drive. *Luz* is Spanish for light.
 
-> **1.0.0 · in testing** &nbsp; The first release is being tested in game. Feedback is welcome. Offline story mode only. Nothing here touches online play.
+> **1.0.0-rc.1 · in testing** &nbsp; The first release is being tested in game. Feedback is welcome. Offline story mode only. Nothing here touches online play.
 
 ## Look inside
 
@@ -14,14 +14,16 @@ Luz is a mod manager, a trainer with a driving HUD, and the hook that runs them,
 
 <sub>Previews: the real menus, drawn by their own renderer over in-game screenshots.</sub>
 
+<p align="center"><img src="docs/brand/installer-en.png" alt="Luz Installer" width="88%"><br><sub>Luz Installer & Updater: automatic VODKA detection, dependency graph, SHA-256 verification and live hot-reload.</sub></p>
+
 <p align="center"><img src="docs/brand/live-hud.jpg" alt="HUD" width="100%"><br><sub>Real in-game screenshot: the HUD's speedometer and frame rate while driving.</sub></p>
 
 ## The Luz family
 
-| | | |
-|---|---|---|
-| **[Luz](https://acuteflower.github.io/luz/index.html)** · <kbd>F3</kbd><br>Mod manager | **[LuzMenu](https://acuteflower.github.io/luz/luzmenu.html)** · <kbd>F2</kbd><br>Trainer and HUD | **[LuzHook](https://acuteflower.github.io/luz/luzhook.html)** · <kbd>Insert</kbd><br>Runtime and SDK |
-| *Your mods, one key away.*<br>• Every LuzHook plugin and layer mod on and off<br>• Favourites, profiles (F7 switches), key conflicts<br>• Each mod's settings from its manifest<br>• Safe start after a crash, with undo | *Set up your character and your drive.*<br>• Health, stamina, regeneration, invincibility<br>• Running speed, jump height, gliding, swimming<br>• Wanted level, cash, who ignores you<br>• A HUD: speedometer, coordinates, FPS, chase timer, pins | *The hook that runs them.*<br>• Finds the game under any layer and binds its 6,800 natives<br>• Loads and reloads plugins (Insert)<br>• Crash reports and save-game backups<br>• A C++ SDK, a native console and in-game tests |
+| | | | |
+|---|---|---|---|
+| **[Luz](https://acuteflower.github.io/luz/index.html)** · <kbd>F3</kbd><br>Mod manager | **[LuzMenu](https://acuteflower.github.io/luz/luzmenu.html)** · <kbd>F2</kbd><br>Trainer and HUD | **[LuzHook](https://acuteflower.github.io/luz/luzhook.html)** · <kbd>Insert</kbd><br>Runtime and SDK | **[LuzLink](https://github.com/acuteflower/luzlink)** · <kbd>F4</kbd><br>Two-player co-op |
+| *Your mods, one key away.*<br>• Every LuzHook plugin and layer mod on and off<br>• Favourites, profiles (F7 switches), key conflicts<br>• Each mod's settings from its manifest<br>• Safe start after a crash, with undo | *Set up your character and your drive.*<br>• Health, stamina, regeneration, invincibility<br>• Running speed, jump height, gliding, swimming<br>• Wanted level, cash, who ignores you<br>• A HUD: speedometer, coordinates, FPS, chase timer, pins | *The hook that runs them.*<br>• Finds the game under any layer and binds its 6,829 named natives<br>• Loads and hot-reloads plugins (Insert & Installer IPC)<br>• Crash reports and save-game backups<br>• A C++ SDK, mouse native console and in-game tests | *Jason and Lucia, together.*<br>• Peer-to-peer story co-op over an encrypted UDP channel (Protocol 5)<br>• Roles, character swap, shared vehicles/entities, vitals & outfits<br>• Built-in F4 Luz card, diagnostics & offline ghost mode<br>• Install & update directly via Luz Installer |
 
 ## Download
 
@@ -29,16 +31,16 @@ Every [release](https://github.com/acuteflower/luz/releases) has:
 
 | | |
 |---|---|
-| `Luz-v1.0.0-windows-x64.zip` | Everything: LuzHook, Luz, LuzMenu, their manifests and `install.ps1`. **Take this one.** |
-| `LuzHook-v1.0.0-sdk.zip` | For writing plugins: LuzHook.dll, the SDK headers and import library, an example manifest. |
-| `Luz.asi · LuzMenu.asi` | One part alone, to update it in `mods\Luz`. Only with LuzHook of the same version. |
+| `LuzInstaller-v1.0.0-rc.1-win64.exe` | **Recommended:** Native Luz Installer & Updater for VODKA. Auto-detects paths, resolves dependencies, updates LuzHook, Luz, LuzMenu & [LuzLink](https://github.com/acuteflower/luzlink), with live in-game hot-reload. |
+| `Luz-v1.0.0-rc.1-windows-x64.zip` | Manual all-in-one ZIP: LuzHook, Luz, LuzMenu, their manifests, SDK and `install.ps1`. |
+| `LuzHook-v1.0.0-rc.1-sdk.zip` | For writing plugins: LuzHook.dll, the SDK headers and import library, an example manifest. |
 
 ## Install
 
-1. **You need** · GTA VI for PC running under a layer (VIctory, darner, larp or VODKA), in story mode. Nothing else: no other script hook. ViceHook must leave the mods folder, the installer moves it aside for you.
-2. **Download** · The newest `Luz-v1.0.0-windows-x64.zip` from [Releases](https://github.com/acuteflower/luz/releases). It holds `mods\` (LuzHook.dll and the folder Luz with Luz and LuzMenu), the SDK and `install.ps1`.
-3. **Install** · Close the game. Unpack the zip, then in that folder run `powershell -ExecutionPolicy Bypass -File install.ps1 -Mods "<your layer>\mods"` (the table below has the folders). Without `-Mods` it finds the usual folders itself. Anything it replaces moves to `mods\_before-luzhook-<time>`.
-4. **Play** · Start the game. A welcome card says Luz is there: F3 for Luz, F2 for LuzMenu. `mods\Luz\LuzHook.log` tells what LuzHook found if something is missing.
+1. **Run Luz Installer (VODKA)** · Download **`LuzInstaller-v1.0.0-rc.1-win64.exe`** from [Releases](https://github.com/acuteflower/luz/releases) and launch it. It installs itself to `%LOCALAPPDATA%\Luz\`, automatically detects your VODKA runner & GTA VI game folder, creates `mods\` if needed, and moves conflicting ViceHook files aside safely.
+2. **Pick components** · LuzHook is installed automatically as the required base; Luz and LuzMenu are pre-selected, and **[LuzLink](https://github.com/acuteflower/luzlink)** co-op can be enabled with one click. Click **Install** — every archive is SHA-256 verified.
+3. **Play & stay updated** · Start story mode: **F3** for Luz, **F2** for LuzMenu, **F4** for LuzLink. When a newer version ships, Luz notifies you in game; clicking **Update now** opens Luz Installer, updates plugins live via **hot-reload**, and returns focus straight to the game (or cleanly restarts VODKA on LuzHook updates).
+4. **Manual ZIP (other layers)** · For VIctory, darner or larp, unpack `Luz-v1.0.0-rc.1-windows-x64.zip` and run `powershell -ExecutionPolicy Bypass -File install.ps1 -Mods "<layer>\mods"`.
 
 | Layer | Mods folder |
 |---|---|
@@ -59,8 +61,9 @@ mods\
 
 | | |
 |---|---|
-| <kbd>F3</kbd> | Luz: open and close the mod manager |
+| <kbd>F3</kbd> | Luz: open and close the mod manager & Updates tab |
 | <kbd>F2</kbd> | LuzMenu: open and close the trainer |
+| <kbd>F4</kbd> | LuzLink: open and close the co-op card (optional) |
 | <kbd>F7</kbd> | Luz: the next profile, from anywhere |
 | <kbd>Insert</kbd> | LuzHook: reload every plugin |
 | <kbd>7 / 9</kbd> | In a menu: the tab before / after (number pad) |
@@ -86,7 +89,7 @@ The trainer and HUD, F2. [More on its page](https://acuteflower.github.io/luz/lu
 - **Safe start** · If the game ended in a crash, Luz opens on its own and lists the changes made just before. One key undoes them.
 - **Crash reports** · A crash leaves `mods\Luz\crash\<time>\report.txt`: where it crashed, which plugin ran, the last natives it called, and a minidump. Luz shows it at the next start.
 - **Save backups** · Your saves (about 1 MB) are copied to `mods\Luz\saves` when the game starts and before story jumps; the last 20 are kept. One goes back at the next start, and the replaced saves are kept too.
-- **Offline only** · LuzHook does nothing online and sends nothing anywhere. No account, no telemetry, no updater.
+- **Transparent update check** · On start, Luz reads `catalog.json` once (read-only HTTPS, zero telemetry, no account) to notify you about updates. You can turn it off anytime in `Luz → Settings → Updates`.
 
 ## For modders
 

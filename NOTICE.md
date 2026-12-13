@@ -42,6 +42,11 @@ The wrappers and table rows `tools/gen_natives.py` makes for these names are gen
 LuzHook links [MinHook](https://github.com/TsudaKageyu/minhook) v1.3.3 by Tsuda Kageyu, fetched at
 build time. Copyright (C) 2009-2017 Tsuda Kageyu. BSD 2-Clause licence. See [the full licence](docs/LICENSE-Minhook.txt).
 
+## miniz (MIT)
+
+LuzInstaller links [miniz](https://github.com/richgel999/miniz) v3.0.2 by Rich Geldreich and contributors, fetched at
+build time under the MIT licence, for safe ZIP archive extraction.
+
 ## Game
 
 LuzHook contains no game code, data or assets. It needs your own dump of the game and

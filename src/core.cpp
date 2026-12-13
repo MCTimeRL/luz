@@ -25,6 +25,7 @@
 namespace {
 
 constexpr uint32_t kHookVersion = 0x010000;   // LuzHook 1.0.0
+constexpr const char* kHookVersionStr = "1.0.0-rc.1";
 constexpr uint32_t kKnownBuild = 1794606036; // Xbox Series 1.0.2.1
 
 HMODULE g_self;
@@ -428,7 +429,137 @@ bool elected(int64_t frame, int64_t thread) {
 }
 
 std::atomic<bool> g_reload{false};
+std::atomic<bool> g_reloadFromUpdater{false};
+HANDLE g_reloadEvent = nullptr;
+HANDLE g_cleanExitEvent = nullptr;
+HANDLE g_stopWatchEvent = nullptr;
+HWND g_sessionHwnd = nullptr;
+bool g_sessionWritten = false;
 void reloadPlugins();
+
+std::string wideToUtf8Local(const std::wstring& w) {
+    if (w.empty()) return {};
+    int n = WideCharToMultiByte(CP_UTF8, 0, w.data(), static_cast<int>(w.size()), nullptr, 0, nullptr, nullptr);
+    if (n <= 0) return {};
+    std::string s(static_cast<size_t>(n), '\0');
+    WideCharToMultiByte(CP_UTF8, 0, w.data(), static_cast<int>(w.size()), s.data(), n, nullptr, nullptr);
+    return s;
+}
+
+std::string jsonEscapeLocal(const std::string& s) {
+    std::string out = "\"";
+    for (unsigned char c : s) {
+        switch (c) {
+        case '"': out += "\\\""; break;
+        case '\\': out += "\\\\"; break;
+        case '\n': out += "\\n"; break;
+        case '\r': out += "\\r"; break;
+        case '\t': out += "\\t"; break;
+        default:
+            if (c < 0x20) {
+                char b[8];
+                snprintf(b, sizeof(b), "\\u%04x", c);
+                out += b;
+            } else {
+                out += static_cast<char>(c);
+            }
+            break;
+        }
+    }
+    out += "\"";
+    return out;
+}
+
+void writeRuntimeSessionFile(HWND hwnd) {
+    if (g_home.empty()) return;
+    const DWORD pid = GetCurrentProcessId();
+    wchar_t exe[MAX_PATH * 2]{};
+    GetModuleFileNameW(nullptr, exe, static_cast<DWORD>(std::size(exe)));
+    wchar_t cwd[MAX_PATH * 2]{};
+    GetCurrentDirectoryW(static_cast<DWORD>(std::size(cwd)), cwd);
+    const wchar_t* cmd = GetCommandLineW();
+    SYSTEMTIME st{};
+    GetSystemTime(&st);
+    char stamp[32]{};
+    snprintf(stamp, sizeof(stamp), "%04u-%02u-%02uT%02u:%02u:%02uZ", st.wYear, st.wMonth, st.wDay, st.wHour,
+             st.wMinute, st.wSecond);
+    const std::string pidStr = std::to_string(pid);
+    std::string doc = "{\n";
+    doc += "  \"pid\": " + pidStr + ",\n";
+    doc += "  \"hwnd\": " + std::to_string(reinterpret_cast<uintptr_t>(hwnd)) + ",\n";
+    doc += "  \"exePath\": " + jsonEscapeLocal(wideToUtf8Local(exe)) + ",\n";
+    doc += "  \"commandLine\": " + jsonEscapeLocal(wideToUtf8Local(cmd ? cmd : L"")) + ",\n";
+    doc += "  \"workingDir\": " + jsonEscapeLocal(wideToUtf8Local(cwd)) + ",\n";
+    doc += "  \"modsDir\": " + jsonEscapeLocal(wideToUtf8Local(g_dir)) + ",\n";
+    doc += "  \"homeDir\": " + jsonEscapeLocal(wideToUtf8Local(g_home)) + ",\n";
+    doc += "  \"hookVersion\": " + jsonEscapeLocal(kHookVersionStr) + ",\n";
+    doc += "  \"reloadEvent\": " + jsonEscapeLocal("Local\\LuzHook_Reload_" + pidStr) + ",\n";
+    doc += "  \"exitEvent\": " + jsonEscapeLocal("Local\\LuzHook_CleanExit_" + pidStr) + ",\n";
+    doc += "  \"startedAt\": " + jsonEscapeLocal(stamp) + "\n";
+    doc += "}\n";
+
+    const std::wstring target = g_home + L"\\settings\\runtime-session.json";
+    const std::wstring tmp = target + L".tmp";
+    HANDLE f = CreateFileW(tmp.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (f != INVALID_HANDLE_VALUE) {
+        DWORD wrote = 0;
+        const BOOL ok = WriteFile(f, doc.data(), static_cast<DWORD>(doc.size()), &wrote, nullptr) && wrote == doc.size();
+        CloseHandle(f);
+        if (ok && MoveFileExW(tmp.c_str(), target.c_str(), MOVEFILE_REPLACE_EXISTING)) {
+            g_sessionWritten = true;
+            g_sessionHwnd = hwnd;
+        } else {
+            DeleteFileW(tmp.c_str());
+        }
+    }
+}
+
+void performCleanExitForUpdater() {
+    lhLog("LuzHook: clean exit requested by Luz Installer");
+    crashEnd();
+    const std::wstring sess = g_home + L"\\settings\\session.txt";
+    HANDLE f = CreateFileW(sess.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (f != INVALID_HANDLE_VALUE) {
+        const char clean[] = "pid=0\r\nrunning=0";
+        DWORD wrote = 0;
+        WriteFile(f, clean, sizeof(clean) - 1, &wrote, nullptr);
+        CloseHandle(f);
+    }
+    DeleteFileW((g_home + L"\\settings\\runtime-session.json").c_str());
+    g_sessionWritten = false;
+    HWND wnd = overlayGameWindow();
+    if (!wnd) wnd = g_sessionHwnd;
+    if (wnd && IsWindow(wnd)) PostMessageW(wnd, WM_CLOSE, 0, 0);
+}
+
+DWORD WINAPI updaterWatchThread(void*) {
+    HANDLE handles[3] = {g_stopWatchEvent, g_reloadEvent, g_cleanExitEvent};
+    for (;;) {
+        const DWORD r = WaitForMultipleObjects(3, handles, FALSE, INFINITE);
+        if (r == WAIT_OBJECT_0) break;  // stop
+        if (r == WAIT_OBJECT_0 + 1) {
+            lhLog("LuzHook: hot-reload signaled by Luz Installer");
+            g_reloadFromUpdater = true;
+            g_reload = true;
+        } else if (r == WAIT_OBJECT_0 + 2) {
+            performCleanExitForUpdater();
+        } else {
+            break;
+        }
+    }
+    return 0;
+}
+
+void startUpdaterBridge() {
+    const std::wstring pidStr = std::to_wstring(GetCurrentProcessId());
+    g_stopWatchEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    g_reloadEvent = CreateEventW(nullptr, FALSE, FALSE, (L"Local\\LuzHook_Reload_" + pidStr).c_str());
+    g_cleanExitEvent = CreateEventW(nullptr, FALSE, FALSE, (L"Local\\LuzHook_CleanExit_" + pidStr).c_str());
+    writeRuntimeSessionFile(overlayGameWindow());
+    if (g_stopWatchEvent && g_reloadEvent && g_cleanExitEvent) {
+        if (HANDLE t = CreateThread(nullptr, 0, updaterWatchThread, nullptr, 0, nullptr)) CloseHandle(t);
+    }
+}
 
 void onTick() {
     int64_t frame = callInt(g_frameCount);
@@ -443,6 +574,19 @@ void onTick() {
     if (now - s_crumbsAt >= 10000) {
         s_crumbsAt = now;
         crashTick();
+    }
+    static ULONGLONG s_bridgeAt;
+    if (now - s_bridgeAt >= 500) {
+        s_bridgeAt = now;
+        HWND wnd = overlayGameWindow();
+        if (wnd && wnd != g_sessionHwnd) writeRuntimeSessionFile(wnd);
+        const std::wstring marker = g_home + L"\\settings\\.reload-request";
+        if (GetFileAttributesW(marker.c_str()) != INVALID_FILE_ATTRIBUTES) {
+            DeleteFileW(marker.c_str());
+            lhLog("LuzHook: hot-reload requested via marker file");
+            g_reloadFromUpdater = true;
+            g_reload = true;
+        }
     }
     overlayBeginFrame();
     pollKeyboard();
@@ -669,8 +813,12 @@ void reloadPlugins() {
     g_plugins.clear();
     lhLog("plugins unloaded (%zu), loading them again", before);
     size_t after = loadPlugins();
-    char msg[96];
-    snprintf(msg, sizeof(msg), "Plugins reloaded: %zu unloaded, %zu loaded", before, after);
+    const bool fromUpdater = g_reloadFromUpdater.exchange(false);
+    char msg[128];
+    if (fromUpdater)
+        snprintf(msg, sizeof(msg), "Luz updated & reloaded (%zu loaded)", after);
+    else
+        snprintf(msg, sizeof(msg), "Plugins reloaded: %zu unloaded, %zu loaded", before, after);
     showNotification(msg);
 }
 
@@ -754,6 +902,7 @@ DWORD WINAPI start(void*) {
     AddDllDirectory(g_home.c_str());
     loadPlugins();
     crashStart(pluginListText);
+    startUpdaterBridge();
     lhLog(g_dev ? "ready (dev mode): ` opens the console, Insert reloads the plugins" : "ready: Insert reloads the plugins");
     return 0;
 }
@@ -879,6 +1028,10 @@ LH_API void keyboardHandlerUnregister(KeyboardHandler handler) {
 
 LH_API uint32_t getGameVersion() { return g_build; }
 LH_API uint32_t getHookVersion() { return kHookVersion; }
+LH_API int getHookVersionString(char* out, int cap) {
+    if (out && cap > 0) snprintf(out, static_cast<size_t>(cap), "%s", kHookVersionStr);
+    return static_cast<int>(strlen(kHookVersionStr));
+}
 LH_API BOOL isDevMode() { return g_dev; }
 LH_API void logLine(const char* utf8) { lhLog("%s", utf8); }
 LH_API void* getGameBase() { return g_base; }
@@ -936,7 +1089,15 @@ LH_API int getLogPath(char* out, int cap) { return copyOutUtf8(g_home + L"\\LuzH
 LH_API int getHomePath(char* out, int cap) { return copyOutUtf8(g_home, out, cap); }
 
 BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, void*) {
-    if (reason == DLL_PROCESS_DETACH) crashEnd();  // the game is ending normally (a crash doesn't get here)
+    if (reason == DLL_PROCESS_DETACH) {
+        if (g_stopWatchEvent) SetEvent(g_stopWatchEvent);
+        if (g_sessionWritten && !g_home.empty()) {
+            DeleteFileW((g_home + L"\\settings\\runtime-session.json").c_str());
+            g_sessionWritten = false;
+        }
+        crashEnd();  // the game is ending normally (a crash doesn't get here)
+        return TRUE;
+    }
     if (reason != DLL_PROCESS_ATTACH) return TRUE;
     g_self = inst;
     DisableThreadLibraryCalls(inst);

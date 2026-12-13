@@ -163,6 +163,11 @@ void Kit::icon(Gfx &g, Icon id, float cx, float cy, float size, D2D1_COLOR_F col
     case Icon::Play:
         path({{6, 3}, {20, 12}, {6, 21}, {6, 3}});
         break;
+    case Icon::Update:
+        line(12, 3, 12, 15, 2.0f);
+        path({{7, 10}, {12, 15}, {17, 10}});
+        path({{4, 16}, {4, 20}, {20, 20}, {20, 16}});
+        break;
     }
 }
 

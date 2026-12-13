@@ -4,6 +4,7 @@
 #include <cstdio>
 #include <string>
 
+#include "core/catalog.h"
 #include "core/json.h"
 #include "core/manifest.h"
 #include "core/mods.h"
@@ -249,6 +250,119 @@ int main() {
             DeleteFileW((home + L"\\" + f).c_str());
         RemoveDirectoryW(home.c_str());
         RemoveDirectoryW(modsDir.c_str());
+    }
+
+    // SemVer, catalog, installed state, updates (including dependency pull-in), and runtime session bridge.
+    {
+        check(luz::isNewerVersion("1.0.0", "1.0.0-rc.1") && !luz::isNewerVersion("1.0.0-rc.1", "1.0.0"),
+              "SemVer: final beats prerelease");
+        check(luz::isNewerVersion("1.0.0-rc.10", "1.0.0-rc.2") && !luz::isNewerVersion("1.0.0-rc.2", "1.0.0-rc.10"),
+              "SemVer: numeric prerelease ordering (rc.2 < rc.10)");
+        check(luz::isNewerVersion("v0.12.1", "0.12.0") && luz::satisfiesMinVersion("1.0.0", "1.0.0-rc.1") &&
+                  !luz::satisfiesMinVersion("0.9.9", "1.0.0-rc.1"),
+              "SemVer: v-prefix and minVersion checks");
+
+        const char* sampleCat = R"({
+          "schema": 1,
+          "generatedAt": "2026-12-13T01:00:00Z",
+          "components": [
+            {
+              "id": "luzhook", "name": "LuzHook", "repo": "acuteflower/luz",
+              "installRoot": "mods", "primaryFile": "LuzHook.dll", "manifestFile": "LuzHook.luz.json",
+              "required": true, "defaultSelected": true, "restartRequired": true,
+              "releases": [
+                { "version": "1.0.0-rc.2", "prerelease": true, "downloadUrl": "https://example/h2.zip", "sha256": "AA", "size": 123 }
+              ]
+            },
+            {
+              "id": "luzmenu", "name": "LuzMenu", "repo": "acuteflower/luz",
+              "installRoot": "mods/Luz", "primaryFile": "LuzMenu.asi", "manifestFile": "LuzMenu.luz.json",
+              "defaultSelected": true, "restartRequired": false,
+              "releases": [
+                {
+                  "version": "1.0.0-rc.2", "prerelease": true, "downloadUrl": "https://example/m2.zip", "sha256": "BB", "size": 456,
+                  "depends": [{ "id": "luzhook", "minVersion": "1.0.0-rc.2" }]
+                }
+              ]
+            },
+            {
+              "id": "luzlink", "name": "LuzLink", "repo": "acuteflower/luzlink",
+              "installRoot": "mods/Luz", "primaryFile": "LuzLink.asi", "manifestFile": "LuzLink.luz.json",
+              "defaultSelected": false, "restartRequired": false,
+              "releases": [
+                {
+                  "version": "0.12.0-rc.1", "prerelease": true, "downloadUrl": "https://example/l1.zip", "sha256": "CC", "size": 789,
+                  "depends": [{ "id": "luzhook", "minVersion": "1.0.0-rc.1" }]
+                }
+              ]
+            }
+          ]
+        })";
+        luz::Catalog cat;
+        std::string cerr;
+        check(luz::parseCatalog(sampleCat, cat, &cerr) && cat.components.size() == 3 &&
+                  cat.find("luzhook")->latestRelease(true)->version == "1.0.0-rc.2" &&
+                  cat.find("luzhook")->latestRelease(false) == nullptr,
+              "catalog: parses components, prerelease filtering, lowercase sha256");
+
+        const std::wstring mdir = dir + L"\\catmods", hdir = mdir + L"\\Luz", sdir = hdir + L"\\settings";
+        CreateDirectoryW(mdir.c_str(), nullptr);
+        CreateDirectoryW(hdir.c_str(), nullptr);
+        CreateDirectoryW(sdir.c_str(), nullptr);
+        touch(mdir + L"\\LuzHook.dll");
+        touch(hdir + L"\\LuzMenu.asi");
+        luz::InstalledState st;
+        st.runner = "vodka";
+        st.modsDir = luz::wideToUtf8(mdir);
+        st.components.push_back({"luzhook", "1.0.0-rc.1", "aa", "2026-12-13T00:00:00Z", {"LuzHook.dll"}, true});
+        st.components.push_back({"luzmenu", "1.0.0-rc.1", "bb", "2026-12-13T00:00:00Z", {"Luz\\LuzMenu.asi"}, true});
+        check(luz::saveInstalledState(mdir, st), "installed.json: save");
+        auto loaded = luz::loadInstalledState(mdir);
+        check(loaded.components.size() == 2 && loaded.find("luzhook")->version == "1.0.0-rc.1",
+              "installed.json: load and reconcile");
+
+        auto ups = luz::computeAvailableUpdates(cat, loaded, true);
+        check(ups.size() == 2 && ups[0].id == "luzhook" && ups[0].restartRequired && ups[1].id == "luzmenu" &&
+                  !ups[1].restartRequired,
+              "updates: detects outdated installed components and orders restart-required first");
+
+        // File URL fetch test + cache save/load
+        const std::wstring catFile = sdir + L"\\local-catalog.json";
+        HANDLE ch = CreateFileW(catFile.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+        DWORD cw = 0;
+        WriteFile(ch, sampleCat, static_cast<DWORD>(strlen(sampleCat)), &cw, nullptr);
+        CloseHandle(ch);
+        luz::Catalog fetched;
+        std::string raw;
+        check(luz::fetchCatalog(fetched, &raw, &cerr, L"file://" + catFile) && fetched.components.size() == 3,
+              "catalog: file:// fetch works offline");
+        check(luz::saveUpdateCache(hdir, raw) && luz::loadUpdateCache(hdir, fetched) && fetched.components.size() == 3,
+              "catalog: update cache save/load");
+
+        luz::RuntimeSession rs;
+        rs.pid = GetCurrentProcessId();
+        rs.hwnd = 0x12345;
+        rs.exePath = "C:\\vodka\\vodka.exe";
+        rs.commandLine = "\"C:\\vodka\\vodka.exe\" run \"D:\\game\\game_scarlett_master.exe\"";
+        rs.workingDir = "C:\\vodka";
+        rs.modsDir = luz::wideToUtf8(mdir);
+        rs.homeDir = luz::wideToUtf8(hdir);
+        rs.hookVersion = "1.0.0-rc.1";
+        rs.reloadEvent = "Local\\LuzHook_Reload_Test";
+        rs.exitEvent = "Local\\LuzHook_CleanExit_Test";
+        rs.startedAt = luz::utcNowIso();
+        luz::RuntimeSession rs2;
+        check(luz::writeRuntimeSession(hdir, rs) && luz::readRuntimeSession(hdir, rs2) && rs2.pid == rs.pid &&
+                  rs2.commandLine == rs.commandLine && rs2.reloadEvent == rs.reloadEvent && luz::isProcessAlive(rs.pid),
+              "runtime-session: round-trip JSON and live PID check");
+
+        for (const wchar_t* f : {L"installed.json", L"local-catalog.json", L"update-cache.json", L"runtime-session.json"})
+            DeleteFileW((sdir + L"\\" + f).c_str());
+        DeleteFileW((hdir + L"\\LuzMenu.asi").c_str());
+        DeleteFileW((mdir + L"\\LuzHook.dll").c_str());
+        RemoveDirectoryW(sdir.c_str());
+        RemoveDirectoryW(hdir.c_str());
+        RemoveDirectoryW(mdir.c_str());
     }
 
     for (const wchar_t* f : {L"LuzHook.dll", L"Luz.asi", L"LuzMenu.asi", L"LuzMenu.ini", L"worldsmith.dll",
