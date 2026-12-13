@@ -44,10 +44,15 @@ bool g_loggedNearbyWarn = false;
 bool readable(uint64_t p, size_t n) {
     MEMORY_BASIC_INFORMATION mi;
     if (p < 0x10000 || n == 0 || p + n < p) return false;
-    for (uint64_t q = p & ~0xFFFull; q < p + n; q += 0x1000) {
+    uint64_t q = p;
+    const uint64_t end = p + n;
+    while (q < end) {
         if (!VirtualQuery(reinterpret_cast<void*>(q), &mi, sizeof(mi)) || mi.State != MEM_COMMIT ||
             (mi.Protect & (PAGE_GUARD | PAGE_NOACCESS)) || !(mi.Protect & 0xEE))
             return false;
+        const uint64_t regionEnd = reinterpret_cast<uint64_t>(mi.BaseAddress) + mi.RegionSize;
+        if (regionEnd <= q) return false;
+        q = regionEnd;
     }
     return true;
 }
@@ -172,22 +177,23 @@ LH_API BOOL applyPedOutfitKits(Ped ped, uint32_t baseOutfitHash, const LhOutfitK
 LH_API int getVehicleModItems(Vehicle veh, uint32_t* outItems, int cap, uint32_t* outBaseItem) {
     if (outBaseItem) *outBaseItem = 0;
     if (!veh.valid()) return -1;
-
-    if (outBaseItem && nativeExists(kGetCurrentVehicleItem)) {
-        nativeInit(kGetCurrentVehicleItem);
-        pushEntity(veh);
-        uint64_t* baseRes = nativeCall();
-        if (nativeLastFault() == 0 && baseRes) *outBaseItem = static_cast<uint32_t>(baseRes[0]);
-    }
-
     if (!nativeExists(kGetModItemsOnVehicle)) return -1;
 
-    uint64_t arr = 0;
+    alignas(16) uint64_t arr = 0;
     nativeInit(kGetModItemsOnVehicle);
     pushEntity(veh);
     nativePush64(reinterpret_cast<uint64_t>(&arr));
     nativeCall();
     if (nativeLastFault() != 0) return -1;
+
+    // _GET_CURRENT_VEHICLE_ITEM dereferences ECS component 0x1E without NULL check if missing (0x04AB3554).
+    // Calling _GET_MOD_ITEMS_ON_VEHICLE first (which safely checks 0x5301D10) or skipping on empty handles protects against faults.
+    if (outBaseItem && arr != 0 && nativeExists(kGetCurrentVehicleItem)) {
+        nativeInit(kGetCurrentVehicleItem);
+        pushEntity(veh);
+        uint64_t* baseRes = nativeCall();
+        if (nativeLastFault() == 0 && baseRes) *outBaseItem = static_cast<uint32_t>(baseRes[0]);
+    }
     if (!arr) return 0;
 
     uint8_t hdr[0x28] = {};
@@ -283,7 +289,7 @@ LH_API int getNearbyEntities(Ped center, BOOL vehicles, Entity* out, int cap) {
     const uint64_t nativeId = vehicles ? kGetPedNearbyVehicles : kGetPedNearbyPeds;
     if (!nativeExists(nativeId)) return -1;
 
-    uint64_t arr = 0;
+    alignas(16) uint64_t arr = 0;
     nativeInit(nativeId);
     pushEntity(center);
     nativePush64(reinterpret_cast<uint64_t>(&arr));
@@ -323,4 +329,112 @@ LH_API int getNearbyEntities(Ped center, BOOL vehicles, Entity* out, int cap) {
         if (e.valid()) out[written++] = e;
     }
     return static_cast<int>(written);
+}
+
+namespace {
+
+constexpr uint32_t kBuild1021 = 1794606036u;
+// Verified GTA VI 1.0.2.1 RVAs (docs/research/weltzustand.md):
+//   0x023D7400 (IS_IPL_ACTIVE_HASH): [image+0x9DF7928]=numGroups, [image+0x9DF7930]=groups (stride 0x210, 16 ctrl + 16*0x20 slots)
+//   0x03E93AB0 (IS_INTERIOR_ENTITY_SET_ACTIVE): [image+0x9E576C8]=CInteriorProxy pool (+0xFC count, +0x100 arr, stride 0x18)
+constexpr uint64_t kRvaIplNumGroups = 0x9DF7928ull;
+constexpr uint64_t kRvaIplGroupsPtr = 0x9DF7930ull;
+constexpr uint64_t kRvaInteriorPoolPtr = 0x9E576C8ull;
+
+bool g_loggedIplWarn = false;
+bool g_loggedInteriorSetWarn = false;
+
+}  // namespace
+
+LH_API int getActiveIpls(LhIplEntry* out, int cap) {
+    if (getGameVersion() != kBuild1021) return -1;
+    const uint64_t base = reinterpret_cast<uint64_t>(getGameBase());
+    if (!base) return -1;
+
+    uint32_t numGroups = 0;
+    uint64_t groupsPtr = 0;
+    if (!rd(base + kRvaIplNumGroups, &numGroups, sizeof(numGroups)) ||
+        !rd(base + kRvaIplGroupsPtr, &groupsPtr, sizeof(groupsPtr))) {
+        if (!g_loggedIplWarn) {
+            g_loggedIplWarn = true;
+            lhLog("getActiveIpls: failed to read IPL table header");
+        }
+        return -1;
+    }
+    if (numGroups == 0) return 0;
+    if (numGroups > 4096u || (numGroups & (numGroups - 1u)) != 0u || !groupsPtr) {
+        if (!g_loggedIplWarn) {
+            g_loggedIplWarn = true;
+            lhLog("getActiveIpls: unexpected IPL table layout (numGroups=%u, ptr=0x%llX)", numGroups,
+                  static_cast<unsigned long long>(groupsPtr));
+        }
+        return -1;
+    }
+
+    int total = 0;
+    for (uint32_t g = 0; g < numGroups; ++g) {
+        uint8_t grp[0x210] = {};
+        if (!rd(groupsPtr + static_cast<uint64_t>(g) * 0x210ull, grp, sizeof(grp))) return total > 0 ? total : -1;
+        for (uint32_t i = 0; i < 16u; ++i) {
+            if ((grp[i] & 0x80u) != 0u) continue;  // empty or deleted Swiss-Table slot
+            const uint8_t* slot = grp + 0x10u + i * 0x20u;
+            uint64_t hash = 0;
+            std::memcpy(&hash, slot, sizeof(hash));
+            if (hash == 0) continue;
+            const uint8_t state = slot[0x18];
+            if (out && cap > 0 && total < cap) {
+                out[total].hash = hash;
+                out[total].active = (state != 3u) ? 1u : 0u;
+            }
+            ++total;
+        }
+    }
+    return total;
+}
+
+LH_API int getInteriorEntitySets(int interiorId, uint32_t* outSets, int cap) {
+    if (interiorId <= 0 || getGameVersion() != kBuild1021) return -1;
+    const uint64_t base = reinterpret_cast<uint64_t>(getGameBase());
+    if (!base) return -1;
+
+    uint64_t poolPtr = 0;
+    if (!rd(base + kRvaInteriorPoolPtr, &poolPtr, sizeof(poolPtr)) || !poolPtr) return -1;
+
+    uint64_t poolData = 0;
+    uint32_t poolStride = 0;
+    uint64_t flagsPtr = 0;
+    uint32_t poolMask = 0;
+    if (!rd(poolPtr + 0x00, &poolData, sizeof(poolData)) || !rd(poolPtr + 0x08, &poolStride, sizeof(poolStride)) ||
+        !rd(poolPtr + 0x28, &flagsPtr, sizeof(flagsPtr)) || !rd(poolPtr + 0x30, &poolMask, sizeof(poolMask))) {
+        if (!g_loggedInteriorSetWarn) {
+            g_loggedInteriorSetWarn = true;
+            lhLog("getInteriorEntitySets: failed to read CInteriorProxy pool header");
+        }
+        return -1;
+    }
+    if (!poolData || !flagsPtr || poolStride < 0x110u || poolStride > 0x4000u) return -1;
+
+    const uint32_t uid = static_cast<uint32_t>(interiorId);
+    const uint32_t slot = uid >> 8;
+    if (slot > 65535u) return -1;
+
+    uint32_t flag = 0;
+    if (!rd(flagsPtr + static_cast<uint64_t>(slot) * 4ull, &flag, sizeof(flag))) return -1;
+    if (((~flag) & poolMask) != 0u) return -1;
+    if (((flag ^ (uid << 24)) & 0x7F000000u) != 0u) return -1;
+
+    const uint64_t proxy = poolData + static_cast<uint64_t>(slot) * poolStride;
+    uint32_t count = 0;
+    uint64_t arrPtr = 0;
+    if (!rd(proxy + 0xFC, &count, sizeof(count)) || !rd(proxy + 0x100, &arrPtr, sizeof(arrPtr))) return -1;
+    if (count == 0) return 0;
+    if (count > 256u || !arrPtr) return -1;
+
+    const uint32_t toRead = (outSets && cap > 0) ? std::min<uint32_t>(count, static_cast<uint32_t>(cap)) : 0u;
+    for (uint32_t i = 0; i < toRead; ++i) {
+        uint32_t setHash = 0;
+        if (!rd(arrPtr + static_cast<uint64_t>(i) * 0x18ull, &setHash, sizeof(setHash))) return static_cast<int>(i);
+        outSets[i] = setHash;
+    }
+    return static_cast<int>(count);
 }

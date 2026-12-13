@@ -156,10 +156,14 @@ void search() {
 
 long long callCount() {
     nativeInit(kPlayerPedId);
-    const uint64_t ped = nativeCall()[0];
+    const uint64_t* pedRet = nativeCall();
+    const uint64_t ped0 = pedRet[0], ped1 = pedRet[1];
+    if (!ped0) return 0;
     nativeInit(kInventoryOfPed);
-    nativePush64(ped);
+    nativePush64(ped0);
+    nativePush64(ped1);
     const uint64_t inv = static_cast<uint32_t>(nativeCall()[0]);
+    if (inv == 0 || inv == 0xFFFFFFFFu) return 0;
     nativeInit(kItemCount);
     nativePush64(inv);
     nativePush64(kCashItem);

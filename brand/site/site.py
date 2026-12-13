@@ -26,7 +26,7 @@ org, site = 'https://github.com/acuteflower/', 'https://acuteflower.github.io/lu
 home = code = org + 'luz'
 luzlink_repo = org + 'luzlink'
 releases = home + '/releases'
-VERSION = '1.0.0-rc.1'
+VERSION = '1.0.0-rc.2'
 
 
 def put(path, text):
@@ -230,7 +230,7 @@ SAFETY = {
 
 MODDERS = {
     'en': [('Show up in Luz', 'Put a `<Plugin>.luz.json` beside your plugin: name, author, version, keys and settings. Luz lists '
-                              'it, marks key clashes and edits its settings. [Example](examples/NightCruise.luz.json) · '
+                              'it, marks key clashes and edits its settings. [Example](https://github.com/acuteflower/luz/blob/main/examples/NightCruise.luz.json) · '
                               f'[schema]({code}/blob/main/luz/manifests/luz.schema.json)'),
            ('Write a plugin', f'An `.asi` in `mods\\Luz` with the C++ SDK: Script Hook V\'s shape, GTA VI\'s natives. '
                               f'[Plugin guide]({code}/blob/main/docs/plugins.md) · [SDK headers]({code}/tree/main/sdk/inc)'),
@@ -238,7 +238,7 @@ MODDERS = {
                                     f'scripted in-game tests. [Dev mode]({code}/blob/main/docs/dev-mode.md)')],
     'de': [('In Luz auftauchen', 'Leg eine `<Plugin>.luz.json` neben dein Plugin: Name, Autor, Version, Tasten und Einstellungen. '
                                  'Luz listet es, markiert Tastenkonflikte und bearbeitet seine Einstellungen. '
-                                 f'[Beispiel](examples/NightCruise.luz.json) · [Schema]({code}/blob/main/luz/manifests/luz.schema.json)'),
+                                 f'[Beispiel](https://github.com/acuteflower/luz/blob/main/examples/NightCruise.luz.json) · [Schema]({code}/blob/main/luz/manifests/luz.schema.json)'),
            ('Ein Plugin schreiben', 'Eine `.asi` in `mods\\Luz` mit dem C++-SDK: aufgebaut wie Script Hook V, mit den Natives von '
                                     f'GTA VI. [Plugin-Anleitung]({code}/blob/main/docs/plugins.md) · [SDK-Header]({code}/tree/main/sdk/inc)'),
            ('Natives erforschen', 'Der Dev-Modus bringt eine Konsole (jedes Native aufrufen), einen Aufruf-Tracer, '
@@ -543,4 +543,5 @@ if __name__ == '__main__':
             put(repo / 'docs' / files[r][de], page(r, 'de' if de else 'en'))
     put(repo / 'README.md', readme('en'))
     put(repo / 'README.de.md', readme('de'))
+    import publish
     print('written', repo)

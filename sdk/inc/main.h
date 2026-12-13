@@ -137,6 +137,21 @@ LH_API BOOL applyVehicleModItems(Vehicle veh, uint32_t baseItem, const uint32_t*
 // Writes up to CAP valid handles into OUT and returns the total count, or -1 if unavailable. Script fiber only.
 LH_API int getNearbyEntities(Ped center, BOOL vehicles, Entity* out, int cap);
 
+// ---- Runtime world state helpers (S3.9 IPL Swiss-Table & Interior EntitySets) ----
+// One IPL entry read from GTA VI 1.0.2.1's internal IPL Swiss-Table (image + 0x9DF7928 / 0x9DF7930).
+typedef struct LhIplEntry {
+    uint64_t hash;   // 64-bit IPL hash (STREAMING::REQUEST_IPL_HASH / REMOVE_IPL / IS_IPL_ACTIVE_HASH)
+    uint8_t active;  // 1 when state != 3 (requested/active), 0 when explicitly removed (state == 3)
+} LhIplEntry;
+// Reads all occupied IPL override entries from the engine IPL Swiss-Table on build 1794606036 (SEH-protected).
+// Writes up to CAP entries into OUT and returns the total occupied count, or -1 on unknown build / unreadable table.
+// Script fiber only.
+LH_API int getActiveIpls(LhIplEntry* out, int cap);
+// Reads all active 32-bit EntitySet hashes of INTERIORID from the CInteriorProxy pool on build 1794606036
+// (SEH-protected). Writes up to CAP hashes into OUTSETS and returns the total active count, or -1 if unavailable.
+// Script fiber only.
+LH_API int getInteriorEntitySets(int interiorId, uint32_t* outSets, int cap);
+
 // ---- Story ----------------------------------------------------------------
 // Runs the story cheat "playercash" (+$250,000; the carried cash stops at its cap). From a script fiber. FALSE when
 // it did not run (unknown game build, no cheat object yet); LuzHook.log says why.

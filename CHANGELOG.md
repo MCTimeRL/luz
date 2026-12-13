@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.0-rc.2 · LuzLink integration (2026-12-13)
+
+- Added getActiveIpls and getInteriorEntitySets to the LuzHook SDK.
+- Updated outfit, cash and overlay handling. The updater now consumes a separate LuzLink component archive.
+- Added bilingual co-op setup pages and direct SDK downloads.
+
 ## 1.0.0-rc.1 · Luz Installer & In-Game Updates (2026-12-13)
 
 - **Luz Installer & Updater (`LuzInstaller.exe`, `installer/`):** Native C++20 Direct2D/Win32 app in the Luz neon-glass look (DE & EN, zero runtime dependencies, self-installing to `%LOCALAPPDATA%\Luz\` with Start Menu shortcut, Apps & Features uninstall entry, `luz://` URI handler, and self-update).

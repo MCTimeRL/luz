@@ -7,8 +7,8 @@
 #   LuzHook-v<version>-sdk.zip         for plugin authors: LuzHook.dll, SDK\, schema, example manifest, plugin guide
 #   Luz.asi, LuzMenu.asi               single plugin binaries
 #   SHA256SUMS.txt
-#   powershell -ExecutionPolicy Bypass -File tools\package.ps1 [-Version 1.0.0-rc.1]
-param([string]$Version = '1.0.0-rc.1')
+#   powershell -ExecutionPolicy Bypass -File tools\package.ps1 [-Version 1.0.0-rc.2]
+param([string]$Version = '1.0.0-rc.2')
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent $PSScriptRoot
 $cmake = (Get-Command cmake -ErrorAction SilentlyContinue).Source
@@ -16,7 +16,9 @@ if (-not $cmake) {
     $cmake = 'C:\Program Files\Microsoft Visual Studio\2022\Community\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe'
 }
 $dist = Join-Path $repo 'dist'
-if (Test-Path $dist) { Remove-Item -Recurse -Force $dist }
+if (Test-Path $dist) {
+    Move-Item -LiteralPath $dist -Destination (Join-Path $repo ('build\dist-backup-' + [guid]::NewGuid()))
+}
 $stage = Join-Path $dist 'stage'
 & $cmake --install (Join-Path $repo 'build') --prefix $stage --config Release | Out-Null
 if ($LASTEXITCODE) { throw 'cmake --install failed: build Release first.' }

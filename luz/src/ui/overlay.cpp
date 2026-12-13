@@ -13,13 +13,29 @@ using Microsoft::WRL::ComPtr;
 namespace luz::ui {
 namespace {
 
-Painter* g_painter;
+std::atomic<Painter*> g_painter{nullptr};
 float g_x0;
-HANDLE g_wake;
+SRWLOCK g_wakeLock = SRWLOCK_INIT;
+HANDLE g_wake = nullptr;
 HMODULE g_self;
-bool g_started;
-std::atomic<bool> g_quit;
+std::atomic<bool> g_started{false};
+std::atomic<bool> g_quit{false};
 const wchar_t* kClass = L"LuzOverlay";
+
+void closeWakeHandle() {
+    AcquireSRWLockExclusive(&g_wakeLock);
+    HANDLE w = g_wake;
+    g_wake = nullptr;
+    ReleaseSRWLockExclusive(&g_wakeLock);
+    if (w) CloseHandle(w);
+}
+
+HANDLE currentWakeHandle() {
+    AcquireSRWLockShared(&g_wakeLock);
+    HANDLE w = g_wake;
+    ReleaseSRWLockShared(&g_wakeLock);
+    return w;
+}
 
 struct Device {
     ComPtr<ID3D11Device> d3d;
@@ -144,7 +160,17 @@ DWORD WINAPI run(void*) {
     HWND hwnd = CreateWindowExW(WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW |
                                     WS_EX_TOPMOST | WS_EX_NOREDIRECTIONBITMAP,
                                 kClass, L"Luz", WS_POPUP, 0, 0, 1, 1, nullptr, nullptr, inst, nullptr);
-    if (!hwnd) FreeLibraryAndExitThread(g_self, 1);
+    if (!hwnd) {
+        if (Painter* p = g_painter.exchange(nullptr, std::memory_order_acq_rel)) {
+            p->onStop();
+        }
+        UnregisterClassW(kClass, inst);
+        closeWakeHandle();
+        g_d2d.Reset();
+        g_dw.Reset();
+        g_started.store(false, std::memory_order_release);
+        FreeLibraryAndExitThread(g_self, 1);
+    }
     SetLayeredWindowAttributes(hwnd, 0, 255, LWA_ALPHA);
 
     const HRESULT com = RoInitialize(RO_INIT_MULTITHREADED);
@@ -156,24 +182,27 @@ DWORD WINAPI run(void*) {
     QueryPerformanceFrequency(&freq);
     QueryPerformanceCounter(&t0);
 
-    while (!g_quit) {
+    while (!g_quit.load(std::memory_order_acquire)) {
         MSG msg;
         while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
             TranslateMessage(&msg);
             DispatchMessageW(&msg);
         }
+        Painter* const painter = g_painter.load(std::memory_order_acquire);
+        if (!painter || g_quit.load(std::memory_order_acquire)) break;
         ULONGLONG tick = GetTickCount64();
         if (game && !IsWindow(game)) {
             game = nullptr;
-            if (!findGame(hwnd)) g_painter->onGameClosed();  // its last window is gone: the game is closing
+            if (!findGame(hwnd)) painter->onGameClosed();  // its last window is gone: the game is closing
         }
         if (!game || tick - lastFind > 2000) {
             game = findGame(hwnd);
             lastFind = tick;
         }
         QueryPerformanceCounter(&now);
-        g_painter->tick(static_cast<double>(now.QuadPart - t0.QuadPart) / freq.QuadPart);
-        bool show = g_painter->active() && game && !IsIconic(game) && GetForegroundWindow() == game;
+        painter->tick(static_cast<double>(now.QuadPart - t0.QuadPart) / freq.QuadPart);
+        bool show = !g_quit.load(std::memory_order_acquire) && painter->active() && game && !IsIconic(game) &&
+                    GetForegroundWindow() == game;
         RECT client{};
         POINT origin{};
         if (show) {
@@ -186,7 +215,9 @@ DWORD WINAPI run(void*) {
                 ShowWindow(hwnd, SW_HIDE);
                 shown = false;
             }
-            WaitForSingleObject(g_wake, 100);
+            if (g_quit.load(std::memory_order_acquire)) break;
+            if (HANDLE wakeH = currentWakeHandle()) WaitForSingleObject(wakeH, 100);
+            else Sleep(25);
             continue;
         }
 
@@ -196,13 +227,15 @@ DWORD WINAPI run(void*) {
         if (!haveDevice) {
             haveDevice = create(dev, hwnd, w, h);
             if (!haveDevice) {
-                WaitForSingleObject(g_wake, 1000);
+                if (g_quit.load(std::memory_order_acquire)) break;
+                if (HANDLE wakeH = currentWakeHandle()) WaitForSingleObject(wakeH, 1000);
+                else Sleep(100);
                 continue;
             }
         } else if (dev.w != w || dev.h != h) {
             if (!resize(dev, w, h)) haveDevice = false;
         }
-        if (!haveDevice) continue;
+        if (!haveDevice || g_quit.load(std::memory_order_acquire)) continue;
         SetWindowPos(hwnd, HWND_TOPMOST, origin.x + static_cast<int>(ox), origin.y, static_cast<int>(w),
                      static_cast<int>(h), SWP_NOACTIVATE | (shown ? 0 : SWP_SHOWWINDOW));
         shown = true;
@@ -214,28 +247,30 @@ DWORD WINAPI run(void*) {
         dev.dc->BeginDraw();
         dev.dc->Clear(D2D1::ColorF(0, 0, 0, 0));
         dev.dc->SetTransform(D2D1::Matrix3x2F::Translation(-static_cast<float>(ox), 0));
-        g_painter->paint(g, static_cast<float>(gw), static_cast<float>(gh), t);
+        painter->paint(g, static_cast<float>(gw), static_cast<float>(gh), t);
         dev.dc->SetTransform(D2D1::Matrix3x2F::Identity());
         HRESULT hr = dev.dc->EndDraw();
         g.glass.x -= ox;
         if (SUCCEEDED(com)) updateGlass(hwnd, g.glass);
         if (SUCCEEDED(hr)) hr = dev.swap->Present(1, 0);
         if (hr == D2DERR_RECREATE_TARGET || hr == DXGI_ERROR_DEVICE_REMOVED || hr == DXGI_ERROR_DEVICE_RESET) {
-            g_painter->onDeviceLost();
+            painter->onDeviceLost();
             dev = Device{};
             haveDevice = false;
         }
     }
-    g_painter->onStop();
-    g_painter->onDeviceLost();
+    if (Painter* p = g_painter.exchange(nullptr, std::memory_order_acq_rel)) {
+        p->onStop();
+        p->onDeviceLost();
+    }
     dev = Device{};
     closeGlass();
     DestroyWindow(hwnd);
     UnregisterClassW(kClass, inst);
-    CloseHandle(g_wake);
-    g_wake = nullptr;
+    closeWakeHandle();
     g_d2d.Reset();
     g_dw.Reset();
+    g_started.store(false, std::memory_order_release);
     if (SUCCEEDED(com)) RoUninitialize();
     FreeLibraryAndExitThread(g_self, 0);
 }
@@ -243,36 +278,55 @@ DWORD WINAPI run(void*) {
 }  // namespace
 
 bool start(Painter* painter, float x0) {
-    if (g_started) return true;
+    bool expected = false;
+    if (!g_started.compare_exchange_strong(expected, true, std::memory_order_acq_rel)) return true;
     D2D1_FACTORY_OPTIONS opts{};
     if (FAILED(D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, __uuidof(ID2D1Factory1), &opts,
                                  reinterpret_cast<void**>(g_d2d.ReleaseAndGetAddressOf()))) ||
         FAILED(DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED, __uuidof(IDWriteFactory1),
-                                   reinterpret_cast<IUnknown**>(g_dw.ReleaseAndGetAddressOf()))))
+                                   reinterpret_cast<IUnknown**>(g_dw.ReleaseAndGetAddressOf())))) {
+        g_d2d.Reset();
+        g_dw.Reset();
+        g_started.store(false, std::memory_order_release);
         return false;
-    if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, reinterpret_cast<LPCWSTR>(&run), &g_self))
+    }
+    if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, reinterpret_cast<LPCWSTR>(&run), &g_self)) {
+        g_d2d.Reset();
+        g_dw.Reset();
+        g_started.store(false, std::memory_order_release);
         return false;
-    g_painter = painter;
+    }
+    g_painter.store(painter, std::memory_order_release);
     g_x0 = x0;
-    g_quit = false;
-    g_wake = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+    g_quit.store(false, std::memory_order_release);
+    {
+        AcquireSRWLockExclusive(&g_wakeLock);
+        g_wake = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+        ReleaseSRWLockExclusive(&g_wakeLock);
+    }
     HANDLE thread = CreateThread(nullptr, 0, run, nullptr, 0, nullptr);
     if (!thread) {
+        g_painter.store(nullptr, std::memory_order_release);
+        closeWakeHandle();
+        g_d2d.Reset();
+        g_dw.Reset();
+        g_started.store(false, std::memory_order_release);
         FreeLibrary(g_self);
         return false;
     }
     CloseHandle(thread);
-    g_started = true;
     return true;
 }
 
 void requestStop() {
-    g_quit = true;
-    if (HANDLE w = g_wake) SetEvent(w);
+    g_quit.store(true, std::memory_order_release);
+    wake();
 }
 
 void wake() {
-    if (HANDLE w = g_wake) SetEvent(w);
+    AcquireSRWLockShared(&g_wakeLock);
+    if (g_wake) SetEvent(g_wake);
+    ReleaseSRWLockShared(&g_wakeLock);
 }
 
 }  // namespace luz::ui

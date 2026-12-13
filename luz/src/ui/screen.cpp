@@ -18,7 +18,7 @@ using Microsoft::WRL::ComPtr;
 namespace luz::ui {
 namespace {
 
-constexpr const wchar_t* kLuzVersion = L"1.0.0-rc.1";
+constexpr const wchar_t* kLuzVersion = L"1.0.0-rc.2";
 
 // How long after the last change Luz has the plugins reloaded, so a run of changes is one reload.
 constexpr double kReloadDelay = 0.9;

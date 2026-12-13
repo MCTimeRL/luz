@@ -1,6 +1,6 @@
 """Builds docs/catalog.json from packaged dist/ artifacts of acuteflower/luz and acuteflower/luzlink.
 
-    python tools\\build_catalog.py --luz-version 1.0.0-rc.1 --luzlink-version 0.12.0-rc.1
+    python tools\\build_catalog.py --luz-version 1.0.0-rc.2 --luzlink-version 0.14.0
 """
 import argparse
 import datetime
@@ -18,8 +18,8 @@ def file_meta(path: Path):
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument('--luz-version', default='1.0.0-rc.1')
-    p.add_argument('--luzlink-version', default='0.12.0-rc.1')
+    p.add_argument('--luz-version', default='1.0.0-rc.2')
+    p.add_argument('--luzlink-version', default='0.14.0')
     p.add_argument('--luz-dist', default=None)
     p.add_argument('--luzlink-dist', default=None)
     p.add_argument('--out', default=None)
@@ -35,13 +35,13 @@ def main():
     ltag = 'v' + lv
     ktag = 'v' + kv
     lpre = '-' in lv
-    kpre = '-' in kv
+    kpre = kv == '0.14.0' or '-' in kv
 
     inst_sha, inst_sz = file_meta(luz_dist / f'LuzInstaller-v{lv}-win64.exe')
     hook_sha, hook_sz = file_meta(luz_dist / f'LuzHook-v{lv}-win64.zip')
     luz_sha, luz_sz = file_meta(luz_dist / f'Luz-v{lv}-win64.zip')
     menu_sha, menu_sz = file_meta(luz_dist / f'LuzMenu-v{lv}-win64.zip')
-    link_sha, link_sz = file_meta(link_dist / f'LuzLink-v{kv}-win64.zip')
+    link_sha, link_sz = file_meta(link_dist / f'LuzLink-v{kv}-component-win64.zip')
 
     lbase = f'https://github.com/acuteflower/luz/releases/download/{ltag}'
     lrel = f'https://github.com/acuteflower/luz/releases/tag/{ltag}'
@@ -163,12 +163,12 @@ def main():
                 'releases': [{
                     'version': kv,
                     'prerelease': kpre,
-                    'downloadUrl': f'{kbase}/LuzLink-v{kv}-win64.zip',
+                    'downloadUrl': f'{kbase}/LuzLink-v{kv}-component-win64.zip',
                     'sha256': link_sha,
                     'size': link_sz,
                     'releaseUrl': krel,
-                    'changelogEn': 'Encrypted Protocol 5 co-op channel (ECDH P-256 + AES-256-GCM), F4 Luz card, roles & lead swap, body lifecycle, shared entities, gestures, vitals, appearance sync, diagnostics & ghost mode.',
-                    'changelogDe': 'Verschlüsselter Protokoll-5-Koop-Kanal (ECDH P-256 + AES-256-GCM), F4-Luz-Karte, Rollen & Figurentausch, eigener Körper, geteilte Entities, Gesten, Vitalwerte, Aussehen-Sync, Diagnose & Geist-Modus.',
+                    'changelogEn': 'Invite codes, shared rides, chat, pings and experimental story sync. Update both PCs.',
+                    'changelogDe': 'Einladungscodes, gemeinsame Fahrten, Chat, Pings und experimenteller Story-Abgleich. Beide PCs aktualisieren.',
                     'depends': [{'id': 'luzhook', 'minVersion': lv}],
                 }],
             },

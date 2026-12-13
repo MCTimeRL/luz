@@ -10,7 +10,7 @@
 
 namespace luz::inst {
 
-inline constexpr const char* kInstallerVersion = "1.0.0-rc.1";
+inline constexpr const char* kInstallerVersion = "1.0.0-rc.2";
 
 std::wstring selfInstallDir();
 std::wstring selfInstalledExePath();
