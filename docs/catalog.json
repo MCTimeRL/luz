@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "generatedAt": "2026-12-13T01:17:28Z",
+  "generatedAt": "2026-12-13T15:33:37Z",
   "components": [
     {
       "id": "installer",
@@ -16,12 +16,12 @@
       "restartRequired": false,
       "releases": [
         {
-          "version": "1.0.0-rc.1",
+          "version": "1.0.0-rc.2",
           "prerelease": true,
-          "downloadUrl": "https://github.com/acuteflower/luz/releases/download/v1.0.0-rc.1/LuzInstaller-v1.0.0-rc.1-win64.exe",
-          "sha256": "5526522462f4fe3d5a40d29a9f31bbe526b8bd93168b64224da6b6d3ff459b53",
+          "downloadUrl": "https://github.com/acuteflower/luz/releases/download/v1.0.0-rc.2/LuzInstaller-v1.0.0-rc.2-win64.exe",
+          "sha256": "9754cfab59c40ac7d1b5aba33eccbd990bee42470315c963feeb086e88418417",
           "size": 607744,
-          "releaseUrl": "https://github.com/acuteflower/luz/releases/tag/v1.0.0-rc.1",
+          "releaseUrl": "https://github.com/acuteflower/luz/releases/tag/v1.0.0-rc.2",
           "changelogEn": "Initial native C++20 Direct2D Luz Installer with VODKA auto-detection, strict dependency resolution, SHA-256 verification, in-game hot-reload and automatic game restart for LuzHook updates.",
           "changelogDe": "Erster nativer C++20 Direct2D Luz Installer mit VODKA-Auto-Erkennung, strikter Abhängigkeitsauflösung, SHA-256-Prüfung, In-Game-Hot-Reload und automatischem Spiel-Neustart bei LuzHook-Updates.",
           "depends": []
@@ -42,12 +42,12 @@
       "restartRequired": true,
       "releases": [
         {
-          "version": "1.0.0-rc.1",
+          "version": "1.0.0-rc.2",
           "prerelease": true,
-          "downloadUrl": "https://github.com/acuteflower/luz/releases/download/v1.0.0-rc.1/LuzHook-v1.0.0-rc.1-win64.zip",
-          "sha256": "ac709fa556463c30bbf4ab23670170fed1d64c2ebb38d488706cc3b5b41273cb",
-          "size": 705630,
-          "releaseUrl": "https://github.com/acuteflower/luz/releases/tag/v1.0.0-rc.1",
+          "downloadUrl": "https://github.com/acuteflower/luz/releases/download/v1.0.0-rc.2/LuzHook-v1.0.0-rc.2-win64.zip",
+          "sha256": "e77edfd8189d02dc0b301cd2d8a3fe241be1b770b98fd7be8d1e3517954563b1",
+          "size": 718582,
+          "releaseUrl": "https://github.com/acuteflower/luz/releases/tag/v1.0.0-rc.2",
           "changelogEn": "6,829 named natives, entityTrack cleanup, mouse dev console, exact story cash, outfit kit SDK bridge for LuzLink, and live installer hot-reload / clean-exit IPC bridge.",
           "changelogDe": "6.829 benannte Natives, entityTrack-Aufräumen, Maus-Konsole, exaktes Bargeld, Outfit-Kit-Bridge für LuzLink sowie Live-Hot-Reload- und Clean-Exit-IPC-Brücke für den Luz Installer.",
           "depends": []
@@ -68,18 +68,18 @@
       "restartRequired": false,
       "releases": [
         {
-          "version": "1.0.0-rc.1",
+          "version": "1.0.0-rc.2",
           "prerelease": true,
-          "downloadUrl": "https://github.com/acuteflower/luz/releases/download/v1.0.0-rc.1/Luz-v1.0.0-rc.1-win64.zip",
-          "sha256": "134df1b578a78fed0b2ab0066c7ff5cf7179bc6bf60700849759d1239170970c",
-          "size": 1005336,
-          "releaseUrl": "https://github.com/acuteflower/luz/releases/tag/v1.0.0-rc.1",
+          "downloadUrl": "https://github.com/acuteflower/luz/releases/download/v1.0.0-rc.2/Luz-v1.0.0-rc.2-win64.zip",
+          "sha256": "3df677482ed63bf364a44de78fc90ee7186c249a577e99cdeb001a0c75445e9a",
+          "size": 1016326,
+          "releaseUrl": "https://github.com/acuteflower/luz/releases/tag/v1.0.0-rc.2",
           "changelogEn": "Glass mod manager with profiles, safe start, notification history, and new async update check with toast, mod badges, Updates tab, and 1-click Luz Installer launch.",
           "changelogDe": "Glass-Mod-Manager mit Profilen, Sicherem Start, Meldungsverlauf sowie neuer asynchroner Update-Prüfung mit Toast, Mod-Badges, Updates-Reiter und 1-Klick-Start des Luz Installers.",
           "depends": [
             {
               "id": "luzhook",
-              "minVersion": "1.0.0-rc.1"
+              "minVersion": "1.0.0-rc.2"
             }
           ]
         }
@@ -99,18 +99,18 @@
       "restartRequired": false,
       "releases": [
         {
-          "version": "1.0.0-rc.1",
+          "version": "1.0.0-rc.2",
           "prerelease": true,
-          "downloadUrl": "https://github.com/acuteflower/luz/releases/download/v1.0.0-rc.1/LuzMenu-v1.0.0-rc.1-win64.zip",
-          "sha256": "5f57eab5848dfa0e54bad7c6a82a6ec101fa45c3d8ec2476083518a0796e716c",
-          "size": 344585,
-          "releaseUrl": "https://github.com/acuteflower/luz/releases/tag/v1.0.0-rc.1",
+          "downloadUrl": "https://github.com/acuteflower/luz/releases/download/v1.0.0-rc.2/LuzMenu-v1.0.0-rc.2-win64.zip",
+          "sha256": "93ca86f1dba54f7105a08f24f1820121cc41484f6f09e3c9b4c94727f15e8142",
+          "size": 354696,
+          "releaseUrl": "https://github.com/acuteflower/luz/releases/tag/v1.0.0-rc.2",
           "changelogEn": "Player controls, Vehicle tab (spawning, looks, performance parts, cruise control, nitro), exact cash to the dollar, and 6 opt-in HUD widgets.",
           "changelogDe": "Spieler-Steuerung, Fahrzeug-Tab (Spawning, Optik, Tuning, Tempomat, Nitro), Bargeld auf den Dollar genau und 6 zuschaltbare HUD-Anzeigen.",
           "depends": [
             {
               "id": "luzhook",
-              "minVersion": "1.0.0-rc.1"
+              "minVersion": "1.0.0-rc.2"
             }
           ]
         }
@@ -130,18 +130,18 @@
       "restartRequired": false,
       "releases": [
         {
-          "version": "0.12.0-rc.1",
+          "version": "0.14.0",
           "prerelease": true,
-          "downloadUrl": "https://github.com/acuteflower/luzlink/releases/download/v0.12.0-rc.1/LuzLink-v0.12.0-rc.1-win64.zip",
-          "sha256": "99cdb619921dba6ba5d3f7ed038d2647e9822783d2a3732d9b932d8545d1d662",
-          "size": 816161,
-          "releaseUrl": "https://github.com/acuteflower/luzlink/releases/tag/v0.12.0-rc.1",
-          "changelogEn": "Encrypted Protocol 5 co-op channel (ECDH P-256 + AES-256-GCM), F4 Luz card, roles & lead swap, body lifecycle, shared entities, gestures, vitals, appearance sync, diagnostics & ghost mode.",
-          "changelogDe": "Verschlüsselter Protokoll-5-Koop-Kanal (ECDH P-256 + AES-256-GCM), F4-Luz-Karte, Rollen & Figurentausch, eigener Körper, geteilte Entities, Gesten, Vitalwerte, Aussehen-Sync, Diagnose & Geist-Modus.",
+          "downloadUrl": "https://github.com/acuteflower/luzlink/releases/download/v0.14.0/LuzLink-v0.14.0-component-win64.zip",
+          "sha256": "8055c5544108090e4dbc7eab7265fafa21ebac47d0cbbeb5d3f1fb9e4504f4b2",
+          "size": 1703734,
+          "releaseUrl": "https://github.com/acuteflower/luzlink/releases/tag/v0.14.0",
+          "changelogEn": "Invite codes, shared rides, chat, pings and experimental story sync. Update both PCs.",
+          "changelogDe": "Einladungscodes, gemeinsame Fahrten, Chat, Pings und experimenteller Story-Abgleich. Beide PCs aktualisieren.",
           "depends": [
             {
               "id": "luzhook",
-              "minVersion": "1.0.0-rc.1"
+              "minVersion": "1.0.0-rc.2"
             }
           ]
         }
