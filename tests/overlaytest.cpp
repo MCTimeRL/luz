@@ -51,6 +51,12 @@ int wmain(int argc, wchar_t** argv) {
     drawImage(createTexture("no-such-file.png"), 0, 0, 1, 1, 1.f);  // -1: draws nothing
     drawText("drawText left", 0.03f, 0.05f, 0.04f, 0xFFFFFFFF, 0);
     drawText("centre", 0.25f, 0.12f, 0.04f, 0x2EE6D6FF, 1);
+    {  // the console's monospaced text, a selection over columns 2..19 of it
+        const float a = overlayMonoAdvance(0.03f, w, h);
+        drawRect(0.03f + 2 * a, 0.2f, 17 * a, 0.035f, 0x6C5CE0B4);
+        overlayText("> GET_ENTITY_COORDS me", 0.03f, 0.2f, 0.03f, 0xFFF6FAFF, 0, true);
+        overlayText("0123456789|0123456789|", 0.03f, 0.24f, 0.03f, 0xD2CFE8FF, 0, true);
+    }
     showNotification("This long notification wraps inside the card and keeps the following messages clear.");
     showNotification("Plugins reloaded: 1 unloaded, 1 loaded");
     showNotification("Native count done: see LuzTrace.log");

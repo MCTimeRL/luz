@@ -8,9 +8,15 @@ How to use them to find a feature: [workflow.md](workflow.md).
 ### Native console
 
 In dev mode, press **`** (the key left of 1) in game. Type a native's name and its arguments; the result shows
-below, and every call and result also goes to `LuzConsole.log`. That leaves a record you can use to
-name the 4,700 natives that are still unnamed. While the console is open, keys don't reach the game
+below, and every call and result also goes to `LuzConsole.log`. While the console is open, keys don't reach the game
 or plugins.
+
+Every native has a name now: the table (6,829 natives) is merged with the public lists of rage.tools, VISE and
+NotHGM (`data/natives-names-1794606036.json`, `tools/merge_names.py`, NOTICE.md). A native known under several names
+takes each of them, in the console, in `trace` and in `natives.h` (10,387 names in all); `natives.h` notes the
+others beside each wrapper. Most of the new names are other people's estimates, unchecked: the confidence label says
+on what each rests (`rage.tools estimate low` is a guess, `verified-*` was checked in game). A wrong name only
+misleads; check what a native does before relying on it.
 
 ```
 SET_CLOCK_TIME 12 0 0
@@ -25,6 +31,11 @@ position), `x y z` for a vector, `$1 $2 ...` for earlier results, and `&0`…`&7
 are shown after the call (for natives that write through a pointer). Tab completes a name, and the
 native's parameter types and confidence show as you type. Also: `find TEXT`, `info NAME`,
 `call 0xID cells...` (any id, raw cells), `peek ADDR|$n [bytes]`, `# note`, `help`.
+The mouse works while the console is open, and the game doesn't get it: the wheel scrolls, a drag selects (in
+the lines or the input line), a double click a word, a triple click a line, Shift+click extends; Ctrl+C copies,
+Ctrl+A selects the input, again every line; a right click copies the selection, or pastes without one; a click
+on a suggestion takes it; the bar on the right scrolls by dragging. Shift+arrows select in the input, Ctrl+arrows
+jump by words.
 `overlayshot` saves the overlay's next frame (menus, notifications) as `LuzOverlay.png` in `mods\Luz\dev`, also
 while the game is not in front: a capture of the game window doesn't show the overlay.
 `spawn object|vehicle|ped KEY` creates one 3 m in front of you (`KEY` is a 64-bit model key, such as one from

@@ -93,6 +93,46 @@
       ]
     },
     {
+      "title": "Vehicle",
+      "items": [
+        { "type": "toggle", "label": "Indestructible", "setting": "vehicle.indestructible", "help": "No damage, no dents, tyres that don't burst, no fire in the tank." },
+        { "type": "toggle", "label": "Repairs itself", "setting": "vehicle.autoRepair", "help": "Any damage is gone again within half a second." },
+        { "type": "toggle", "label": "Always clean", "setting": "vehicle.alwaysClean", "help": "Dirt and mud never stay on it." },
+        { "type": "toggle", "label": "Seatbelt", "setting": "vehicle.seatbelt", "help": "You are never thrown off a bike or through the windscreen." },
+        {
+          "type": "slider", "label": "Engine power", "setting": "vehicle.power", "default": "1",
+          "min": 1, "max": 10, "step": 0.5, "format": "x%.1f", "help": "How hard it pulls; x1 is the game's."
+        },
+        {
+          "type": "slider", "label": "Top speed", "setting": "vehicle.topSpeed", "default": "100",
+          "min": 100, "max": 300, "step": 5, "format": "%.0f %%", "help": "How fast it can go at most; 100 % is the game's."
+        },
+        {
+          "type": "slider", "label": "Grip", "setting": "vehicle.grip", "default": "100",
+          "min": 50, "max": 300, "step": 5, "format": "%.0f %%", "help": "How much the tyres hold the road; 100 % is the game's."
+        },
+        {
+          "type": "slider", "label": "Gravity in the air", "setting": "vehicle.gravity", "default": "100",
+          "min": 0, "max": 100, "step": 5, "format": "%.0f %%", "help": "How hard jumps pull you back down; 100 % is the game's."
+        },
+        { "type": "toggle", "label": "Nitro (Shift)", "setting": "vehicle.nitro", "help": "Hold Shift while you drive for a push forward." },
+        {
+          "type": "choice", "label": "Lights", "setting": "vehicle.lights", "default": "0",
+          "options": [
+            { "value": "0", "label": "As in the game" },
+            { "value": "1", "label": "Always on" },
+            { "value": "2", "label": "Off" }
+          ]
+        },
+        { "type": "toggle", "label": "Locked", "setting": "vehicle.locked", "help": "Nobody else gets in." },
+        {
+          "type": "slider", "label": "Visibility", "setting": "vehicle.visibility", "default": "100",
+          "min": 0, "max": 100, "step": 5, "format": "%.0f %%", "help": "How much of the vehicle is seen; 100 % is the game's."
+        },
+        { "type": "toggle", "label": "Engine keeps running", "setting": "vehicle.keepEngine", "help": "When you get out, the engine stays on." }
+      ]
+    },
+    {
       "title": "Keys",
       "items": [
         { "type": "key", "label": "Open LuzMenu", "setting": "keys.open", "default": "F2", "help": "Opens and closes LuzMenu." }

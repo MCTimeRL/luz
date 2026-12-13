@@ -12,6 +12,7 @@
 
 #include "core/manifest.h"
 #include "menu/menu.h"
+#include "menu/catalog.h"
 
 using Microsoft::WRL::ComPtr;
 using luz::menu::Key;
@@ -214,6 +215,16 @@ int wmain(int argc, wchar_t** argv) {
     // Invincible, then the running speed typed, back to the game's and to it again.
     press(Key::Down, 3);
     press(Key::Select);
+    run(.5);
+    shot(L"-body.png");
+    shared.takeActions();
+    press(Key::Select);
+    run(.1);
+    auto extras=shared.takeActions();
+    check(extras.size()==1 && extras[0].act==m::Act::Control && extras[0].arg==m::Refill,L"body care");
+    press(Key::Back);
+    press(Key::Down);
+    press(Key::Select);
     run(0.2);
     check(shared.want[m::kGod] == 1 && iniVal("player.god") == "1", L"invincible: on, written");
     press(Key::Down, 2);
@@ -293,6 +304,192 @@ int wmain(int argc, wchar_t** argv) {
     for (int l = 0; l < m::kLiveCount; l++) allGame &= shared.pinned[l] == m::kUnpinned;
     check(allGame && iniVal("player.god") == "0" && iniVal("pin.wanted").empty(), L"reset: every value the game's, no pin");
     shot(L"-reset.png");
+    press(Key::TabNext);  // Vehicle: on foot first
+    run(0.6);
+    shot(L"-vehicle-foot.png");
+    snap.vehicle = true;
+    snap.vehicleId = 7;
+    snap.vehicleModel = m::vehicleOf(kVehicles.groups[0].models[0].key);
+    snap.body = 640;
+    snap.engine = 910;
+    snap.speed = 24.f;
+    snap.hasCashSet = snap.hasSpawn = true;
+    shared.setSnapshot(snap);
+    run(0.4);
+    shot(L"-vehicle.png");
+    press(Key::Down,6);
+    press(Key::Select);
+    run(.5);
+    shot(L"-service.png");
+    shared.takeActions();
+    press(Key::Select);
+    run(.1);
+    extras=shared.takeActions();
+    check(extras.size()==1 && extras[0].act==m::Act::Control && extras[0].arg==m::WashCar,L"vehicle service");
+    press(Key::Back);
+    press(Key::Down);  // Engine power (headers are skipped)
+    press(Key::Right);
+    press(Key::Right);
+    run(0.4);
+    check(shared.want[m::kVehPower] > 10 && !iniVal("vehicle.power").empty(), L"vehicle tab: engine power to vehicle.power");
+    shot(L"-vehicle-power.png");
+    for (int i = 0; i < 7; i++) press(Key::Up);  // Spawn a vehicle
+    press(Key::Select);
+    run(0.5);
+    press(Key::Down);  // Category
+    run(0.4);
+    shot(L"-vehicle-spawn.png");
+    std::vector<int> seen(m::vehicleCount());
+    bool sorted = true;
+    for (const auto& group : m::vehicleCatalog()) {
+        std::wstring previous;
+        for (int id : group.models) {
+            ++seen.at(id);
+            const auto name = m::vehicleName(id);
+            sorted = sorted && !name.empty() && previous <= name;
+            previous = name;
+        }
+    }
+    for (int count : seen) sorted = sorted && count == 1;
+    check(sorted, L"vehicle browser: every original model exactly once, alphabetical");
+    press(Key::Select);
+    run(0.4);
+    shot(L"-categories.png");
+    press(Key::Down);
+    press(Key::Back);
+    press(Key::Up);
+    press(Key::Select);  // entry off
+    press(Key::Down, 2);
+    run(0.4);
+    shot(L"-models.png");
+    press(Key::Down, 5);
+    run(0.4);
+    shot(L"-photo.png");
+    press(Key::Up, 5);
+    shared.takeActions();
+    press(Key::Select);
+    run(0.2);
+    auto spawned = shared.takeActions();
+    check(spawned.size() == 1 && spawned[0].act == m::Act::Spawn && !spawned[0].arg &&
+          spawned[0].value == m::vehicleCatalog()[0].models[0], L"first row spawns immediately without entry");
+    press(Key::Down, 7);
+    press(Key::Select);
+    run(0.4);
+    check(shared.takeActions().empty(), L"more only expands the list");
+    press(Key::Select);
+    run(0.2);
+    spawned = shared.takeActions();
+    check(spawned.size() == 1 && spawned[0].value == m::vehicleCatalog()[0].models[7], L"first additional model");
+    press(Key::Up, 9);
+    press(Key::Select);
+    press(Key::Down);
+    press(Key::Right);
+    press(Key::Down);
+    press(Key::Select);
+    run(0.3);
+    spawned = shared.takeActions();
+    check(spawned.size() == 1 && spawned[0].arg && spawned[0].value == m::vehicleCatalog()[1].models[0],
+          L"category change and direct entry");
+    press(Key::Back);
+    run(0.3);
+    press(Key::Up);  // Wrap from spawn to reset
+    press(Key::Select);
+    run(0.3);
+    check(shared.want[m::kVehPower] == 10 && iniVal("player.god") == "0", L"vehicle tab: reset only the vehicle's");
+    snap.inventoryAvailable = snap.inventoryReady = true;
+    snap.owned.set(0);
+    snap.owned.set(3);
+    shared.setSnapshot(snap);
+    press(Key::TabNext);
+    run(0.5);
+    check(shared.inventoryVisible, L"inventory requests a scan only while visible");
+    press(Key::Down);
+    press(Key::Select);
+    run(0.6);
+    check(iniVal(("inventory0.item" + std::to_string(m::catalogEntries()[0].key)).c_str()) == "1", L"inventory stores favorite");
+    shot(L"-inventory.png");
+    press(Key::Up);
+    press(Key::Select);
+    run(0.4);
+    shot(L"-views.png");
+    press(Key::Up);
+    press(Key::Back);
+    press(Key::Select);
+    press(Key::Down);
+    press(Key::Select);
+    run(0.4);
+    shot(L"-catalog.png");
+    snap.posKnown = true;
+    snap.x = 45; snap.y = -125; snap.z = 8;
+    snap.waypoint = {1480,220,4};
+    shared.setSnapshot(snap);
+    shared.takeActions();
+    press(Key::TabNext);
+    run(.5);
+    shot(L"-travel.png");
+    press(Key::Select);
+    press(Key::Down,2);
+    press(Key::Select);
+    run(.3);
+    auto trips = shared.takeActions();
+    check(trips.size()==1 && trips[0].act==m::Act::Waypoint && !iniVal("travel.spot1").empty(),L"map request and save location");
+    snap.x = 843;
+    shared.setSnapshot(snap);
+    run(.3);
+    press(Key::Select);
+    press(Key::Default);
+    run(.3);
+    trips = shared.takeActions();
+    check(trips.size()==1 && trips[0].act==m::Act::Travel && trips[0].destination.x==45 &&
+          trips[0].arg==1 && iniVal("travel.spot1").empty(),L"saved trip and clear");
+    press(Key::Down,5);
+    press(Key::Select);
+    run(.5);
+    shot(L"-places.png");
+    press(Key::Select);
+    run(.3);
+    trips = shared.takeActions();
+    check(trips.size()==1 && trips[0].act==m::Act::Travel && trips[0].destination.valid() && !trips[0].arg,L"mission location");
+    press(Key::Back);
+    press(Key::TabNext);
+    snap.session.minutes=1110;
+    shared.setSnapshot(snap);
+    run(.5);
+    shot(L"-world.png");
+    press(Key::Select);
+    run(.5);
+    shot(L"-presets.png");
+    press(Key::Down,2);
+    press(Key::Select);
+    run(.1);
+    extras=shared.takeActions();
+    check(extras.size()==1 && extras[0].arg==m::ScenePick && extras[0].value==6,L"midnight drive");
+    press(Key::Back);
+    press(Key::Down);
+    press(Key::Select);
+    run(.5);
+    shot(L"-weather.png");
+    press(Key::Left);
+    press(Key::Select);
+    run(.1);
+    extras=shared.takeActions();
+    check(extras.size()==1 && extras[0].arg==m::WeatherPick && extras[0].value==11,L"automatic weather");
+    press(Key::Back);
+    press(Key::Down,5);
+    press(Key::Left);
+    run(.1);
+    extras=shared.takeActions();
+    check(extras.size()==1 && extras[0].arg==m::Minute && extras[0].value==-1 &&
+          m::shiftClock(0,-1)==1439 && m::shiftClock(1439,1)==0,L"clock across midnight");
+    check(m::nextDayPart(0,-1)==1080 && m::nextDayPart(1080,1)==0 && m::nextDayPart(750,-1)==720,L"day part shortcuts");
+    press(Key::Down,3);
+    press(Key::Left);
+    press(Key::Down,3);
+    press(Key::Select);
+    run(.4);
+    extras=shared.takeActions();
+    check(extras.size()==2 && extras[0].arg==m::Traffic && extras[0].value==-1 && extras[1].arg==m::ResetWorld,L"traffic and reset");
+    shot(L"-density.png");
     press(Key::TabNext);  // HUD
     run(0.6);
     shot(L"-hud-tab.png");
@@ -391,7 +588,7 @@ int wmain(int argc, wchar_t** argv) {
     snap.inWorld = false;
     shared.setSnapshot(snap);
     press(Key::Open);
-    press(Key::TabPrev,2);
+    press(Key::TabPrev,5);
     run(0.6);
     shot(L"-waiting.png");
     wprintf(L"%s: pictures written\n", failed ? L"FAIL" : L"pass");

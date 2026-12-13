@@ -16,9 +16,11 @@ $repo = Split-Path -Parent $here
 if (Test-Path (Join-Path $zip 'LuzHook.dll')) {
     $hook = Join-Path $zip 'LuzHook.dll'
     $plugins = Join-Path $zip 'Luz'
+    $parkPhoto = Join-Path $plugins 'previews\park.jpg'
     $pluginFiles = Get-ChildItem $plugins -File | ForEach-Object FullName
 } elseif (Test-Path (Join-Path $repo 'build\Release\LuzHook.dll')) {
     $hook = Join-Path $repo 'build\Release\LuzHook.dll'
+    $parkPhoto = Join-Path $repo 'brand\shots\ingame-2-park-car.jpg'
     $pluginFiles = @('Luz.asi', 'LuzMenu.asi' | ForEach-Object { Join-Path $repo "build\luz\Release\$_" }) +
                    @('LuzHook.luz.json', 'LuzMenu.luz.json', 'worldsmith.luz.json' | ForEach-Object { Join-Path $repo "luz\manifests\$_" })
 } else {
@@ -69,6 +71,11 @@ foreach ($dir in $Mods) {
     }
     Copy-Item $hook $dir -Force
     foreach ($f in $pluginFiles) { Copy-Item $f $home_ -Force }
+    if (Test-Path -LiteralPath $parkPhoto) {
+        $previews = Join-Path $home_ 'previews'
+        New-Item -ItemType Directory -Force -Path $previews | Out-Null
+        Copy-Item -LiteralPath $parkPhoto -Destination (Join-Path $previews 'park.jpg') -Force
+    }
     Write-Output "LuzHook installed in $dir (plugins in $home_)"
     if ($moved) { Write-Output "  moved aside into $(Split-Path -Leaf $backup): $($moved -join ', ')" }
 }

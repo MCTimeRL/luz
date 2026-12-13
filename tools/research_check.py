@@ -38,7 +38,16 @@ def main():
     raw = json.loads(TABLE.read_text(encoding='utf-8'))['natives']
     items = raw.items() if isinstance(raw, dict) else raw
     ids = {int(v['id'], 16): name for name, v in items}
-    names = set(ids.values())
+    # Every name a native goes by: the table's, and the merged names and aliases (tools/merge_names.py).
+    known = {i: {n} for i, n in ids.items()}
+    names_file = ROOT / 'data' / 'natives-names-1794606036.json'
+    if names_file.exists():
+        for h, e in json.loads(names_file.read_text(encoding='utf-8'))['natives'].items():
+            s = known.setdefault(int(h, 16), set())
+            s.update([e['name']] if 'name' in e else [])
+            s.update(e.get('aliases', []))
+    owner = {n: i for i, s in known.items() for n in s}
+    names = set(owner)
 
     findings = []
     for n, text in lines(DIR / 'findings.jsonl'):
@@ -68,13 +77,14 @@ def main():
                 problems.append(f'{where}: native must be 0x + 16 upper-case hex digits, got {nat!r}')
             elif int(nat, 16) not in ids:
                 problems.append(f'{where}: native {nat} is not in {TABLE.name}')
-            elif f.get('current') != ids[int(nat, 16)]:
-                problems.append(f'{where}: current {f.get("current")!r}, the table has {ids[int(nat, 16)]!r}')
+            elif f.get('current') not in known.get(int(nat, 16), ()):
+                problems.append(f'{where}: current {f.get("current")!r} is none of its names '
+                                f'({", ".join(sorted(known.get(int(nat, 16), ())))})')
         if f.get('kind') in ('name', 'rename'):
             p = f.get('proposed')
             if not isinstance(p, str) or not NAME.match(p):
                 problems.append(f'{where}: proposed must be UPPER_SNAKE, got {p!r}')
-            elif p in names and (nat is None or ids.get(int(nat, 16)) != p):
+            elif p in names and (nat is None or owner[p] != int(nat, 16)):
                 problems.append(f'{where}: proposed name {p} is already another native\'s')
         if f.get('params') is not None:
             ps = f['params']

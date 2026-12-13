@@ -1,7 +1,11 @@
 // The in-game native console. ` (the key left of 1) opens it; type a native's
 // name and its arguments and the result shows. Every line and result also goes
 // to LuzConsole.log, so trying out unnamed natives leaves a record to name
-// them from. Keys don't reach the game or plugins while it is open.
+// them from. Keys and the mouse don't reach the game or plugins while it is open.
+//
+// The mouse: the wheel scrolls; a drag selects text (in the lines or the input), a double click a word, a triple
+// click a line; Ctrl+C copies, Ctrl+A selects everything; a right click copies the selection, or pastes without
+// one; a click on a suggestion takes it. The text is monospaced, so a column is a character.
 //
 // It runs as a LuzHook-owned script, so its native calls go through the same
 // path as a plugin's.
@@ -47,6 +51,21 @@ int g_repeatVk;
 ULONGLONG g_repeatAt;
 FILE* g_log;
 
+// A selection: in the lines (line, column) or in the input (columns). Columns count characters, not bytes.
+struct Selection {
+    bool on = false, input = false;
+    int aLine = 0, aCol = 0, bLine = 0, bCol = 0;  // where it began, where it ends now
+};
+Selection g_sel;
+bool g_dragging, g_dragBar;
+int g_clicks;
+ULONGLONG g_clickAt;
+POINT g_clickPx;
+bool g_leftWas, g_rightWas;
+float g_mx = -1, g_my = -1;  // the mouse, 0..1 of the game's window; -1 outside
+ULONGLONG g_copiedAt;
+size_t g_copiedChars;
+
 const char* typeName(char c) {
     switch (c) {
         case 'i': return "int";
@@ -80,8 +99,15 @@ void record(const std::string& s) {
 void print(const std::string& s, uint32_t rgba = kText) {
     record(s);  // the screen and LuzConsole.log say the same
     g_lines.push_back({s, rgba});
-    if (g_lines.size() > 400) g_lines.erase(g_lines.begin(), g_lines.begin() + 100);
-    g_scroll = 0;
+    if (g_lines.size() > 400) {
+        g_lines.erase(g_lines.begin(), g_lines.begin() + 100);
+        if (g_sel.on && !g_sel.input) {
+            g_sel.aLine -= 100;
+            g_sel.bLine -= 100;
+            if (g_sel.aLine < 0 || g_sel.bLine < 0) g_sel.on = false;
+        }
+    }
+    if (!g_dragging) g_scroll = 0;  // a new line shows, unless you are selecting
 }
 
 std::string upper(std::string s) {
@@ -215,9 +241,132 @@ void updateSuggestions() {
         }
 }
 
+// ---------------------------------------------------------------------------
+// Columns, the selection and the clipboard
+// ---------------------------------------------------------------------------
+// A column is one character: a UTF-8 lead byte and what follows it.
+int cols(const std::string& s) {
+    int n = 0;
+    for (unsigned char c : s) n += (c & 0xC0) != 0x80;
+    return n;
+}
+size_t byteAt(const std::string& s, int col) {
+    int c = 0;
+    for (size_t i = 0; i < s.size(); i++)
+        if ((static_cast<unsigned char>(s[i]) & 0xC0) != 0x80) {
+            if (c == col) return i;
+            c++;
+        }
+    return s.size();
+}
+int colAt(const std::string& s, size_t byte) { return cols(s.substr(0, std::min(byte, s.size()))); }
+
+bool wordChar(const std::string& s, int col) {
+    const size_t b = byteAt(s, col);
+    if (b >= s.size()) return false;
+    const unsigned char c = static_cast<unsigned char>(s[b]);
+    return c >= 0x80 || isalnum(c) || c == '_' || c == '.' || c == '-' || c == '$' || c == '&' || c == '#';
+}
+// The word around COL: [*from, *to).
+void wordAround(const std::string& s, int col, int* from, int* to) {
+    const int n = cols(s);
+    col = std::clamp(col, 0, n);
+    if (col == n && col > 0) col--;
+    int a = col, b = col;
+    if (wordChar(s, col)) {
+        while (a > 0 && wordChar(s, a - 1)) a--;
+        while (b < n && wordChar(s, b)) b++;
+    } else {
+        b = std::min(n, col + 1);
+    }
+    *from = a;
+    *to = b;
+}
+
+bool inputSel(int* c0, int* c1) {
+    if (!g_sel.on || !g_sel.input || g_sel.aCol == g_sel.bCol) return false;
+    *c0 = std::min(g_sel.aCol, g_sel.bCol);
+    *c1 = std::max(g_sel.aCol, g_sel.bCol);
+    return true;
+}
+
+// Ordered: (l0, c0) before (l1, c1).
+bool linesSel(int* l0, int* c0, int* l1, int* c1) {
+    if (!g_sel.on || g_sel.input) return false;
+    bool swap = g_sel.bLine < g_sel.aLine || (g_sel.bLine == g_sel.aLine && g_sel.bCol < g_sel.aCol);
+    *l0 = swap ? g_sel.bLine : g_sel.aLine;
+    *c0 = swap ? g_sel.bCol : g_sel.aCol;
+    *l1 = swap ? g_sel.aLine : g_sel.bLine;
+    *c1 = swap ? g_sel.aCol : g_sel.bCol;
+    return *l0 != *l1 || *c0 != *c1;
+}
+
+void updateSuggestions();
+
+// Deletes the input's selected text; false when nothing in the input is selected.
+bool cutInputSel() {
+    int c0, c1;
+    if (!inputSel(&c0, &c1)) return false;
+    const size_t b0 = byteAt(g_input, c0), b1 = byteAt(g_input, c1);
+    g_input.erase(b0, b1 - b0);
+    g_cursor = b0;
+    g_sel.on = false;
+    updateSuggestions();
+    return true;
+}
+
+std::string selectedText() {
+    int c0, c1, l0, l1;
+    if (inputSel(&c0, &c1)) return g_input.substr(byteAt(g_input, c0), byteAt(g_input, c1) - byteAt(g_input, c0));
+    if (!linesSel(&l0, &c0, &l1, &c1)) return "";
+    std::vector<std::string> texts;
+    texts.reserve(g_lines.size());
+    for (auto& l : g_lines) texts.push_back(l.text);
+    return consoleSelectionText(texts, l0, c0, l1, c1);
+}
+
+bool toClipboard(const std::string& utf8) {
+    int n = MultiByteToWideChar(CP_UTF8, 0, utf8.c_str(), static_cast<int>(utf8.size()), nullptr, 0);
+    if (n <= 0 || !OpenClipboard(nullptr)) return false;
+    bool ok = false;
+    EmptyClipboard();
+    if (HGLOBAL g = GlobalAlloc(GMEM_MOVEABLE, (static_cast<size_t>(n) + 1) * sizeof(wchar_t))) {
+        if (auto w = static_cast<wchar_t*>(GlobalLock(g))) {
+            MultiByteToWideChar(CP_UTF8, 0, utf8.c_str(), static_cast<int>(utf8.size()), w, n);
+            w[n] = 0;
+            GlobalUnlock(g);
+            ok = SetClipboardData(CF_UNICODETEXT, g) != nullptr;
+        }
+        if (!ok) GlobalFree(g);
+    }
+    CloseClipboard();
+    return ok;
+}
+
+bool copySelection() {
+    std::string s = selectedText();
+    if (s.empty() || !toClipboard(s)) return false;
+    g_copiedAt = GetTickCount64();
+    g_copiedChars = static_cast<size_t>(cols(s));
+    return true;
+}
+
+void selectAll() {
+    int c0, c1;
+    const int n = cols(g_input);
+    if (n && !(inputSel(&c0, &c1) && c0 == 0 && c1 == n)) {  // the input first; again: every line
+        g_sel = {true, true, 0, 0, 0, n};
+        g_cursor = g_input.size();
+    } else if (!g_lines.empty()) {
+        const int last = static_cast<int>(g_lines.size()) - 1;
+        g_sel = {true, false, 0, 0, last, cols(g_lines[last].text)};
+    }
+}
+
 void setInput(const std::string& s) {
     g_input = s;
     g_cursor = s.size();
+    if (g_sel.input) g_sel.on = false;
     updateSuggestions();
 }
 
@@ -230,6 +379,7 @@ void paste() {
             GlobalUnlock(h);
             std::string s(b, n > 0 ? n - 1 : 0);
             std::replace_if(s.begin(), s.end(), [](char c) { return c == '\r' || c == '\n' || c == '\t'; }, ' ');
+            cutInputSel();
             g_input.insert(g_cursor, s);
             g_cursor += s.size();
             updateSuggestions();
@@ -238,8 +388,39 @@ void paste() {
     CloseClipboard();
 }
 
+ULONGLONG g_caretAt;  // the caret shows steadily for a moment after a key
+
+// The caret to COL; with Shift the input's selection follows it.
+void moveCaret(int col, bool shift) {
+    const int from = colAt(g_input, g_cursor);
+    col = std::clamp(col, 0, cols(g_input));
+    if (shift) {
+        if (!(g_sel.on && g_sel.input)) g_sel = {true, true, 0, from, 0, from};
+        g_sel.bCol = col;
+    } else if (g_sel.input) {
+        g_sel.on = false;
+    }
+    g_cursor = byteAt(g_input, col);
+}
+
+int wordJump(int col, int dir) {
+    const int n = cols(g_input);
+    if (dir < 0) {
+        while (col > 0 && !wordChar(g_input, col - 1)) col--;
+        while (col > 0 && wordChar(g_input, col - 1)) col--;
+    } else {
+        while (col < n && wordChar(g_input, col)) col++;
+        while (col < n && !wordChar(g_input, col)) col++;
+    }
+    return col;
+}
+
+int maxScroll();
+
 void edit(int vk) {
-    bool ctrl = keyDownRaw(VK_CONTROL), alt = keyDownRaw(VK_MENU);
+    bool ctrl = keyDownRaw(VK_CONTROL), alt = keyDownRaw(VK_MENU), shift = keyDownRaw(VK_SHIFT);
+    g_caretAt = GetTickCount64();
+    const int col = colAt(g_input, g_cursor);
     switch (vk) {
         case VK_RETURN:
             if (!g_input.empty()) {
@@ -247,22 +428,39 @@ void edit(int vk) {
                 g_queue.push_back(g_input);
             }
             g_histPos = -1;
+            g_sel.on = false;
             setInput("");
             return;
-        case VK_ESCAPE: g_open = false; return;
+        case VK_ESCAPE:
+            if (g_sel.on) g_sel.on = false;  // a selection goes first, then the console
+            else g_open = false;
+            return;
         case VK_BACK:
-            if (g_cursor) g_input.erase(--g_cursor, 1);
+            if (!cutInputSel() && g_cursor) {
+                const size_t to = g_cursor, from = byteAt(g_input, ctrl ? wordJump(col, -1) : col - 1);
+                g_input.erase(from, to - from);
+                g_cursor = from;
+            }
             updateSuggestions();
             return;
         case VK_DELETE:
-            if (g_cursor < g_input.size()) g_input.erase(g_cursor, 1);
+            if (!cutInputSel() && g_cursor < g_input.size()) {
+                const size_t to = byteAt(g_input, ctrl ? wordJump(col, 1) : col + 1);
+                g_input.erase(g_cursor, to - g_cursor);
+            }
             updateSuggestions();
             return;
-        case VK_LEFT: if (g_cursor) g_cursor--; return;
-        case VK_RIGHT: if (g_cursor < g_input.size()) g_cursor++; return;
-        case VK_HOME: g_cursor = 0; return;
-        case VK_END: g_cursor = g_input.size(); return;
-        case VK_PRIOR: g_scroll = std::min<int>(g_scroll + 8, std::max<int>(0, static_cast<int>(g_lines.size()) - 1)); return;
+        case VK_LEFT: moveCaret(ctrl ? wordJump(col, -1) : col - 1, shift); return;
+        case VK_RIGHT: moveCaret(ctrl ? wordJump(col, 1) : col + 1, shift); return;
+        case VK_HOME:
+            if (ctrl) g_scroll = maxScroll();
+            else moveCaret(0, shift);
+            return;
+        case VK_END:
+            if (ctrl) g_scroll = 0;
+            else moveCaret(cols(g_input), shift);
+            return;
+        case VK_PRIOR: g_scroll = std::min(g_scroll + 8, maxScroll()); return;
         case VK_NEXT: g_scroll = std::max(0, g_scroll - 8); return;
         case VK_UP:
         case VK_DOWN: {
@@ -279,6 +477,13 @@ void edit(int vk) {
     }
     if (ctrl && !alt) {
         if (vk == 'V') paste();
+        else if (vk == 'C' || vk == VK_INSERT) copySelection();
+        else if (vk == 'X' && g_sel.input && copySelection()) cutInputSel();
+        else if (vk == 'A') selectAll();
+        return;
+    }
+    if (shift && vk == VK_INSERT) {
+        paste();
         return;
     }
     BYTE state[256] = {};
@@ -291,6 +496,7 @@ void edit(int vk) {
     char b[32];
     int m = WideCharToMultiByte(CP_UTF8, 0, w, n, b, sizeof(b), nullptr, nullptr);
     if (m <= 0 || static_cast<unsigned char>(b[0]) < 0x20) return;
+    cutInputSel();  // typing replaces the selection
     g_input.insert(g_cursor, b, m);
     g_cursor += m;
     updateSuggestions();
@@ -466,11 +672,11 @@ void spawn(const std::vector<std::string>& t) {
     if (!lookup("me", 'e', me)) return print("no player", kErr);
     Entity ped{me[0], me[1]};
     Vector3 p = lh::invoke<Vector3>(idOf("GET_ENTITY_COORDS"), ped, FALSE);
-    float h = lh::invoke<float>(idOf("GET_ENTITY_HEADING"), ped) * 3.14159265f / 180.0f;
-    p.x -= 3.0f * sinf(h), p.y += 3.0f * cosf(h);  // GTA headings: 0 faces +y, counter-clockwise
+    // Radians (LuzLink's T05, 2026-12-12: 3.03 and 1.41); 0 faces +y, counter-clockwise as in GTA V (unchecked).
+    float h = lh::invoke<float>(idOf("GET_ENTITY_HEADING"), ped);
+    p.x -= 3.0f * sinf(h), p.y += 3.0f * cosf(h);
     Entity e;
-    float deg = h * 180.0f / 3.14159265f;
-    BOOL ok = kind == "VEHICLE" ? spawnVehicle(key, p, deg, &e) : kind == "PED" ? spawnPed(key, p, deg, &e) : spawnObject(key, p, &e);
+    BOOL ok = kind == "VEHICLE" ? spawnVehicle(key, p, h, &e) : kind == "PED" ? spawnPed(key, p, h, &e) : spawnObject(key, p, &e);
     if (!ok) return print("the game refused it (LuzHook.log says why)", kErr);
     uint64_t cells[2] = {e.a, e.b};
     addResult("e", cells, 2);
@@ -681,7 +887,8 @@ void help() {
              "flow pass NODE [CODE]  give an active content node the result CODE (default 0) as a mission end does",
              "   (only while that mission has not been started; refused while a mission holds the runner)",
              "flow arm NODE... [code=N] | flow arm [clear]   pass each node on the first frame it can be passed",
-             "cash              run the story cheat playercash (+$250,000, as far as the carried cash has room)",
+             "cash [N]          N: set the carried cash to exactly $N; without N run the story cheat playercash",
+             "   (+$250,000, as far as the carried cash has room)",
              "flow ctl | stop | start | jump NODE... [flags=30] [restart=1] [timeout=18000]   flow controller:",
              "   status, StopFlow / StartFlow, the game's flow jump (its outcome shows when it ends, frames later)",
              "trace count [seconds] count calls to every native (default 10 s); trace: status; untrace: stop",
@@ -816,6 +1023,13 @@ void run(const std::string& line) {
     }
     if (cmd == "CASH") {
         savesBeforeRisk("before-cash");
+        if (t.size() > 1) {  // cash N: exactly N
+            uint64_t n = 0;
+            if (!parseInt(t[1], n)) return print("cash N: N is a whole number of dollars", kErr);
+            std::string e = consoleSetCash(static_cast<long long>(n));
+            if (e == "searching") return print("searching the game's memory for the cash entries: run it again in a few seconds", kDim);
+            return print(e.empty() ? "cash is $" + std::to_string(n) + " now" : e, e.empty() ? kOk : kErr);
+        }
         std::string e = storyCash();
         return print(e.empty() ? "the playercash cheat ran: +$250,000, as far as the carried cash has room" : e, e.empty() ? kOk : kErr);
     }
@@ -838,24 +1052,213 @@ void run(const std::string& line) {
 // ---------------------------------------------------------------------------
 // Drawing
 // ---------------------------------------------------------------------------
-constexpr float kH = 0.46f, kLine = 0.0215f, kTs = 0.0165f;
+constexpr float kH = 0.46f, kLine = 0.0215f, kTs = 0.0165f, kTop = 0.036f, kLeft = 0.01f, kInTs = 0.018f;
+constexpr float kBar = 0.988f;          // the scroll bar's left edge
+constexpr uint32_t kSelBg = 0x6C5CE0B4;  // selected text's background
+
+int g_W = 2560, g_H = 1440;  // the game's window, as last seen
+
+int rowsShown() { return static_cast<int>((kH - 0.085f) / kLine); }
+int maxScroll() { return std::max(0, static_cast<int>(g_lines.size()) - rowsShown()); }
+int lastShown() { return static_cast<int>(g_lines.size()) - std::min(g_scroll, maxScroll()); }
+int firstShown() { return std::max(0, lastShown() - rowsShown()); }
+float inputY() { return kH - 0.036f; }
+float adv() { return overlayMonoAdvance(kTs, g_W, g_H); }
+float advIn() { return overlayMonoAdvance(kInTs, g_W, g_H); }
+float suggestY(int i) { return kH + 0.006f + i * (kLine + 0.004f); }
+
+bool overLines(float y) { return y >= kTop && y < kTop + rowsShown() * kLine; }
+bool overInput(float y) { return y >= inputY() - 0.006f && y < kH; }
+int overSuggestion(float x, float y) {
+    if (x < 0 || x >= 0.62f) return -1;
+    for (int i = 0; i < static_cast<int>(g_suggest.size()); i++)
+        if (y >= suggestY(i) && y < suggestY(i + 1)) return i;
+    return -1;
+}
+
+// The line and column under Y, X (rows above or below the lines: the first or last shown).
+void lineAt(float x, float y, int* line, int* col) {
+    const int last = lastShown(), first = firstShown();
+    if (last <= 0) {
+        *line = *col = 0;
+        return;
+    }
+    int row = static_cast<int>(std::floor((y - kTop) / kLine));
+    *line = std::clamp(first + row, first, last - 1);
+    *col = std::clamp(static_cast<int>(std::lround((x - kLeft) / adv())), 0, cols(g_lines[*line].text));
+}
+int inputColAt(float x) { return std::clamp(static_cast<int>(std::lround((x - kLeft) / advIn())) - 2, 0, cols(g_input)); }
+
+void scrollToBar(float y) {
+    const float span = rowsShown() * kLine;
+    const float f = std::clamp((y - kTop) / span, 0.f, 1.f);
+    g_scroll = maxScroll() - static_cast<int>(std::lround(f * maxScroll()));
+}
+
+void mouseFrame() {
+    HWND w = overlayGameWindow();
+    RECT cr{};
+    POINT p{};
+    g_mx = g_my = -1;
+    if (!w || !GetClientRect(w, &cr) || cr.right <= 0 || cr.bottom <= 0 || !cursorRaw(&p) || !ScreenToClient(w, &p))
+        return;
+    g_W = cr.right;
+    g_H = cr.bottom;
+    if (p.x >= 0 && p.y >= 0 && p.x < g_W && p.y < g_H) {
+        g_mx = static_cast<float>(p.x) / g_W;
+        g_my = static_cast<float>(p.y) / g_H;
+    }
+    // The wheel: three lines a notch.
+    static int wheelRest;
+    wheelRest += wheelTaken();
+    if (int notches = wheelRest / 120) {
+        wheelRest -= notches * 120;
+        g_scroll = std::clamp(g_scroll + notches * 3, 0, maxScroll());
+    }
+    const bool left = keyDownRaw(VK_LBUTTON), right = keyDownRaw(VK_RBUTTON);
+    const float x = g_mx, y = g_my;
+    if (left && !g_leftWas && x >= 0) {
+        const ULONGLONG now = GetTickCount64();
+        const bool close = std::abs(p.x - g_clickPx.x) <= 4 && std::abs(p.y - g_clickPx.y) <= 4;
+        g_clicks = now - g_clickAt <= GetDoubleClickTime() && close ? g_clicks + 1 : 1;
+        g_clickAt = now;
+        g_clickPx = p;
+        g_caretAt = now;
+        const int s = overSuggestion(x, y);
+        if (s >= 0) {
+            setInput(std::string(g_suggest[s]->name) + " ");
+        } else if (overLines(y) && x >= kBar && maxScroll() > 0) {
+            g_dragBar = true;
+            scrollToBar(y);
+        } else if (overInput(y)) {
+            const int col = inputColAt(x);
+            if (g_clicks == 2) {
+                int a, b;
+                wordAround(g_input, col, &a, &b);
+                g_sel = {true, true, 0, a, 0, b};
+            } else if (g_clicks >= 3) {
+                g_sel = {true, true, 0, 0, 0, cols(g_input)};
+            } else if (keyDownRaw(VK_SHIFT)) {
+                moveCaret(col, true);
+            } else {
+                g_sel = {true, true, 0, col, 0, col};
+            }
+            g_cursor = byteAt(g_input, g_sel.bCol);
+            g_dragging = g_clicks == 1;
+        } else if (overLines(y) && !g_lines.empty()) {
+            int line, col;
+            lineAt(x, y, &line, &col);
+            if (g_clicks == 2) {
+                int a, b;
+                wordAround(g_lines[line].text, col, &a, &b);
+                g_sel = {true, false, line, a, line, b};
+            } else if (g_clicks >= 3) {
+                g_sel = {true, false, line, 0, line, cols(g_lines[line].text)};
+            } else if (keyDownRaw(VK_SHIFT) && g_sel.on && !g_sel.input) {
+                g_sel.bLine = line;
+                g_sel.bCol = col;
+            } else {
+                g_sel = {true, false, line, col, line, col};
+            }
+            g_dragging = g_clicks == 1;
+        } else {
+            g_sel.on = false;
+        }
+    } else if (left && g_dragBar) {
+        scrollToBar(y);
+    } else if (left && g_dragging && x >= 0) {
+        if (g_sel.input) {
+            g_sel.bCol = inputColAt(x);
+            g_cursor = byteAt(g_input, g_sel.bCol);
+        } else {
+            // Above or below the lines while selecting: scroll, a line every 50 ms.
+            static ULONGLONG scrolledAt;
+            const ULONGLONG now = GetTickCount64();
+            if (now - scrolledAt >= 50) {
+                if (y < kTop && g_scroll < maxScroll()) g_scroll++, scrolledAt = now;
+                else if (y >= kTop + rowsShown() * kLine && g_scroll > 0) g_scroll--, scrolledAt = now;
+            }
+            lineAt(x, y, &g_sel.bLine, &g_sel.bCol);
+        }
+    } else if (!left && g_leftWas) {
+        if (g_dragging && g_sel.aLine == g_sel.bLine && g_sel.aCol == g_sel.bCol) g_sel.on = false;  // a plain click
+        g_dragging = g_dragBar = false;
+    }
+    if (right && !g_rightWas && x >= 0 && y < kH) {
+        if (copySelection()) g_sel.on = false;  // as in a Windows console: copies, or pastes without a selection
+        else paste();
+    }
+    g_leftWas = left;
+    g_rightWas = right;
+}
+
+// The mouse pointer, drawn: an I-beam over text, an arrow elsewhere; white with a dark edge.
+void drawPointer() {
+    if (g_mx < 0) return;
+    const float k = g_H / 1440.f, px = 1.f / g_W, py = 1.f / g_H;
+    const float x = g_mx, y = g_my;
+    const bool text = (overLines(y) && x < kBar && g_my >= 0) || overInput(y);
+    if (text && overSuggestion(x, y) < 0) {
+        const float h = 26 * k, sw = 9 * k, t = std::max(2.f, 2 * k);
+        auto bar = [&](float bx, float by, float bw, float bh) {
+            drawRect(bx - px, by - py, bw + 2 * px, bh + 2 * py, 0x0B0A14E6);
+            drawRect(bx, by, bw, bh, 0xFFFFFFFF);
+        };
+        bar(x - t / 2 * px, y - h / 2 * py, t * px, h * py);
+        bar(x - sw / 2 * px, y - h / 2 * py, sw * px, t * py);
+        bar(x - sw / 2 * px, y + (h / 2 - t) * py, sw * px, t * py);
+        return;
+    }
+    const int rows = static_cast<int>(20 * k + 0.5f);
+    for (int pass = 0; pass < 2; pass++)
+        for (int i = 0; i < rows; i++) {
+            const float wdt = std::min(i, static_cast<int>(13 * k)) * 0.72f + 1;
+            if (pass == 0) drawRect(x - px, y + (i - 1) * py, (wdt + 2) * px, 3 * py, 0x0B0A14E6);
+            else drawRect(x, y + i * py, wdt * px, py, 0xFFFFFFFF);
+        }
+}
 
 void draw() {
     drawRect(0, 0, 1, kH, 0x171427EC);
     drawRect(0, kH, 1, 0.003f, kAccent);
     drawText("LUZHOOK CONSOLE", 0.01f, 0.008f, 0.016f, kAccent, 0);
-    drawText("help lists the commands   Tab completes   Up/Down history   PgUp/PgDn scroll   ` or Esc closes",
+    if (GetTickCount64() - g_copiedAt < 1800)
+        drawText(("copied: " + std::to_string(g_copiedChars) + " characters").c_str(), 0.13f, 0.008f, 0.014f, kOk, 0);
+    drawText("help lists the commands   Tab completes   drag selects   Ctrl+C copies   right click copies or pastes   "
+             "wheel scrolls   ` or Esc closes",
              0.99f, 0.008f, 0.014f, kDim, 2);
-    int rows = static_cast<int>((kH - 0.085f) / kLine);
-    int last = static_cast<int>(g_lines.size()) - g_scroll;
-    int first = std::max(0, last - rows);
-    float y = 0.036f;
-    for (int i = first; i < last; i++, y += kLine) drawText(g_lines[i].text.c_str(), 0.01f, y, kTs, g_lines[i].rgba, 0);
+    const int rows = rowsShown(), last = lastShown(), first = firstShown();
+    const float a = adv();
+    int l0 = 0, c0 = 0, l1 = -1, c1 = 0;
+    const bool sel = linesSel(&l0, &c0, &l1, &c1);
+    float y = kTop;
+    for (int i = first; i < last; i++, y += kLine) {
+        if (sel && i >= l0 && i <= l1) {
+            const int from = i == l0 ? c0 : 0, to = i == l1 ? c1 : cols(g_lines[i].text);
+            const float extra = i < l1 ? 0.5f : 0;  // the line break is part of it
+            if (to > from || extra > 0) drawRect(kLeft + from * a, y, (to - from + extra) * a, kLine, kSelBg);
+        }
+        overlayText(g_lines[i].text, kLeft, y + 0.0015f, kTs, g_lines[i].rgba, 0, true);
+    }
+    if (maxScroll() > 0) {  // the scroll bar
+        const float span = rows * kLine, total = static_cast<float>(g_lines.size());
+        const float h = std::max(0.02f, span * rows / total);
+        const float top = kTop + (span - h) * (1.f - static_cast<float>(std::min(g_scroll, maxScroll())) / maxScroll());
+        drawRect(0.993f, kTop, 0.003f, span, 0xFFFFFF14);
+        const bool hot = g_dragBar || (g_mx >= kBar && overLines(g_my));
+        drawRect(0.993f, top, 0.003f, h, hot ? kAccent : 0xD2CFE870);
+    }
 
-    float iy = kH - 0.036f;
-    drawRect(0, iy - 0.004f, 1, 0.034f, 0x100F21F7);
-    std::string shown = "> " + g_input.substr(0, g_cursor) + "|" + g_input.substr(g_cursor);
-    drawText(shown.c_str(), 0.01f, iy, 0.018f, kText, 0);
+    const float iy = inputY(), ai = advIn();
+    drawRect(0, iy - 0.006f, 1, 0.034f, 0x100F21F7);
+    overlayText(">", kLeft, iy, kInTs, kAccent, 0, true);
+    int s0, s1;
+    if (inputSel(&s0, &s1)) drawRect(kLeft + (2 + s0) * ai, iy - 0.002f, (s1 - s0) * ai, 0.026f, kSelBg);
+    overlayText(g_input, kLeft + 2 * ai, iy, kInTs, kText, 0, true);
+    const ULONGLONG now = GetTickCount64();
+    if (now - g_caretAt < 600 || (now / 530) % 2 == 0)
+        drawRect(kLeft + (2 + colAt(g_input, g_cursor)) * ai, iy - 0.001f, std::max(0.0012f, 2.f / g_W), 0.024f,
+                 kAccent);
 
     std::vector<std::string> t = consoleTokens(g_input);
     if (!t.empty())
@@ -863,13 +1266,14 @@ void draw() {
             std::string s = signature(n);
             drawText(s.c_str(), 0.99f, iy - 0.026f, kTs, kOk, 2);
         }
-    float sy = kH + 0.006f;
-    for (auto* n : g_suggest) {
-        drawRect(0, sy, 0.62f, kLine + 0.004f, 0x171427EC);
+    const int hot = overSuggestion(g_mx, g_my);
+    for (int i = 0; i < static_cast<int>(g_suggest.size()); i++) {
+        const NativeInfo* n = g_suggest[i];
+        drawRect(0, suggestY(i), 0.62f, kLine + 0.004f, i == hot ? 0x2C2650F2 : 0x171427EC);
         std::string s = signature(n);
-        drawText(s.c_str(), 0.01f, sy + 0.002f, kTs, n == g_suggest.front() ? kText : kDim, 0);
-        sy += kLine + 0.004f;
+        drawText(s.c_str(), 0.01f, suggestY(i) + 0.002f, kTs, i == hot || i == 0 ? kText : kDim, 0);
     }
+    drawPointer();
 }
 
 // LuzConsole.run beside LuzHook.dll: its lines run whenever the file changes, as if typed, for
@@ -932,8 +1336,9 @@ void consoleMain() {
                 g_queue.erase(g_queue.begin());
                 run(line);
             }
+            mouseFrame();
             draw();
-            blockGameInput(LH_BLOCK_KEYBOARD);
+            blockGameInput(LH_BLOCK_KEYBOARD | LH_BLOCK_MOUSE);
         }
         WAIT(0);
     }
@@ -946,12 +1351,15 @@ bool consoleOpen() { return g_open; }
 void consoleToggle() {
     g_open = !g_open;
     g_repeatVk = 0;
+    g_dragging = g_dragBar = false;
+    g_leftWas = g_rightWas = true;  // a button held while it opens is no click
 }
 void consolePrint(const std::string& line) {
     print(line, kOk);
 }
 
 void consoleKey(int vk) {
+    if (vk >= VK_LBUTTON && vk <= VK_XBUTTON2) return;  // the mouse: mouseFrame
     bool repeats = vk != VK_RETURN && vk != VK_ESCAPE && vk != VK_TAB && vk != VK_UP && vk != VK_DOWN &&
                    !(vk >= VK_SHIFT && vk <= VK_MENU) && !(vk >= VK_LSHIFT && vk <= VK_RMENU);
     if (repeats) {
@@ -1003,6 +1411,22 @@ std::string formatCells(const char* types, const uint64_t* cells, int count) {
             default: out += anyCell(c);
         }
         i += *p == 'e' || *p == 'v' ? 2 : 1;
+    }
+    return out;
+}
+
+std::string consoleSelectionText(const std::vector<std::string>& lines, int l0, int c0, int l1, int c1) {
+    if (lines.empty()) return "";
+    const int n = static_cast<int>(lines.size());
+    if (l1 < l0 || (l1 == l0 && c1 < c0)) std::swap(l0, l1), std::swap(c0, c1);
+    l0 = std::clamp(l0, 0, n - 1);
+    l1 = std::clamp(l1, 0, n - 1);
+    std::string out;
+    for (int i = l0; i <= l1; i++) {
+        const std::string& s = lines[i];
+        const int from = i == l0 ? std::clamp(c0, 0, cols(s)) : 0, to = i == l1 ? std::clamp(c1, 0, cols(s)) : cols(s);
+        if (i > l0) out += "\r\n";
+        if (to > from) out += s.substr(byteAt(s, from), byteAt(s, to) - byteAt(s, from));
     }
     return out;
 }

@@ -48,6 +48,9 @@ LH_API void keyboardHandlerUnregister(KeyboardHandler handler);
 // pads read through XInput, and under larp every pad it reads through SDL 3.
 #define LH_BLOCK_KEYBOARD 1
 #define LH_BLOCK_PAD_NAV 2
+// The mouse: the game's cursor stays where it is (GetCursorPos answers the same point, SetCursorPos and ClipCursor
+// do nothing), its raw mouse input reads as no movement and no buttons, and the wheel doesn't reach it.
+#define LH_BLOCK_MOUSE 4
 LH_API void blockGameInput(uint32_t what);
 // Keeps one key (a virtual-key code) from the game for this frame; call it every frame, per key, as above. Other keys
 // still reach the game (LuzMenu keeps its own keys from the game with it).
@@ -91,16 +94,44 @@ LH_API void showNotification(const char* utf8);
 LH_API BOOL spawnObject(uint64_t modelKey, Vector3 pos, Object* out);
 LH_API BOOL spawnVehicle(uint64_t modelKey, Vector3 pos, float heading, Vehicle* out);
 LH_API BOOL spawnPed(uint64_t modelKey, Vector3 pos, float heading, Ped* out);
+// Deletes ENTITY (one your plugin created) when your plugin is unloaded, as on a reload (Insert): a puppet or a car
+// that only your plugin drives doesn't stay behind. From a script fiber. Untrack it when you delete it yourself or
+// hand it over to the game.
+LH_API void entityTrack(Entity entity);
+LH_API void entityUntrack(Entity entity);
 // Gives a ped one weapon, as the game's own weapon cheats do, and waits for it (a few frames): only from a script
 // fiber. weaponKey is the 32-bit joaat of the uppercase WEAPONSPEC_* name (WEAPONSPEC_PISTOL_SERVICE_DEFAULT,
 // 0x63701876, is the Duke 1922), the key HAS_PED_GOT_WEAPON and SET_CURRENT_PED_WEAPON take too. FALSE when the
 // game refused it or this build is unknown; LuzHook.log says why.
 LH_API BOOL giveWeapon(Ped ped, uint32_t weaponKey);
 
+// ---- Appearance (outfits and kits) ----------------------------------------
+// One equipped kit entry read from MISC::_GET_EQUIPPED_ITEM_KIT_DATA_FOR_PED (clothing, hair, tattoo, jewelry, glasses).
+typedef struct LhOutfitKit {
+    uint32_t kit;      // kit / item hash
+    uint32_t variant;  // variant / palette sub-hash (0 when default)
+    uint32_t flags;    // engine metadata dword 2
+    uint32_t extra;    // engine metadata dword 3
+} LhOutfitKit;
+// Reads all currently equipped kit entries of PED by inspecting the managed array returned by
+// MISC::_GET_EQUIPPED_ITEM_KIT_DATA_FOR_PED on the same script tick (SEH-protected, no build-specific RVAs).
+// Writes up to CAP entries into OUT and returns the total equipped count, or -1 if unavailable or unreadable.
+// Script fiber only.
+LH_API int getPedOutfitKits(Ped ped, LhOutfitKit* out, int cap);
+// Builds a temporary outfit collection, inserts KITS[0..COUNT-1] as packed {kit, variant} items, applies the collection
+// (with optional BASEOUTFITHASH, 0 for collection-only) to PED via MISC::_FORCE_APPLY_OUTFIT_FROM_COLLECTION_TO_PED,
+// and releases the collection. Never mutates story PERSCHAR records. Script fiber only.
+LH_API BOOL applyPedOutfitKits(Ped ped, uint32_t baseOutfitHash, const LhOutfitKit* kits, int count, int flags);
+
 // ---- Story ----------------------------------------------------------------
 // Runs the story cheat "playercash" (+$250,000; the carried cash stops at its cap). From a script fiber. FALSE when
 // it did not run (unknown game build, no cheat object yet); LuzHook.log says why.
 LH_API BOOL addStoryCash();
+// Sets the story cash (what the player carries) to exactly AMOUNT, 0 to 999,999,999. From a script fiber. 1 done;
+// 2 not yet: LuzHook is still finding the cash in the game's memory (the first call starts that; it takes a few
+// seconds), call again in a later frame; 0 it could not (unknown build, no cash entry found, the game did not count
+// it); LuzHook.log says why.
+LH_API int setStoryCash(long long amount);
 // The dev console's `flow` command (docs/research.md), also outside dev mode: LINE is what follows "flow" ("" for the status,
 // "active 300", "pass 0x1234ABCD", "arm 0x1234ABCD"). Its output lines go into OUT, separated by '\n' and cut to
 // CAP bytes. Returns 1 when no output line is an error. Build 1.0.2.1 only; script thread only (from a script

@@ -51,6 +51,92 @@ bool keyBlocked(int vk) {
 
 SHORT WINAPI hkKey(int vk) { return blocked(LH_BLOCK_KEYBOARD) || keyBlocked(vk) ? 0 : g_key(vk); }
 
+// ---- The mouse (LH_BLOCK_MOUSE) ------------------------------------------------------------------------------------
+using CursorFn = BOOL(WINAPI*)(LPPOINT);
+using SetCursorFn = BOOL(WINAPI*)(int, int);
+using ClipFn = BOOL(WINAPI*)(const RECT*);
+using RawDataFn = UINT(WINAPI*)(HRAWINPUT, UINT, LPVOID, PUINT, UINT);
+using RawBufferFn = UINT(WINAPI*)(PRAWINPUT, PUINT, UINT);
+CursorFn g_getCursor = GetCursorPos;
+SetCursorFn g_setCursor = SetCursorPos;
+ClipFn g_clip = ClipCursor;
+RawDataFn g_rawData = GetRawInputData;
+RawBufferFn g_rawBuffer = GetRawInputBuffer;
+std::atomic<long> g_frozenX, g_frozenY;
+std::atomic<bool> g_frozen;
+std::atomic<int> g_wheel;
+
+bool mouseBlocked() {
+    const bool b = blocked(LH_BLOCK_MOUSE);
+    if (!b) g_frozen = false;
+    return b;
+}
+
+BOOL WINAPI hkGetCursor(LPPOINT p) {
+    if (!p || !mouseBlocked()) return g_getCursor(p);
+    if (!g_frozen.exchange(true)) {  // the point the game saw last, kept while blocked
+        POINT now{};
+        g_getCursor(&now);
+        g_frozenX = now.x;
+        g_frozenY = now.y;
+    }
+    p->x = g_frozenX;
+    p->y = g_frozenY;
+    return TRUE;
+}
+BOOL WINAPI hkSetCursor(int x, int y) { return mouseBlocked() ? TRUE : g_setCursor(x, y); }
+BOOL WINAPI hkClip(const RECT* r) { return mouseBlocked() ? g_clip(nullptr) : g_clip(r); }
+
+typedef unsigned __int64 QWORD;  // NEXTRAWINPUTBLOCK wants it
+
+void quietMouse(RAWINPUT* r) {
+    if (r->header.dwType != RIM_TYPEMOUSE) return;
+    r->data.mouse.lLastX = r->data.mouse.lLastY = 0;
+    r->data.mouse.usButtonFlags = 0;
+    r->data.mouse.usButtonData = 0;
+    r->data.mouse.ulRawButtons = 0;
+}
+UINT WINAPI hkRawData(HRAWINPUT h, UINT cmd, LPVOID data, PUINT size, UINT header) {
+    UINT n = g_rawData(h, cmd, data, size, header);
+    if (data && cmd == RID_INPUT && n != static_cast<UINT>(-1) && n >= sizeof(RAWINPUTHEADER) && mouseBlocked())
+        quietMouse(static_cast<RAWINPUT*>(data));
+    return n;
+}
+UINT WINAPI hkRawBuffer(PRAWINPUT data, PUINT size, UINT header) {
+    UINT n = g_rawBuffer(data, size, header);
+    if (data && n != static_cast<UINT>(-1) && n > 0 && mouseBlocked()) {
+        RAWINPUT* r = data;
+        for (UINT i = 0; i < n; i++, r = NEXTRAWINPUTBLOCK(r)) quietMouse(r);
+    }
+    return n;
+}
+
+// The wheel has no state to read: a low-level mouse hook, only while the mouse is blocked, takes it from the game.
+LRESULT CALLBACK wheelHook(int code, WPARAM wp, LPARAM lp) {
+    if (code == HC_ACTION && (wp == WM_MOUSEWHEEL) && blocked(LH_BLOCK_MOUSE)) {
+        g_wheel += static_cast<short>(HIWORD(reinterpret_cast<MSLLHOOKSTRUCT*>(lp)->mouseData));
+        return 1;
+    }
+    return CallNextHookEx(nullptr, code, wp, lp);
+}
+DWORD WINAPI wheelThread(void*) {
+    HHOOK hook = nullptr;
+    for (;;) {
+        MsgWaitForMultipleObjects(0, nullptr, FALSE, hook ? 100 : 50, QS_ALLINPUT);
+        MSG m;
+        while (PeekMessageW(&m, nullptr, 0, 0, PM_REMOVE)) DispatchMessageW(&m);
+        const bool want = blocked(LH_BLOCK_MOUSE);
+        if (want && !hook) {
+            hook = SetWindowsHookExW(WH_MOUSE_LL, wheelHook, GetModuleHandleW(nullptr), 0);
+            if (!hook) lhLog("input: no mouse hook (%lu), the wheel reaches the game", GetLastError());
+        } else if (!want && hook) {
+            UnhookWindowsHookEx(hook);
+            hook = nullptr;
+            g_wheel = 0;
+        }
+    }
+}
+
 DWORD WINAPI hkPad(DWORD slot, XINPUT_STATE* state) {
     DWORD r = g_pad(slot, state);
     if (r == ERROR_SUCCESS && state && blocked(LH_BLOCK_PAD_NAV)) state->Gamepad.wButtons &= ~kPadNav;
@@ -273,7 +359,19 @@ void inputStart() {
         lhLog("input: XInputGetState %s", get ? "not hooked, pads cannot be blocked" : "missing, no XInput pads");
     }
     sdlFind(GetTickCount64());
+    HMODULE u = GetModuleHandleW(L"user32.dll");
+    auto at = [&](const char* n) { return reinterpret_cast<void*>(GetProcAddress(u, n)); };
+    const bool mouse = hook(at("GetCursorPos"), reinterpret_cast<void*>(&hkGetCursor), &g_getCursor) &
+                       hook(at("SetCursorPos"), reinterpret_cast<void*>(&hkSetCursor), &g_setCursor) &
+                       hook(at("ClipCursor"), reinterpret_cast<void*>(&hkClip), &g_clip) &
+                       hook(at("GetRawInputData"), reinterpret_cast<void*>(&hkRawData), &g_rawData) &
+                       hook(at("GetRawInputBuffer"), reinterpret_cast<void*>(&hkRawBuffer), &g_rawBuffer);
+    if (!mouse) lhLog("input: not every mouse function hooked, the console's mouse may also move the game's camera");
+    if (HANDLE t = CreateThread(nullptr, 0, wheelThread, nullptr, 0, nullptr)) CloseHandle(t);
 }
+
+bool cursorRaw(POINT* screen) { return g_getCursor(screen) != FALSE; }
+int wheelTaken() { return g_wheel.exchange(0); }
 
 bool keyDownRaw(int vk) { return g_key(vk) < 0; }
 

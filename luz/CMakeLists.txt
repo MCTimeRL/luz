@@ -26,6 +26,7 @@ target_compile_options(Luz PRIVATE /W4 /utf-8)
 # bound at run time (LUZHOOK_RUNTIME: nativecaller.h calls through lh::g_native), so no LuzHook.lib either.
 add_library(menucard STATIC src/menu/menu.cpp src/menu/hud.cpp)
 target_link_libraries(menucard PUBLIC luzcore luzui)
+target_include_directories(menucard PUBLIC ${PROJECT_SOURCE_DIR}/data)  # lists/: vehicles, looks, parts
 target_compile_options(menucard PRIVATE /W4 /utf-8)
 add_library(LuzMenu SHARED src/plugin/luzmenu.cpp src/hosts/luzhook.cpp src/menu/game.cpp)
 target_include_directories(LuzMenu PRIVATE ${PROJECT_SOURCE_DIR}/sdk/inc ${PROJECT_SOURCE_DIR}/data)

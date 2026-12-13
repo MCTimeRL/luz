@@ -45,6 +45,11 @@ void overlaySnapshot();    // the next overlay frame drawn is saved as LuzOverla
 void overlayBeginFrame();  // script thread, before scripts run
 void overlayToasts();      // script thread: adds the notifications still showing to this frame
 void overlayEndFrame();    // script thread, after: publishes the frame's draw list
+HWND overlayGameWindow();  // the game's window the overlay lies on, or null
+// drawText, monospaced when MONO (every character one cell: overlayMonoAdvance), for the console.
+void overlayText(const std::string& utf8, float x, float y, float size, uint32_t rgba, int align, bool mono);
+// One monospaced cell's width at SIZE, as a fraction of a W x H client area.
+float overlayMonoAdvance(float size, int w, int h);
 
 // input.cpp
 void inputStart();         // after MH_Initialize
@@ -53,9 +58,14 @@ WORD padButtonsRaw();      // XINPUT_GAMEPAD_* of every pad (XInput and the laye
 uint8_t padTriggersRaw();  // bit 0 left, bit 1 right trigger pressed
 void inputEndFrame();
 void inputKeySourceForTest(SHORT(WINAPI* fn)(int));  // tests only: stands in for the original GetAsyncKeyState
+bool cursorRaw(POINT* screen);  // where the mouse really is (never frozen by LH_BLOCK_MOUSE)
+int wheelTaken();               // wheel notches (120 a notch, + away from you) while LH_BLOCK_MOUSE, since the last call
 
 int nativeLastFault();             // the exception code of the last nativeCall, 0 when it returned
 uint64_t* nativeCallUncounted(); // nativeCall for the console: no fault cutoff, its faults don't count
+
+// tracked.cpp: deletes the entities MODULE asked to have cleaned up (entityTrack); script thread. How many.
+size_t entitiesRemoveOf(HMODULE module);
 
 // console.cpp
 void consoleStart();
@@ -66,6 +76,8 @@ void consolePrint(const std::string& line);
 // Cells as the types say (a parameter letter string, or a return type); raw hex when the cells don't fit.
 std::string formatCells(const char* types, const uint64_t* cells, int count);
 std::vector<std::string> consoleTokens(const std::string& line);
+// The text from line L0, column C0 to line L1, column C1 (columns are characters), lines joined by CR LF.
+std::string consoleSelectionText(const std::vector<std::string>& lines, int l0, int c0, int l1, int c1);
 // Argument cells for a native's parameter letters from args[first..]. Words that need the game
 // (me, veh, here, $1, &0) go through lookup, which fills up to two cells or returns false.
 bool consoleArgs(const char* params, const std::vector<std::string>& args, size_t first,
@@ -113,6 +125,8 @@ void traceTick();          // script thread: ends a count when its time is up
 // stop/start, the game's flow jump)
 std::vector<std::pair<std::string, bool>> flowCommand(const std::vector<std::string>& t);
 std::string storyCash();
+// cash.cpp: the cash set to exactly AMOUNT; "" done, "searching" (call again later), or why not.
+std::string consoleSetCash(long long amount);
 // snap.cpp: the console's "snap" and "diff" (before / after: every named getter and chosen memory, what changed)
 std::vector<std::pair<std::string, bool>> snapCommand(const std::vector<std::string>& t,
                                                       bool (*entityOf)(const std::string&, uint64_t&));

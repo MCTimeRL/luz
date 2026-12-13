@@ -53,7 +53,9 @@ public:
     // Builds what is drawn with when the scale or the card's height changed. Every paint, first.
     Appearance look;
     void prepare(Gfx& g, float h);
+    ID2D1Bitmap1* miniature(Gfx& g, Sky sky);
     void icon(Gfx& g, Icon id, float cx, float cy, float size, D2D1_COLOR_F color, bool filled = false);
+    bool photo(Gfx& g, const std::wstring& path, D2D1_RECT_F dst, float alpha, bool park);
     bool logo(Gfx& g, const std::wstring& path, float x, float cy, bool enabled);
     void clearLogos() { logos_.clear(); }
     void welcome(Gfx& g, float w, double age, const std::wstring& title, const std::wstring& info,
@@ -78,6 +80,13 @@ public:
     void endPage(Gfx& g);
 
     // The tab names on the title line, the active one white and underlined, with the 7 and 9 chips at the right.
+    int tabAt(float x, float y) const {
+        for (int i = 0; i < int(tabHits_.size()); ++i) {
+            const auto& r = tabHits_[i];
+            if (x >= r.left && x < r.right && y >= r.top && y < r.bottom) return i;
+        }
+        return -1;
+    }
     void tabs(Gfx& g, const Card& c, const std::vector<TabLabel>& tabs, int active, double t);
     void section(Gfx& g, const Card& c, const std::wstring& title, float y, bool caution = false);
     // A title with a back arrow ("‹ LUZMENU"), and RIGHT text at the right end.
@@ -130,8 +139,9 @@ private:
     Sky sky_ = Sky::Sunset;
     int alpha_ = -1;
     Microsoft::WRL::ComPtr<ID2D1Bitmap1> wind_[9];
+    std::vector<D2D1_RECT_F> tabHits_;
     float s_ = 0, shadowH_ = 0, tabScroll_ = 0;
-    Microsoft::WRL::ComPtr<ID2D1Bitmap1> horizon_;
+    Microsoft::WRL::ComPtr<ID2D1Bitmap1> horizon_, mini_[5];
     D2D1_MATRIX_3X2_F base_{};
     Sign logo_, logoSparks_, shadow_, chipGlow_[5], switchGlow_;
     // The wordmark with its top left at (x, y), as the old "luz" text sat there.

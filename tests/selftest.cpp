@@ -63,6 +63,15 @@ void parserTests() {
     fails("e", "X somebody");
     uint64_t c[3] = {5, 1, 0xFFFFFFFF};
     expect(formatCells("ibi", c, 3) == "5, true, -1", "formatCells ibi");
+    {
+        const std::vector<std::string> ls = {"> GET_ENTITY_COORDS me", "x 12.5, y -3.0", "Größe ok"};
+        expect(consoleSelectionText(ls, 0, 2, 0, 19) == "GET_ENTITY_COORDS", "console selection: one word");
+        expect(consoleSelectionText(ls, 1, 2, 0, 13) == "COORDS me\r\nx ", "console selection: backwards, two lines");
+        expect(consoleSelectionText(ls, 2, 2, 2, 5) == "ößе" || consoleSelectionText(ls, 2, 2, 2, 5) == "öße",
+               "console selection: columns are characters");
+        expect(consoleSelectionText(ls, 0, 0, 9, 99) == "> GET_ENTITY_COORDS me\r\nx 12.5, y -3.0\r\nGröße ok",
+               "console selection: everything, clamped");
+    }
     uint64_t key = 0x6B13B6B43F959856ull;
     expect(formatCells("h", &key, 1) == "0x6B13B6B43F959856", "formatCells shows a 64-bit model key whole");
     expect(formatCells("i", c, 3) == "5, 1, 0xFFFFFFFF", "formatCells: cells that don't fit the types show raw");

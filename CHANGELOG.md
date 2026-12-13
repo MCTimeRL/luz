@@ -8,9 +8,36 @@ The first coordinated package contains LuzHook, Luz, LuzMenu, the SDK and the in
 - A session history for notifications, with a timer and repeat counts.
 - Mod artwork, favourites, profile icons and a clearer review after an unexpected exit.
 - Six opt-in HUD elements, with a vehicle-only mode and two speedometer styles.
+- Plugin reload removes the entities plugins tracked (`entityTrack`). Until now LuzHook refused its own native calls
+  there, so a puppet stayed standing. LuzMenu hides its HUD under every Luz card (LuzLink too), not only under Luz.
 - Offline tests cover both menus and their persistence, the notification feed, safe start and plugin reload.
 
 ### Earlier development milestones
+
+**LuzHook: every native named.** The table's 4,569 unnamed natives take names from the public lists of rage.tools,
+VISE and NotHGM, and every native its other known names as aliases (10,387 names for 6,829 natives; console, `trace`,
+`natives.h`). Old names, `_0x<id>` included, keep working. `tools/merge_names.py` builds
+`data/natives-names-1794606036.json`; `natives.h` now carries parameter names where known (NOTICE.md).
+
+**LuzHook: entityTrack / entityUntrack.** A plugin hands LuzHook entities it created; when the plugin is unloaded
+(a reload, Insert) LuzHook deletes them, as a plugin's DllMain may not call natives. For LuzLink's puppet (H2).
+Not run in game yet.
+
+**LuzHook: the console with the mouse.** Monospaced text; the wheel scrolls, drag selects, double and triple
+click take a word or a line, Ctrl+C / right click copy, a right click without a selection pastes, suggestions
+are clicked. While it is open the mouse doesn't reach the game (new `LH_BLOCK_MOUSE`: the cursor position
+frozen for the game, its raw mouse input quiet, the wheel taken). Not run in game yet.
+
+**LuzMenu: the Vehicle tab, and cash to the dollar.** Not run in game yet.
+- Vehicle tab (`[vehicle]` in LuzMenu.ini): body and engine live (typed to set, pinned to keep whole), repair and
+  wash; indestructible, repairs itself, always clean, seatbelt; engine power x1–x10, top speed to 300 %, grip,
+  cruise control (the speed pinned is held until you brake), nitro on Shift, gravity in the air, lights, locked,
+  engine keeps running, visibility; flip, boost, jump, stop, engine and doors, into the nearest vehicle, explode.
+  Pages: looks (paint, tint, neon, wheels, rims), performance parts by number, and spawning any of the game's
+  vehicles by category. The card's top shows the vehicle you are in, its body and your speed. Reset per tab.
+- Cash on the Player tab is a live value: type an amount and it is set exactly, pin it and it stays. LuzHook's new
+  `setStoryCash` (src/cash.cpp; console `cash N`) finds the game's cash entries once (a few seconds), proves them
+  against the game's own count and writes them; nothing is written that the game doesn't then count.
 
 **One repository:** acuteflower/luz holds the whole family (this repository, renamed from luzhook); luzmenu is
 archived. One website with a page each for LuzMenu and LuzHook, one README, made by brand/site from the graded

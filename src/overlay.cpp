@@ -45,11 +45,19 @@ struct Item {
     uint32_t rgba;     // image: opacity in the low byte
     int align;         // image: texture id
     std::wstring str;
+    bool mono = false;  // text: Consolas, every character one cell wide (overlayMonoAdvance), for the console
     bool operator==(const Item& o) const {
         return kind == o.kind && x == o.x && y == o.y && w == o.w && h == o.h && rgba == o.rgba && align == o.align &&
-               str == o.str;
+               str == o.str && mono == o.mono;
     }
 };
+
+std::atomic<HWND> g_owner;  // the game's window the overlay lies on
+
+// Monospaced text is laid out the way GDI does it (whole pixels per cell) on both paths, so the console can find
+// the character under the mouse: overlayMonoAdvance measures the same cell.
+constexpr const wchar_t* kMonoFont = L"Consolas";
+int monoPx(float size, int h) { return static_cast<int>(std::max(6.f, size * h) + 0.5f); }
 
 std::mutex g_lock;
 std::vector<Item> g_building;   // script thread
@@ -211,9 +219,10 @@ void paint(ID2D1RenderTarget* rt, IDWriteFactory* dw, IWICImagingFactory* wic, c
             continue;
         }
         IDWriteTextFormat* fmt = nullptr;
-        float px = std::max(6.f, it.h * h);
-        if (FAILED(dw->CreateTextFormat(L"Segoe UI", nullptr, DWRITE_FONT_WEIGHT_SEMI_BOLD, DWRITE_FONT_STYLE_NORMAL,
-                                        DWRITE_FONT_STRETCH_NORMAL, px, userLocale(), &fmt)))
+        float px = it.mono ? static_cast<float>(monoPx(it.h, h)) : std::max(6.f, it.h * h);
+        if (FAILED(dw->CreateTextFormat(it.mono ? kMonoFont : L"Segoe UI", nullptr,
+                                        it.mono ? DWRITE_FONT_WEIGHT_NORMAL : DWRITE_FONT_WEIGHT_SEMI_BOLD,
+                                        DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, px, userLocale(), &fmt)))
             continue;
         fmt->SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
         fmt->SetTextAlignment(it.align == 1   ? DWRITE_TEXT_ALIGNMENT_CENTER
@@ -223,7 +232,8 @@ void paint(ID2D1RenderTarget* rt, IDWriteFactory* dw, IWICImagingFactory* wic, c
         D2D1_RECT_F box = it.align == 1   ? D2D1::RectF(x - span, y, x + span, y + px * 2)
                           : it.align == 2 ? D2D1::RectF(x - span, y, x, y + px * 2)
                                           : D2D1::RectF(x, y, x + span, y + px * 2);
-        rt->DrawText(it.str.c_str(), static_cast<UINT32>(it.str.size()), fmt, box, brush);
+        rt->DrawText(it.str.c_str(), static_cast<UINT32>(it.str.size()), fmt, box, brush, D2D1_DRAW_TEXT_OPTIONS_NONE,
+                     it.mono ? DWRITE_MEASURING_MODE_GDI_CLASSIC : DWRITE_MEASURING_MODE_NATURAL);
         fmt->Release();
     }
     brush->Release();
@@ -276,12 +286,19 @@ void softRect(Soft& s, const Item& it) {
         for (int x = x0; x < x1; x++) overColour(s.px[static_cast<size_t>(y) * s.w + x], it.rgba, 255);
 }
 
-HFONT softFont(Soft& s, int px) {
-    auto f = s.fonts.find(px);
+HFONT monoFont(int px) {
+    return CreateFontW(-px, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET, OUT_TT_PRECIS, CLIP_DEFAULT_PRECIS,
+                       ANTIALIASED_QUALITY, FIXED_PITCH | FF_MODERN, kMonoFont);
+}
+
+HFONT softFont(Soft& s, int px, bool mono = false) {
+    const int key = px * 2 + (mono ? 1 : 0);
+    auto f = s.fonts.find(key);
     if (f != s.fonts.end()) return f->second;
-    HFONT font = CreateFontW(-px, 0, 0, 0, FW_SEMIBOLD, FALSE, FALSE, FALSE, DEFAULT_CHARSET, OUT_TT_PRECIS,
-                             CLIP_DEFAULT_PRECIS, ANTIALIASED_QUALITY, DEFAULT_PITCH | FF_SWISS, L"Segoe UI");
-    s.fonts[px] = font;
+    HFONT font = mono ? monoFont(px)
+                      : CreateFontW(-px, 0, 0, 0, FW_SEMIBOLD, FALSE, FALSE, FALSE, DEFAULT_CHARSET, OUT_TT_PRECIS,
+                                    CLIP_DEFAULT_PRECIS, ANTIALIASED_QUALITY, DEFAULT_PITCH | FF_SWISS, L"Segoe UI");
+    s.fonts[key] = font;
     return font;
 }
 
@@ -290,7 +307,7 @@ HFONT softFont(Soft& s, int px) {
 bool softTextBox(Soft& s, const Item& it, int* x, int* y, SIZE* ext) {
     if (it.str.empty()) return false;
     const int px = static_cast<int>(std::max(6.f, it.h * s.fh) + 0.5f);
-    SelectObject(s.dc, softFont(s, px));
+    SelectObject(s.dc, softFont(s, px, it.mono));
     if (!GetTextExtentPoint32W(s.dc, it.str.c_str(), static_cast<int>(it.str.size()), ext)) return false;
     int x0 = static_cast<int>(it.x * s.fw + 0.5f) - 2;
     if (it.align == 1) x0 -= ext->cx / 2;
@@ -554,6 +571,7 @@ DWORD WINAPI overlayThread(void*) {
         }
         if (!owner || !IsWindow(owner)) {
             owner = findGameWindow();
+            g_owner = owner;
             if (overlay) DestroyWindow(overlay);
             overlay = nullptr;
             if (!owner) continue;
@@ -680,6 +698,37 @@ void overlayEndFrame() {
     g_published.swap(g_building);
     g_dirty = true;
     SetEvent(g_wake);
+}
+
+HWND overlayGameWindow() { return g_owner.load(); }
+
+void overlayText(const std::string& utf8, float x, float y, float size, uint32_t rgba, int align, bool mono) {
+    if (utf8.empty() || (rgba & 0xFF) == 0) return;
+    Item it{TEXT_, x, y, 0, size, rgba, align, wide(utf8.c_str())};
+    it.mono = mono;
+    g_building.push_back(it);
+}
+
+float overlayMonoAdvance(float size, int w, int h) {
+    static std::mutex lock;
+    static std::map<int, int> cells;  // px -> cell width in px
+    if (w <= 0 || h <= 0) return 0.55f * size * h / std::max(w, 1);
+    const int px = monoPx(size, h);
+    std::lock_guard<std::mutex> g(lock);
+    auto c = cells.find(px);
+    if (c == cells.end()) {
+        int cell = static_cast<int>(0.55f * px + 0.5f);
+        if (HDC dc = CreateCompatibleDC(nullptr)) {
+            HFONT f = monoFont(px), old = static_cast<HFONT>(SelectObject(dc, f));
+            SIZE ext{};
+            if (GetTextExtentPoint32W(dc, L"0000000000", 10, &ext) && ext.cx > 0) cell = ext.cx / 10;
+            SelectObject(dc, old);
+            DeleteObject(f);
+            DeleteDC(dc);
+        }
+        c = cells.emplace(px, cell).first;
+    }
+    return static_cast<float>(c->second) / w;
 }
 
 LH_API void drawRect(float x, float y, float w, float h, uint32_t rgba) {

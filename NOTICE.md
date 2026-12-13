@@ -23,6 +23,20 @@ GTA VI or other Rockstar Games / Take-Two material or trademarks.
 No code from ScriptHook VI is used. `docs/SPAWNING.md` cites findings from its documentation, marked
 *(SHVI)* there.
 
+## Native names from public lists
+
+`data/natives-names-1794606036.json` (built by `tools/merge_names.py`) adds names, aliases and parameter names to the
+table above, from three public lists for the same build:
+
+- [ragetools/vi-natives](https://github.com/ragetools/vi-natives) (`natives.json`, `dist` branch, read 2026-12-12).
+  The repository states no licence. Only facts are taken (which name and parameter names belong to which native id,
+  and the confidence label); no descriptions or other text. Each entry links to its page on rage.tools.
+- [letilav0/VISE](https://github.com/letilav0/VISE) (`profiles/natives.1.0.2.1.json`), MIT, Copyright (c) its authors.
+- [NotHGM/gta6-hash-database](https://github.com/NotHGM/gta6-hash-database) (`data/natives/natives.tsv`), MIT for its
+  own work, Copyright (c) its authors; the names in it come from several sources it lists.
+
+The wrappers and table rows `tools/gen_natives.py` makes for these names are generated as described above.
+
 ## MinHook (BSD 2-Clause)
 
 LuzHook links [MinHook](https://github.com/TsudaKageyu/minhook) v1.3.3 by Tsuda Kageyu, fetched at

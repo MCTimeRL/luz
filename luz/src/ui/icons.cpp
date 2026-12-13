@@ -167,8 +167,8 @@ void Kit::icon(Gfx &g, Icon id, float cx, float cy, float size, D2D1_COLOR_F col
 }
 
 // Bound the decoded surface and cache failures as well. A broken or missing logo uses the monogram.
-bool Kit::logo(Gfx &g, const std::wstring &path, float x, float cy, bool enabled) {
-    if (path.empty()) return false;
+static ID2D1Bitmap1* cachedPhoto(Gfx& g, auto& logos_, const std::wstring& path, float maxSize) {
+    if (path.empty()) return nullptr;
     auto [slot, fresh] = logos_.try_emplace(path);
     auto &bitmap = slot->second;
     if (fresh) {
@@ -183,20 +183,44 @@ bool Kit::logo(Gfx &g, const std::wstring &path, float x, float cy, bool enabled
                                                       WICDecodeMetadataCacheOnDemand, &decoder)) ||
             FAILED(decoder->GetFrame(0, &frame)) || FAILED(frame->GetSize(&w, &h)) || !w || !h || w > 4096 ||
             h > 4096 || FAILED(factory->CreateBitmapScaler(&scaler)))
-            return false;
-        const float k = 128.f / std::max(w, h);
+            return nullptr;
+        const float k = maxSize / std::max(w, h);
         if (FAILED(scaler->Initialize(frame.Get(), std::max(1u, UINT(w * k)), std::max(1u, UINT(h * k)),
                                       WICBitmapInterpolationModeFant)) ||
             FAILED(factory->CreateFormatConverter(&convert)) ||
             FAILED(convert->Initialize(scaler.Get(), GUID_WICPixelFormat32bppPBGRA, WICBitmapDitherTypeNone, nullptr, 0,
                                        WICBitmapPaletteTypeMedianCut)) ||
             FAILED(g.dc->CreateBitmapFromWicBitmap(convert.Get(), nullptr, &bitmap)))
-            return false;
+            return nullptr;
     }
+    return bitmap.Get();
+}
+
+bool Kit::photo(Gfx& g, const std::wstring& path, D2D1_RECT_F dst, float alpha, bool park) {
+    auto* image = cachedPhoto(g, logos_, path, park ? 960.f : 512.f);
+    if (!image) return false;
+    const auto size = image->GetSize();
+    if (!park) {
+        const float k = std::min((dst.right-dst.left)/size.width, (dst.bottom-dst.top)/size.height);
+        const float x = (dst.left+dst.right)/2, y = (dst.top+dst.bottom)/2;
+        g.dc->DrawBitmap(image, D2D1::RectF(x-size.width*k/2,y-size.height*k/2,x+size.width*k/2,y+size.height*k/2), alpha);
+        return true;
+    }
+    const float ratio = (dst.right - dst.left) / (dst.bottom - dst.top);
+    const float w = std::min(size.width * (park ? .51f : 1.f), size.height * ratio);
+    const float h = w / ratio;
+    const float x = size.width * (park ? .515f : .5f), y = size.height * (park ? .685f : .5f);
+    g.dc->DrawBitmap(image, dst, alpha, D2D1_INTERPOLATION_MODE_LINEAR,
+                     D2D1::RectF(x-w/2, y-h/2, x+w/2, y+h/2));
+    return true;
+}
+
+bool Kit::logo(Gfx &g, const std::wstring &path, float x, float cy, bool enabled) {
+    auto* bitmap = cachedPhoto(g, logos_, path, 128.f);
     if (!bitmap) return false;
     const auto sz = bitmap->GetPixelSize();
     const float k = 24 * s_ / std::max(sz.width, sz.height), cx = x + 23 * s_;
-    g.dc->DrawBitmap(bitmap.Get(),
+    g.dc->DrawBitmap(bitmap,
                      D2D1::RectF(cx - k * sz.width, cy - k * sz.height, cx + k * sz.width, cy + k * sz.height),
                      enabled ? 1.f : 0.55f);
     return true;

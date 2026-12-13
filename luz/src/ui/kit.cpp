@@ -55,6 +55,7 @@ void Kit::drop() {
     logo_ = logoSparks_ = shadow_ = switchGlow_ = Sign{};
     for (auto& c : chipGlow_) c = Sign{};
     horizon_.Reset();
+    for (auto& m : mini_) m.Reset();
     for (auto& frame : wind_) frame.Reset();
     clearLogos();
     brush_.Reset();
@@ -65,6 +66,12 @@ void Kit::drop() {
     fadeBottom_.Reset();
     glow_.Reset();
     layouts_.clear();
+}
+
+ID2D1Bitmap1* Kit::miniature(Gfx& g, Sky sky) {
+    auto& frame = mini_[static_cast<int>(sky)];
+    if (!frame) frame = bakeHorizon(g,.6f,sky);
+    return frame.Get();
 }
 
 void Kit::prepare(Gfx& g, float h) {
@@ -218,26 +225,30 @@ void Kit::endPage(Gfx& g) {
 
 void Kit::tabs(Gfx& g, const Card& c, const std::vector<TabLabel>& tabs, int active, double t) {
     const float s = c.s, cy = c.y + kTitleY * s;
-    const Font nameF = heading(tabs.size()>3 ? 28.f : 32.f, s);
+    const Font nameF = heading(tabs.size() >= 6 ? 23.f : tabs.size() == 5 ? 26.f : tabs.size()>3 ? 28.f : 32.f, s);
     const float cw = chip(g, L"9", c.x1, cy, kChipCard, t);
     const float keys = cw + 8 * s + chip(g, L"7", c.x1 - cw - 8 * s, cy, kChipCard, t);
-    const float room = c.x1 - c.x0 - keys - 24 * s;
+    const float room = c.x1 - c.x0 - keys - (tabs.size()>=6 ? 14 : 24) * s;
+    const float inset = (tabs.size()>=6 ? 29 : 36) * s;
     struct Position { float x, w; };
     std::vector<Position> pos;
     float x = 0;
     for (const auto& tab : tabs) {
-        float width = size(g, tab.name, nameF).width + 36 * s;
+        float width = tabs.size()>=7 && int(pos.size())!=active ? 58*s : size(g, tab.name, nameF).width + inset;
         pos.push_back({x, width});
-        x += width + (tabs.size()>3 ? 20 : 32) * s;
+        x += width + (tabs.size() >= 6 ? 10 : tabs.size() == 5 ? 14 : tabs.size()>3 ? 20 : 32) * s;
     }
+    tabHits_.clear();
     auto a = pos[active];
     tabScroll_ = std::clamp(tabScroll_, std::min(a.x, a.x + a.w - room), a.x);
     g.dc->PushAxisAlignedClip({c.x0 - 2 * s, cy - 34 * s, c.x0 + room, cy + 40 * s}, D2D1_ANTIALIAS_MODE_ALIASED);
     for (int i = 0; i < static_cast<int>(tabs.size()); ++i) {
         const float tx = c.x0 + pos[i].x - tabScroll_;
+        tabHits_.push_back({std::max(c.x0, tx-6*s), cy-32*s,
+                            std::min(c.x0+room, tx+pos[i].w+6*s), cy+32*s});
         const bool on = i == active;
-        icon(g, tabs[i].icon, tx + 13*s, cy, 26*s, on ? accent(false) : muted());
-        textMid(g, tabs[i].name, nameF, tx + 36 * s, cy, on ? white() : muted());
+        icon(g, tabs[i].icon, tx + inset*.36f, cy, inset*.72f, on ? accent(false) : muted());
+        if (tabs.size()<7 || on) textMid(g, tabs[i].name, nameF, tx + inset, cy, on ? white() : muted());
         if (on) {
             underline_->SetStartPoint({tx, 0});
             underline_->SetEndPoint({tx + pos[i].w, 0});

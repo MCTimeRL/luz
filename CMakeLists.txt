@@ -23,7 +23,7 @@ add_library(minhook STATIC
   ${minhook_SOURCE_DIR}/src/hde/hde64.c)
 target_include_directories(minhook PUBLIC ${minhook_SOURCE_DIR}/include)
 
-set(HOOK_SOURCES src/crash.cpp src/overlay.cpp src/console.cpp src/trace.cpp src/input.cpp src/spawn.cpp src/flow.cpp src/patterns.cpp src/snap.cpp src/saves.cpp)
+set(HOOK_SOURCES src/crash.cpp src/overlay.cpp src/console.cpp src/trace.cpp src/input.cpp src/spawn.cpp src/outfit.cpp src/flow.cpp src/patterns.cpp src/snap.cpp src/saves.cpp src/cash.cpp src/tracked.cpp)
 
 # The hook: LuzHook.dll in the layer's mods folder (+ LuzHook.lib, the import library plugins may link to).
 # It loads the plugins in mods\Luz.
@@ -37,6 +37,7 @@ add_subdirectory(luz)
 # Release zip: mods\LuzHook.dll and mods\Luz\ (plugins, manifests), as they go into a layer's mods folder; SDK\.
 install(TARGETS LuzHook RUNTIME DESTINATION mods ARCHIVE DESTINATION SDK/lib)
 install(TARGETS Luz LuzMenu RUNTIME DESTINATION mods/Luz)
+install(FILES brand/shots/ingame-2-park-car.jpg DESTINATION mods/Luz/previews RENAME park.jpg)
 install(FILES luz/manifests/LuzHook.luz.json luz/manifests/LuzMenu.luz.json luz/manifests/worldsmith.luz.json
   DESTINATION mods/Luz)
 install(DIRECTORY sdk/inc/ DESTINATION SDK/inc)

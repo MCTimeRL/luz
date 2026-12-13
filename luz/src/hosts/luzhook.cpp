@@ -39,6 +39,8 @@ const Api* bind(const char** missing) {
     get(api.blockGameKey, "blockGameKey");
     get(api.pluginsReload, "pluginsReload");
     get(api.isDevMode, "isDevMode");
+    api.setStoryCash = reinterpret_cast<decltype(api.setStoryCash)>(GetProcAddress(m, "setStoryCash"));
+    api.spawnVehicle = reinterpret_cast<decltype(api.spawnVehicle)>(GetProcAddress(m, "spawnVehicle"));
     return ok ? &api : nullptr;
 }
 

@@ -219,7 +219,7 @@ int main() {
         int keys = 0;
         for (const auto& p : lm.pages)
             for (const auto& it : p.items)
-                for (const char* k : kFeatureKeys) keys += it.setting == std::string("player.") + k;
+                for (int f = 0; f < kFeatureCount; f++) keys += it.setting == std::string(featureSection(f)) + kFeatureKeys[f];
         check(read && lm.applies == "live" && lm.settingsFile == "settings\\LuzMenu.ini" && keys == kFeatureCount,
               "LuzMenu.luz.json: read, live, every feature's INI key in it");
     }

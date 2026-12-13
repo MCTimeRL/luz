@@ -15,6 +15,14 @@ using KeyboardHandler = void (*)(DWORD key, WORD repeats, BYTE scanCode, BOOL is
 constexpr uint32_t kBlockKeyboard = 1;  // LH_BLOCK_KEYBOARD
 constexpr uint32_t kBlockPadNav = 2;    // LH_BLOCK_PAD_NAV
 
+// LuzHook's Vector3 and Entity (sdk/inc/types.h), for the exports that take them.
+struct HookVector {
+    float x, y, z, w;
+};
+struct HookEntity {
+    uint64_t a, b;
+};
+
 struct Api {
     void (*scriptRegister)(HMODULE, void (*)());
     void (*scriptUnregister)(HMODULE);
@@ -36,6 +44,9 @@ struct Api {
     void (*blockGameKey)(int);
     void (*pluginsReload)();         // every plugin, at the end of this tick
     BOOL (*isDevMode)();             // settings\LuzHook.ini dev=1: the console (`) is on
+    // Optional (null in an older LuzHook):
+    int (*setStoryCash)(long long);  // the cash to the dollar: 1 done, 2 not yet, 0 no
+    BOOL (*spawnVehicle)(uint64_t, HookVector, float, HookEntity*);
 };
 
 // The exports of the LuzHook.dll in this process. Null when it isn't loaded or lacks an export; the missing export's

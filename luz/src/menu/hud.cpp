@@ -37,7 +37,7 @@ std::wstring clock(double seconds) {
     return b;
 }
 
-// The compass point for a heading (the game's: degrees, counter-clockwise from north).
+// The compass point for a heading (degrees, counter-clockwise from north; game.cpp converts the game's radians).
 const wchar_t *compass(float heading, bool de) {
     static const wchar_t *en[8] = {L"N", L"NW", L"W", L"SW", L"S", L"SE", L"E", L"NE"};
     static const wchar_t *ge[8] = {L"N", L"NW", L"W", L"SW", L"S", L"SO", L"O", L"NO"};
@@ -284,16 +284,19 @@ void MenuScreen::paintHud(Gfx &g, float w, float h, double t, float alpha) {
             for (int l = 0; l < kLiveCount; ++l) {
                 const int v = pins[l];
                 if (v == kUnpinned) continue;
-                const auto label = l == kHealth    ? tr(L"Health")
-                                   : l == kStamina ? tr(L"Stamina")
-                                   : l == kWanted  ? tr(L"Wanted level")
-                                                   : tr(L"Vital " + std::to_wstring(l - kVital0 + 1));
+                const auto label = l == kHealth      ? tr(L"Health")
+                                   : l == kStamina   ? tr(L"Stamina")
+                                   : l == kWanted    ? tr(L"Wanted level")
+                                   : l == kCash      ? tr(L"Cash")
+                                   : l == kVehBody   ? tr(L"Body")
+                                   : l == kVehEngine ? tr(L"Engine")
+                                   : l == kCruise    ? tr(L"Cruise control")
+                                                     : tr(L"Vital " + std::to_wstring(l - kVital0 + 1));
                 kit_.textMid(g, label, smallF, x0, cy, white(0.9f));
                 if (l == kWanted)
                     stars(g, x1, cy, v, 18 * k, 1, false);
                 else
-                    kit_.textMid(g, formatValue(v, l == kHealth ? Unit::Count : Unit::Permille, de), value, x1, cy,
-                                 white(), 2);
+                    kit_.textMid(g, formatValue(v, kLiveRange[l].unit, de), value, x1, cy, white(), 2);
                 cy += 36 * k;
             }
             break;

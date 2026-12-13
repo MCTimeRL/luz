@@ -227,6 +227,7 @@ std::mutex g_scriptsLock;
 std::vector<Script*> g_scripts;
 std::vector<Script*> g_pending;  // registered, picked up at the next tick
 Script* g_current;
+bool g_cleaning;  // reloadPlugins deletes the tracked entities: natives allowed on the tick, outside any fiber
 void* g_tickFiber;
 DWORD g_tickThread;
 
@@ -657,6 +658,13 @@ void reloadPlugins() {
         }), g_keyboard.end());
     }
     purgeDead();
+    // In the elected game script thread like the scripts, so the entities' flags can be cleared too. Until
+    // 2026-12-12 these calls were refused (no fiber current): nothing tracked was ever removed.
+    size_t gone = 0;
+    g_cleaning = true;
+    for (auto& p : g_plugins) gone += entitiesRemoveOf(p.module);
+    g_cleaning = false;
+    if (gone) lhLog("removed %zu entities the plugins had tracked", gone);
     for (auto& p : g_plugins) FreeLibrary(p.module);
     g_plugins.clear();
     lhLog("plugins unloaded (%zu), loading them again", before);
@@ -825,7 +833,7 @@ LH_API void nativePush64(uint64_t cell) {
 uint64_t* callNative(bool counted) {
     memset(g_ret, 0, sizeof(g_ret));
     g_lastFault = 0;
-    if (GetCurrentThreadId() != g_tickThread || !g_current) {
+    if (GetCurrentThreadId() != g_tickThread || (!g_current && !g_cleaning)) {
         warnOnce(g_id, "called outside a script fiber: refused");
         return g_ret;
     }

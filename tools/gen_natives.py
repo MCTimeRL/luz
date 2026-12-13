@@ -13,6 +13,8 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SRC = ROOT / "data" / "natives-1794606036.json"
+# Names, aliases and parameter names from the public lists (tools/merge_names.py); optional.
+NAMES = ROOT / "data" / "natives-names-1794606036.json"
 OUT = ROOT / "sdk" / "inc" / "natives.h"
 TABLE = ROOT / "src" / "native_table.inc"
 # One letter per parameter: int, hash, float, bool, any, entity, vector3.
@@ -21,6 +23,14 @@ CODES = {"int": "i", "uint": "h", "float": "f", "bool": "b", "any": "a", "entity
 TYPES = {"int": "int", "uint": "Hash", "float": "float", "bool": "BOOL", "any": "Any",
          "entity": "Entity", "vector3": "Vector3", None: "void"}
 CELLS = {"entity": 2, "vector3": 2}
+# Parameter names that would clash in C++ (keywords, the SDK's own types, Windows macros).
+RESERVED = {"default", "delete", "new", "this", "class", "struct", "union", "int", "float", "bool", "char", "long",
+            "short", "double", "void", "auto", "register", "case", "break", "const", "Hash", "Entity", "Vector3",
+            "Any", "BOOL", "near", "far", "min", "max", "interface", "small", "IN", "OUT", "operator", "template",
+            "typename", "namespace", "public", "private", "protected", "friend", "virtual", "export", "volatile",
+            "signed", "unsigned", "goto", "return", "switch", "while", "for", "do", "if", "else", "static", "extern",
+            "inline", "true", "false", "nullptr", "sizeof", "typedef", "enum", "try", "catch", "throw", "using",
+            "and", "or", "not", "xor", "explicit", "mutable", "TRUE", "FALSE", "NULL", "ped", "player"}
 
 
 def ret_type(r):
@@ -34,6 +44,25 @@ def ret_type(r):
 def main():
     db = json.loads(SRC.read_text(encoding="utf-8"))
     natives = db["natives"]
+    # The merged names: a native we have unnamed takes its new name (the old one stays an alias); every native gets
+    # its other known names as aliases and, where known, its parameters' names.
+    extra = json.loads(NAMES.read_text(encoding="utf-8"))["natives"] if NAMES.exists() else {}
+    merged = {}
+    for name, v in natives.items():
+        e = extra.get(v["id"], {})
+        v = dict(v)
+        v["aliases"] = e.get("aliases", [])
+        v["param_names"] = e.get("param_names")
+        v["url"] = e.get("url")
+        v["old_name"] = None
+        if "name" in e:
+            v["confidence"] = e.get("confidence") or v["confidence"]
+            v["old_name"] = name  # _0x<id> in _UNNAMED: kept as a wrapper there, and in the table
+            v["old_namespace"] = v["namespace"]
+            v["namespace"] = e.get("namespace") or v["namespace"]
+            name = e["name"]
+        merged[name] = v
+    natives = merged
     by_ns = {}
     for name, v in natives.items():
         cells = sum(CELLS.get(p, 1) for p in v["params"])
@@ -54,15 +83,30 @@ def main():
         '#include "nativecaller.h"',
         "",
     ]
-    for ns in sorted(by_ns):
+    for ns in sorted(set(by_ns) | {v["old_namespace"] for v in natives.values() if v.get("old_namespace")}):
         out.append(f"namespace {ns} {{")
-        for name, v in sorted(by_ns[ns]):
-            params = ", ".join(f"{TYPES[p]} p{i}" for i, p in enumerate(v["params"]))
-            args = "".join(f", p{i}" for i in range(len(v["params"])))
+        for name, v in sorted(by_ns.get(ns, [])):
+            pn = v.get("param_names") or [f"p{i}" for i in range(len(v["params"]))]
+            pn = [n if n not in RESERVED else n + "_" for n in pn]
+            params = ", ".join(f"{TYPES[p]} {pn[i]}" for i, p in enumerate(v["params"]))
+            args = "".join(f", {pn[i]}" for i in range(len(v["params"])))
             r = ret_type(v["ret"])
             ret = "" if r == "void" else "return "
-            out.append(f"\t// {v['confidence']}")
+            note = v["confidence"] + (f"; also {', '.join(v['aliases'])}" if v["aliases"] else "")
+            out.append(f"\t// {note}")
             out.append(f"\tstatic inline {r} {name}({params}) {{ {ret}lh::invoke<{r}>({v['id']}ull{args}); }}")
+            for a in v["aliases"]:
+                out.append(f"\tstatic inline {r} {a}({params}) {{ {ret}{name}({', '.join(pn[:len(v['params'])])}); }}")
+        # The old _0x<id> names of natives named since, where plugins may still call them.
+        for name, v in sorted((n, v) for n, v in natives.items() if v.get("old_namespace") == ns):
+            pn = v.get("param_names") or [f"p{i}" for i in range(len(v["params"]))]
+            pn = [n if n not in RESERVED else n + "_" for n in pn]
+            params = ", ".join(f"{TYPES[p]} {pn[i]}" for i, p in enumerate(v["params"]))
+            r = ret_type(v["ret"])
+            ret = "" if r == "void" else "return "
+            out.append(f"\t// now {v['namespace']}::{name}")
+            out.append(f"\tstatic inline {r} {v['old_name']}({params}) {{ {ret}lh::invoke<{r}>({v['id']}ull"
+                       f"{''.join(', ' + x for x in pn)}); }}")
         out.append("}")
         out.append("")
     OUT.write_text("\n".join(out), encoding="utf-8", newline="\n")
@@ -70,13 +114,17 @@ def main():
 
     # {id, name, params, ret, confidence}; ret is a param letter, "" for none, or "cN" for N raw cells.
     rows = ["// Generated by tools/gen_natives.py from the GTA VI NativeDB (CC BY 4.0, see NOTICE.md). Do not edit."]
+    count = 0
     for name, v in sorted(natives.items()):
         r = v["ret"]
         ret = "" if r is None else ("c" + r[5:]) if r.startswith("cells") else CODES[r]
         params = "".join(CODES[p] for p in v["params"])
-        rows.append(f'{{{v["id"]}ull, "{name}", "{params}", "{ret}", "{v["confidence"]}"}},')
+        for n in [name] + v["aliases"] + ([v["old_name"]] if v["old_name"] else []):  # an alias is a row of its own: the console and the tracer take it too
+            conf = v["confidence"] if n == name else f"alias of {name}"
+            rows.append(f'{{{v["id"]}ull, "{n}", "{params}", "{ret}", "{conf}"}},')
+            count += 1
     TABLE.write_text("\n".join(rows) + "\n", encoding="utf-8", newline="\n")
-    print(f"{TABLE}: {len(natives)} rows")
+    print(f"{TABLE}: {count} rows ({len(natives)} natives and their aliases)")
 
 
 if __name__ == "__main__":

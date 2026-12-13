@@ -43,6 +43,14 @@ void WINAPI onScriptGone(void* value) {
 
 void waitMs(unsigned ms) { g_vh->scriptWait(ms); }
 int addCash() { return g_vh->addStoryCash ? g_vh->addStoryCash() : 0; }
+int setCash(long long amount) { return g_vh->setStoryCash(amount); }
+bool spawnCar(uint64_t key, float x, float y, float z, float heading, uint64_t out[2]) {
+    luz::hook::HookEntity e{};
+    if (!g_vh->spawnVehicle(key, {x, y, z, 0}, heading, &e)) return false;
+    out[0] = e.a;
+    out[1] = e.b;
+    return true;
+}
 void logLine(const char* s) { g_vh->logLine(s); }
 
 void scriptMain() {
@@ -51,7 +59,10 @@ void scriptMain() {
     luz::menu::GameHost host;
     host.wait = waitMs;
     host.addStoryCash = g_vh->addStoryCash ? addCash : nullptr;
+    host.setStoryCash = g_vh->setStoryCash ? setCash : nullptr;
+    host.spawnVehicle = g_vh->spawnVehicle ? spawnCar : nullptr;
     host.log = logLine;
+    host.nativeExists = g_vh->nativeExists;
     g_vh->logLine(lh::g_native.ready() ? "LuzMenu: ready" : "LuzMenu: ready, but this LuzHook has no native exports");
     for (;;) {
         luz::hook::updateClock(*g_vh, false);

@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "menu/player.h"
+#include "menu/vehicles.h"
 #include "ui/cardlock.h"
 #include "ui/kit.h"
 #include "ui/overlay.h"
@@ -49,8 +50,10 @@ public:
 
 private:
     // Toggle, Choice, Slider: a feature (or a setting on the Settings tab). Live: a live value, as a slider. Stars:
-    // the wanted level (live) or the highest one (a feature). Page: opens a page of rows.
-    enum class Kind { Header, Toggle, Choice, Slider, Live, Stars, Action, Value, KeyBind, Reset, Page };
+    // the wanted level (live) or the highest one (a feature). Page: opens a page of rows. Pick: one of a list that
+    // only the card keeps (a look or part for the vehicle you are in, the vehicle to spawn).
+    enum class Kind { Control, Header, Toggle, Choice, Slider, Live, Stars, Action, Value, KeyBind, Reset, Page, Pick, Catalog, More, Filter, Inventory, Destination };
+    enum class Pick { Look, Part, Group };
     struct Row {
         Kind kind = Kind::Header;
         std::wstring label, help, note;  // English; NOTE: a side effect, shown in amber
@@ -59,6 +62,8 @@ private:
         bool settable = true;            // Live: 4 and 6 change it (false: it can only be pinned)
         Act act = Act::Heal;             // Action
         int page = -1;                   // Page: which
+        Pick pick = Pick::Look;          // Pick: of what
+        int slot = -1;                   // Pick (Look, Part): which slot
         std::string setting;             // Choice, KeyBind, Toggle on the settings tab: "section.key"
         std::vector<std::wstring> options;
         std::vector<std::string> values;  // Choice on a settings tab: what each option writes (empty: the language's)
@@ -96,6 +101,11 @@ private:
     // up (in VODKA, all six), and the page row then stays closed.
     bool vitalsKnown() const;
     std::wstring valueText(const Row& r, int v) const;
+    int pickCount(const Row& r) const;
+    int pickValue(const Row& r) const;   // -1: none chosen yet
+    std::wstring pickName(const Row& r, int v) const;
+    void setPick(Row& r, int v);
+    bool vehicleRow(const Row& r) const;  // acts on the vehicle you are in
     void say(const std::wstring& text, ui::Tone tone, double t);
     void writeIni(const std::string& key, const std::string& v);
     void paintCard(ui::Gfx& g, float w, float h, double t, double dt);
@@ -161,6 +171,24 @@ private:
     double nextLook_ = 0;
     ULONGLONG lookTime_ = 0;
     long long cashBefore_ = -1, cashAfter_ = -1;
+    // The vehicle tab: looks and parts set on the vehicle you are in (the game can't read them back), and the
+    // vehicle to spawn.
+    int lookSel_[kLookSlots], partSel_[kPartSlots];
+    uint32_t lookVehicle_ = 0;
+    int spawnGroup_ = 0;
+    bool mouseHeld_ = true;
+    Location saved_[5]{};
+    Location destination(const Row& r) const;
+    void saveSpot(int slot, bool clear, double t);
+    int inventoryFilter_ = 0;
+    std::bitset<256> starred_;
+    void switchTab(int index, double t);
+    std::wstring filterName(int index) const;
+    void refreshInventory(int focus = -1);
+    int previewId_ = -1;
+    double previewAt_ = -1;
+    void showModels(size_t count = 7);
+    bool spawnGetIn_ = true;
     bool isOpen_ = false;
     float amount_ = 0;
     double openedAt_ = 0, last_ = 0, pageAt_ = -10;
