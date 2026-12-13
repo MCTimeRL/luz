@@ -1,0 +1,9 @@
+{
+  "luzlink-host": ["Host view at the meeting point", "Treffpunkt aus Sicht des Hosts"],
+  "luzlink-guest": ["The same moment on the guest PC", "Derselbe Moment auf dem Gast-PC"],
+  "luzlink-ride": ["Driver and passenger on a shared ride", "Fahrer und Beifahrer bei der gemeinsamen Fahrt"],
+  "luzlink-session": ["The F4 session menu in story mode", "Das F4-Sitzungsmenü im Story-Modus"],
+  "luzhook-console": ["Inspecting a plugin in the LuzHook console", "Plugin-Prüfung in der LuzHook-Konsole"],
+  "luz-mods": ["Managing plugins in the F3 menu", "Plugin-Verwaltung im F3-Menü"],
+  "luzmenu-drive": ["The driving HUD on the road", "Fahr-HUD während der Fahrt"]
+}

@@ -1,6 +1,7 @@
 """Hero banners and social previews for the three repositories: an in-game screenshot, the neon wordmark
 (brand\\luz-wordmark-clear.svg) and the part's name, rendered by Edge. Output: build\\brand\\proof\\hero-*.png."""
 import subprocess
+import sys
 from pathlib import Path
 
 repo = Path(__file__).resolve().parents[2]
@@ -10,6 +11,8 @@ edge = r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'
 out = repo / 'build/brand/proof'
 
 parts = {
+    'luzlink': dict(bg='ingame-3-coquette.jpg', pos='60% 48%', suffix='link', mode='Windows x64', color='#ff8fbd',
+                    line='Two-player story co-op', chips=['F4 &nbsp;LuzLink', 'LAN', 'Peer-to-peer']),
     'luz': dict(bg='ingame-1-street.jpg', pos='30% 30%', suffix='', color='#ff8fbd',
                 line='Mod manager &nbsp;·&nbsp; Trainer &nbsp;·&nbsp; HUD', chips=['F3 &nbsp;Luz', 'F2 &nbsp;LuzMenu', 'LuzHook']),
     'luzmenu': dict(bg='ingame-4-live-hud.jpg', pos='60% 40%', suffix='menu', color='#ffc98a',
@@ -40,15 +43,18 @@ html,body{{margin:0;width:{w}px;height:{h}px;overflow:hidden;background:#100e21}
 .bar{{position:absolute;left:0;right:0;bottom:0;height:{7*big:.0f}px;background:linear-gradient(90deg,#ff5aa3,#ff8f8a 55%,#5ee7dd)}}
 </style></head><body><div class="bg"></div><div class="shade"></div>
 <div class="box"><div class="mark"><img src="file:///{mark.as_posix()}">{suffix}</div>
-<div class="line">{p['line']}</div><div class="sub">for GTA VI story mode on PC &nbsp;·&nbsp; offline only</div>
+<div class="line">{p['line']}</div><div class="sub">for GTA VI story mode on PC &nbsp;·&nbsp; {p.get("mode", "offline only")}</div>
 <div class="chips">{chips}</div></div><div class="bar"></div></body></html>'''
 
 
+out.mkdir(exist_ok=True, parents=True)
 for name, p in parts.items():
+    if len(sys.argv)>1 and name not in sys.argv[1:]:
+        continue
     for kind, (w, h) in {'hero': (1600, 600), 'social': (1280, 640)}.items():
         page = out / f'{kind}-{name}.html'
         page.write_text(html(p, w, h), encoding='utf-8')
         png = out / f'{kind}-{name}.png'
         subprocess.run([edge, '--headless=new', '--disable-gpu', '--hide-scrollbars', '--allow-file-access-from-files',
-                        f'--window-size={w},{h}', f'--screenshot={png}', page.as_uri()], capture_output=True, timeout=60)
+                        f'--user-data-dir={out / "edge-profile"}', '--no-first-run', f'--window-size={w},{h}', f'--screenshot={png}', page.as_uri()], capture_output=True, timeout=60)
         print(png.name, png.exists())

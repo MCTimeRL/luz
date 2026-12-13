@@ -1,5 +1,7 @@
 # Contributing to Luz
 
+[Propose a collaboration · Kooperation vorschlagen](https://github.com/acuteflower/luz/issues/new?template=collaboration.md) · [In-game captures · Spielaufnahmen](docs/brand/ingame/README.md)
+
 Pull requests are welcome. A small reproducible test, a clearer SDK example or a compatibility report for your layer is a good first contribution.
 
 - **Everything is here:** LuzHook (`src`, `sdk`), Luz and LuzMenu (`luz`), the tests, tools, examples and the website (`brand/site` makes `docs` and the READMEs; edit the texts there, not the generated files). Update the English and German copies together.

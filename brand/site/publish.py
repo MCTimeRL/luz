@@ -1,3 +1,4 @@
+from community import invitation, gallery, section
 from pathlib import Path
 import re,json
 root=Path(__file__).resolve().parents[2]
@@ -52,7 +53,7 @@ for de in (False,True):
 <link rel="stylesheet" href="brand/site.css">
 <style>.duo{{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:18px}}.duo article,details{{border:1px solid #ffffff25;border-radius:20px;padding:24px;background:#ffffff06}}summary{{cursor:pointer;font-weight:700}}details+details{{margin-top:12px}}.duo b{{color:var(--accent)}}code{{overflow-wrap:anywhere}}header img{{width:100%;margin:0;height:auto}}kbd{{background:#37274c;padding:.2em .5em;border-radius:6px}}</style></head>
 <body style="--accent:#94f3e5">{nav}<main>
-<header><img width="1280" height="360" src="brand/link.svg" alt="LuzLink · Two players. One getaway."></header>
+<header><img width="1600" height="600" src="brand/hero-luzlink.png" alt="LuzLink · Two-player story co-op"></header>
 <div class="lead"><div><div class="eyebrow">GTA VI · 2 {t('players','Spieler')} · Windows x64</div>
 <h1>{t('You drive. I’ll navigate.','Du fährst. Ich lotse.')}</h1><p>{desc}</p>
 <div class="actions"><a href="{release}">↓ LuzLink 0.14.0</a><a href="#start">{t('First session','Erste Sitzung')} ↓</a></div></div>
@@ -66,6 +67,15 @@ for de in (False,True):
 <details><summary>{t('What if joining fails?','Was tun, wenn der Beitritt scheitert?')}</summary><p>{t('Check both versions and F4 diagnostics. Return an LR- code privately to the host if shown. Direct connections may reveal your IP to the other player.','Beide Versionen und die F4-Diagnose prüfen. Falls angezeigt, LR-Code privat an den Host zurückgeben. Bei Direktverbindungen kann dein Gegenüber deine IP sehen.')}</p></details>
 <div class="actions"><a href="{gh}link/blob/main/{t('README.md','README.de.md')}">{t('Controls','Tasten')}</a><a href="{gh}link/issues/new/choose">Support</a><a href="{hook}">LuzHook SDK</a></div></section></main>
 <footer>{t('Independent fan project. No affiliation with Rockstar Games.','Unabhängiges Fanprojekt ohne Verbindung zu Rockstar Games.')} · MIT</footer></body></html>"""
+  if name == 'LuzLink':
+   s = s.replace('brand/social.png','brand/social-luzlink.png')
+   description = t('In free roam, try a route only one of you knows. The passenger can mark the next turn with B while the driver keeps moving. If you lose sight of each other, use Y to agree on a meeting point. Once you are together, press T to request a role swap.', 'Probiert im freien Spiel eine Strecke aus, die nur einer von euch kennt. Der Beifahrer markiert die nächste Abzweigung mit B, während der Fahrer die Straße im Blick behält. Falls ihr euch verliert, verabredet euch über Y an einem Treffpunkt. Dort könnt ihr mit T einen Rollentausch anfragen.')
+   s = s.replace('<section><h2>', '<section><h2>' + t('A route for two','Zu zweit unterwegs') + '</h2><p>' + description + '</p></section><section><h2>',1)
+  s = s.replace('<div class="actions">','<div class="actions"><a href="#collab">'+t('Collaborate','Mitmachen')+'</a>',1)
+  # Keep the download as the first, highlighted action.
+  import re
+  s = re.sub(r'(<div class="actions">)(<a href="#collab">.*?</a>)(<a [^>]+>.*?</a>)',r'\1\3\2',s,count=1)
+  s = s.replace('</main>',gallery(name,de,True)+invitation(name,de,True)+'</main>')
   (docs/path).write_text(s,'utf8')
  p=root/t('README.md','README.de.md')
  md=site.readme(t('en','de'))
@@ -80,5 +90,8 @@ for de in (False,True):
 
 > VODKA · GTA VI 1.0.2.1 · Story {t('mode only. Back up your saves before testing.','Modus. Sichere vor dem Test deine Spielstände.')}
 """+md[b:]
+ marker = md.index('\n## ')
+ md = md[:marker] + '\n' + section('Luz',de) + md[marker:]
+ md = md.replace(' · [C++ Plugins](docs/plugins.md)', ' · [C++ Plugins](docs/plugins.md) · ['+t('Collaborate','Kooperation vorschlagen')+']('+gh+'/issues/new?template=collaboration.md)')
  p.write_text(md,'utf8')
 (docs/'sitemap.xml').write_text('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'+''.join('<url><loc>'+u+'</loc></url>\n' for u in urls)+'</urlset>\n','utf8')

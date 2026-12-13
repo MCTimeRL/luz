@@ -6,9 +6,23 @@
 
 Installiere Luz, verwalte Plugins mit **F3** und öffne das Fahr-HUD mit **F2**. Für zwei Spieler installiert ihr **LuzLink** auf beiden PCs und öffnet **F4** im Story-Modus.
 
-**[↓ Windows x64 · 1.0.0-rc.2](https://github.com/acuteflower/luz/releases/tag/v1.0.0-rc.2)** · [LuzLink · Koop](https://acuteflower.github.io/luz/luzlink.de.html) · [LuzHook SDK ↓](https://github.com/acuteflower/luz/releases/download/v1.0.0-rc.2/LuzHook-v1.0.0-rc.2-sdk.zip) · [C++ Plugins](docs/plugins.md)
+**[↓ Windows x64 · 1.0.0-rc.2](https://github.com/acuteflower/luz/releases/tag/v1.0.0-rc.2)** · [LuzLink · Koop](https://acuteflower.github.io/luz/luzlink.de.html) · [LuzHook SDK ↓](https://github.com/acuteflower/luz/releases/download/v1.0.0-rc.2/LuzHook-v1.0.0-rc.2-sdk.zip) · [C++ Plugins](docs/plugins.md) · [Kooperation vorschlagen](https://github.com/acuteflower/luz/issues/new?template=collaboration.md)
 
 > VODKA · GTA VI 1.0.2.1 · Story Modus. Sichere vor dem Test deine Spielstände.
+
+<!-- community:start -->
+## Mach mit bei Luz
+
+Wir freuen uns auf Mod-Teams, Launcher-Entwickler, Übersetzer und Spieler. Erzählt uns, woran ihr arbeitet und wo die Luz-Familie euch helfen könnte.
+
+- **Plugin-Entwicklung** — Zeigt uns an einem kleinen Plugin, welche SDK-Funktion ihr braucht. Mit einem konkreten Beispiel lässt sich eine Schnittstelle entwickeln, die auch anderen Mods hilft.
+- **Launcher-Teams** — Zeigt uns euren Runner, die Ordnerstruktur und den Updateablauf. Gemeinsam können wir Versionsprüfungen, geteilte Komponenten und die Deinstallation durchgehen.
+- **Spieler und Creator** — Schickt uns eine Anleitung, Übersetzung oder Spielaufnahme mit Auflösung, Sprache und gewünschter Namensnennung. Besonders hilfreich sind Beispiele mit Controller und Ultrawide-Monitor.
+
+[Kooperation vorschlagen](https://github.com/acuteflower/luz/issues/new?template=collaboration.md) · [Mitmachen](https://github.com/acuteflower/luz/blob/main/CONTRIBUTING.md) · [Screenshot-Leitfaden](https://github.com/acuteflower/luz/blob/main/docs/brand/ingame/README.md)
+
+<!-- community:end -->
+
 
 ## Ein Blick hinein
 

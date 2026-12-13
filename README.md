@@ -6,9 +6,23 @@
 
 Install once, then use **F3** to manage plugins or **F2** for the driving HUD. Adding a second player? Get **LuzLink** on both PCs and open **F4** in story mode.
 
-**[↓ Windows x64 · 1.0.0-rc.2](https://github.com/acuteflower/luz/releases/tag/v1.0.0-rc.2)** · [LuzLink · Co-op](https://acuteflower.github.io/luz/luzlink.html) · [LuzHook SDK ↓](https://github.com/acuteflower/luz/releases/download/v1.0.0-rc.2/LuzHook-v1.0.0-rc.2-sdk.zip) · [C++ Plugins](docs/plugins.md)
+**[↓ Windows x64 · 1.0.0-rc.2](https://github.com/acuteflower/luz/releases/tag/v1.0.0-rc.2)** · [LuzLink · Co-op](https://acuteflower.github.io/luz/luzlink.html) · [LuzHook SDK ↓](https://github.com/acuteflower/luz/releases/download/v1.0.0-rc.2/LuzHook-v1.0.0-rc.2-sdk.zip) · [C++ Plugins](docs/plugins.md) · [Collaborate](https://github.com/acuteflower/luz/issues/new?template=collaboration.md)
 
 > VODKA · GTA VI 1.0.2.1 · Story mode only. Back up your saves before testing.
+
+<!-- community:start -->
+## Collaborate with us
+
+We welcome other mod teams, launcher authors, translators and players. Tell us what you are building and where the Luz family could help.
+
+- **Plugin authors** — Show us the smallest plugin that demonstrates the SDK feature you need. A short example helps us design an API that works for other mods too.
+- **Launcher teams** — Tell us your supported runner, folder layout and update flow. We can work through version checks, shared dependencies and clean removal together.
+- **Players and creators** — Send us a guide, a translation or an in-game screenshot with your resolution, language and preferred credit. Controller and ultrawide examples are particularly useful.
+
+[Propose a collaboration](https://github.com/acuteflower/luz/issues/new?template=collaboration.md) · [Contributing](https://github.com/acuteflower/luz/blob/main/CONTRIBUTING.md) · [Screenshot guide](https://github.com/acuteflower/luz/blob/main/docs/brand/ingame/README.md)
+
+<!-- community:end -->
+
 
 ## Look inside
 
