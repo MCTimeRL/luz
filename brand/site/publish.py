@@ -69,8 +69,16 @@ for de in (False,True):
 <footer>{t('Independent fan project. No affiliation with Rockstar Games.','Unabhängiges Fanprojekt ohne Verbindung zu Rockstar Games.')} · MIT</footer></body></html>"""
   if name == 'LuzLink':
    s = s.replace('brand/social.png','brand/social-luzlink.png')
-   description = t('In free roam, try a route only one of you knows. The passenger can mark the next turn with B while the driver keeps moving. If you lose sight of each other, use Y to agree on a meeting point. Once you are together, press T to request a role swap.', 'Probiert im freien Spiel eine Strecke aus, die nur einer von euch kennt. Der Beifahrer markiert die nächste Abzweigung mit B, während der Fahrer die Straße im Blick behält. Falls ihr euch verliert, verabredet euch über Y an einem Treffpunkt. Dort könnt ihr mit T einen Rollentausch anfragen.')
-   s = s.replace('<section><h2>', '<section><h2>' + t('A route for two','Zu zweit unterwegs') + '</h2><p>' + description + '</p></section><section><h2>',1)
+   activities = [
+    (t('Take the long way home','Der lange Weg nach Hause'), t('Meet at the workshop, pick up a friend and swap seats. The driver picks the radio station. The passenger can tag a moving car with B or send directions with Y. Try a bike, a boat or a flight on the next trip.', 'Trefft euch an der Werkstatt, steigt zusammen ein und tauscht die Sitze. Der Fahrer wählt den Radiosender, der Beifahrer markiert mit B ein fahrendes Auto oder lotst euch über Y durch die Stadt. Probiert danach ein Motorrad, ein Boot oder einen Flug aus.')),
+    (t('Split up and meet again','Jeder hat eigene Pläne'), t('Explore separate interiors, invite your partner to a side activity or head out on a store robbery together. The default payout is split evenly. Save a favourite ride in the four-slot garage, share supplies and invite a friend home.', 'Erkundet getrennt verschiedene Gebäude, ladet euch zu Nebenaktivitäten ein oder überfallt zusammen einen Laden. Die Beute wird standardmäßig halbiert. Stellt euren Lieblingswagen in die Garage mit vier Plätzen, teilt Vorräte und ladet euch nach Hause ein.')),
+    (t('Two sides of a mission','Eine Mission aus zwei Perspektiven'), t('Experimental story features cover objectives, phone calls, dialogue and checkpoints. When a sequence follows one lead, the guest can watch or return to free roam. Help compare both screens after the next cutscene.', 'Der experimentelle Story-Koop umfasst Ziele, Anrufe, Dialoge und Checkpoints. Bei einer Szene für nur eine Figur kann der Gast zuschauen oder frei weiterspielen. Helft uns, beide Ansichten nach der nächsten Zwischensequenz zu vergleichen.'))
+   ]
+   features = ''.join(f'<article><b>{label}</b><p>{copy}</p></article>' for label,copy in activities)
+   warning = t('Known issues include passenger boarding, the map marker, performance in traffic and a possible freeze during revival in the companion test.', 'Bekannte Probleme betreffen den Einstieg als Beifahrer, den Kartenpunkt, die Leistung im Verkehr und einen möglichen Hänger beim Wiederbeleben im Begleitertest.')
+   tests = f"""<section id="playtests"><h2>{t('What can we do together?', 'Was können wir zusammen machen?')}</h2><div class="duo">{features}</div><p>{warning}</p>
+<div class="actions"><a href="{gh}link/blob/main/docs/ingame-tests.md">{t('In-game tests and status','Ingame-Tests und Status')}</a><a href="{gh}link/issues/new?template=playtest.md">{t('Report a result','Testergebnis melden')}</a></div></section>"""
+   s = s.replace('<section id="start">', tests + '<section id="start">', 1)
   s = s.replace('<div class="actions">','<div class="actions"><a href="#collab">'+t('Collaborate','Mitmachen')+'</a>',1)
   # Keep the download as the first, highlighted action.
   import re
