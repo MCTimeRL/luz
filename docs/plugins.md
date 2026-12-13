@@ -74,7 +74,7 @@ Build it as a DLL named `*.asi`, x64, linked against `LuzHook.lib`.
   `DXGID3D10CreateDevice`), the same picture is painted in software, text with GDI (from Woovie's
   PR #8, tested by them under Wine).
 
-Names in `natives.h` come from the GTA VI NativeDB (see [NOTICE.md](NOTICE.md)). Each wrapper
+Names in `natives.h` come from the GTA VI NativeDB (see [NOTICE.md](https://github.com/acuteflower/luz/blob/main/NOTICE.md)). Each wrapper
 carries the entry's confidence: `verified-*` names are checked in game, `corroborated` ones
 match the code layout, `guide` names are unchecked. Argument meanings marked `Any` are unknown.
 
