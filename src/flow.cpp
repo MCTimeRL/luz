@@ -131,18 +131,13 @@ uint32_t contentName(uint32_t node) {
     return 0;
 }
 
-bool readable(uint64_t p, size_t n) {
-    MEMORY_BASIC_INFORMATION mi;
-    if (p < 0x10000 || p + n < p) return false;
-    for (uint64_t q = p & ~0xFFFull; q < p + n; q += 0x1000)
-        if (!VirtualQuery(reinterpret_cast<void*>(q), &mi, sizeof(mi)) || mi.State != MEM_COMMIT ||
-            (mi.Protect & (PAGE_GUARD | PAGE_NOACCESS)) || !(mi.Protect & 0xEE))
-            return false;
-    return true;
+// OV-26b: canonical user-mode range check + SEH __try/__except (no VirtualQuery per page/read).
+bool readableRange(uint64_t p, size_t n) {
+    return p >= 0x10000ull && n != 0 && p + n > p && p + n <= 0x00007FFFFFFFFFFFull;
 }
 
 bool rd(uint64_t p, void* out, size_t n) {
-    if (!readable(p, n)) return false;
+    if (!out || !readableRange(p, n)) return false;
     __try {
         memcpy(out, reinterpret_cast<void*>(p), n);
         return true;
@@ -151,8 +146,13 @@ bool rd(uint64_t p, void* out, size_t n) {
     }
 }
 
+bool readable(uint64_t p, size_t n) {
+    uint8_t a = 0, b = 0;
+    return readableRange(p, n) && rd(p, &a, 1) && rd(p + n - 1, &b, 1);
+}
+
 bool wr(uint64_t p, const void* v, size_t n) {
-    if (!readable(p, n)) return false;
+    if (!v || !readableRange(p, n)) return false;
     __try {
         memcpy(reinterpret_cast<void*>(p), v, n);
         return true;

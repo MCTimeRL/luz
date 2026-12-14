@@ -2051,7 +2051,14 @@
   "0xA71ADD9A96D61DDE": {
    "id": "0xA71ADD9A96D61DDE",
    "ragetools_confidence": "corroborated",
-   "url": "https://rage.tools/#/gta6/natives/WEAPON/0xA71ADD9A96D61DDE"
+   "url": "https://rage.tools/#/gta6/natives/WEAPON/0xA71ADD9A96D61DDE",
+   "param_names": [
+    "ped",
+    "outGuid",
+    "attachPoint",
+    "p3"
+   ],
+   "confidence": "verified-high"
   },
   "0x9CF4DA51AF6643AA": {
    "id": "0x9CF4DA51AF6643AA",
@@ -5023,7 +5030,13 @@
   "0x29A34B68232D56CB": {
    "id": "0x29A34B68232D56CB",
    "ragetools_confidence": "corroborated",
-   "url": "https://rage.tools/#/gta6/natives/WEAPON/0x29A34B68232D56CB"
+   "url": "https://rage.tools/#/gta6/natives/WEAPON/0x29A34B68232D56CB",
+   "param_names": [
+    "ped",
+    "weaponGuid",
+    "ammo"
+   ],
+   "confidence": "verified-high"
   },
   "0x05A68E78600E1FBD": {
    "id": "0x05A68E78600E1FBD",
@@ -15655,7 +15668,7 @@
    "name": "_UI_IS_SOURCE_REGISTERED",
    "namespace": "DATABINDING",
    "old_name": "_0x0621945AFE1CE937",
-   "confidence": "rage.tools iter1-high",
+   "confidence": "verified-high",
    "aliases": [
     "_DATABINDING_IS_SOURCE_REGISTERED"
    ],
@@ -29327,7 +29340,7 @@
    "name": "_REGISTER_TYPE_FIELD",
    "namespace": "DATABINDING",
    "old_name": "_0x471E04DBEAF88D46",
-   "confidence": "rage.tools iter1-high",
+   "confidence": "verified-high",
    "aliases": [
     "DATABINDING_WRITE_INT",
     "_DATABINDING_TRACK_OBJECT_FIELD"
@@ -35861,7 +35874,7 @@
    "name": "_REGISTER_PAGE_CALLBACK",
    "namespace": "UIAPPS",
    "old_name": "_0x6798EC4CB000A1CB",
-   "confidence": "rage.tools iter1-high",
+   "confidence": "verified-high",
    "aliases": [
     "_REGISTER_UIAPP_CALLBACK",
     "_DATABINDING_REGISTER_SOURCE_CALLBACK"
@@ -37741,7 +37754,7 @@
    "name": "_IS_PED_MOBILE_PHONE_ACTIVE",
    "namespace": "MOBILE",
    "old_name": "_0x7030AF245D52AA90",
-   "confidence": "rage.tools exe-ghidra-adjudicated",
+   "confidence": "verified-high",
    "aliases": [
     "_IS_PED_USING_TRANSPORT_SEAT"
    ],
@@ -40433,7 +40446,7 @@
    "name": "_ADD_WEAPON_OBJECT_COMPONENTS",
    "namespace": "WEAPON",
    "old_name": "_0x7EB4D8252084C7E1",
-   "confidence": "rage.tools exe-ghidra-medium",
+   "confidence": "verified-high",
    "aliases": [
     "_ADD_VEHICLE_VARIATION_HASHES"
    ],
@@ -42611,7 +42624,7 @@
    "name": "_UIAPP_GET_HANDLE_BY_HASH",
    "namespace": "UIAPPS",
    "old_name": "_0x89ED4E3CEB6ADDBD",
-   "confidence": "rage.tools exe-behaviour-medium",
+   "confidence": "verified-high",
    "ragetools_confidence": "rage.tools exe-behaviour-medium",
    "url": "https://rage.tools/#/gta6/natives/UIAPPS/0x89ED4E3CEB6ADDBD"
   },
@@ -47174,7 +47187,7 @@
    "name": "_GET_MOBILE_PHONE_STATE_FOR_PED",
    "namespace": "MOBILE",
    "old_name": "_0xA0567FFC02A30D36",
-   "confidence": "rage.tools exe-behaviour-medium",
+   "confidence": "verified-high",
    "ragetools_confidence": "rage.tools exe-behaviour-medium",
    "url": "https://rage.tools/#/gta6/natives/MOBILE/0xA0567FFC02A30D36"
   },
@@ -53997,7 +54010,7 @@
    "name": "_SET_MOBILE_PHONE_STATE_FOR_PED",
    "namespace": "MOBILE",
    "old_name": "_0xC0E4642E65478112",
-   "confidence": "rage.tools exe-behaviour-medium",
+   "confidence": "verified-high",
    "ragetools_confidence": "rage.tools exe-behaviour-medium",
    "url": "https://rage.tools/#/gta6/natives/MOBILE/0xC0E4642E65478112"
   },
@@ -54860,7 +54873,7 @@
    "name": "_GET_CURRENT_PED_WEAPON_GUID",
    "namespace": "WEAPON",
    "old_name": "_0xC498B5E24B6DE1D7",
-   "confidence": "rage.tools exe-behaviour",
+   "confidence": "verified-high",
    "ragetools_confidence": "rage.tools exe-behaviour",
    "url": "https://rage.tools/#/gta6/natives/WEAPON/0xC498B5E24B6DE1D7"
   },
@@ -60126,7 +60139,7 @@
    "name": "_GET_WEAPONTYPE_OF_PED_WEAPON_GUID",
    "namespace": "WEAPON",
    "old_name": "_0xDCE05283B904C370",
-   "confidence": "rage.tools exe-behaviour-medium",
+   "confidence": "verified-high",
    "ragetools_confidence": "rage.tools exe-behaviour-medium",
    "url": "https://rage.tools/#/gta6/natives/WEAPON/0xDCE05283B904C370"
   },
@@ -63805,7 +63818,7 @@
    "name": "_GET_PLAYER_MOBILE_PHONE_MODE",
    "namespace": "MOBILE",
    "old_name": "_0xEE08AEB317290C94",
-   "confidence": "rage.tools exe-behaviour-medium",
+   "confidence": "verified-high",
    "ragetools_confidence": "rage.tools exe-behaviour-medium",
    "url": "https://rage.tools/#/gta6/natives/MOBILE/0xEE08AEB317290C94"
   },

@@ -21,9 +21,16 @@ namespace {
 constexpr uint64_t kGetEquippedItemKitDataForPed = 0x21657BA953693A3Bull;
 constexpr uint64_t kRequestOutfitCollection = 0xF3C87E2F9F2FF6B1ull;
 constexpr uint64_t kInsertOutfitCollectionItem = 0x702229C7017811F7ull;
-constexpr uint64_t kForceApplyOutfitFromCollection = 0x445E49C55E96BD9Eull;
+constexpr uint64_t kForceApplyOutfitFromCollection = 0x445E49C55E96BD9Eull;  // populates/filters collection only
+constexpr uint64_t kFetchOutfitCollectionKitsAsync = 0x7CB2C44217AD78A0ull;  // sets [+0x7c]=1, [+0x7d]=1 & streams
+constexpr uint64_t kAddInventoryItemToPed = 0xCB938A84ADA7AA53ull;         // 0x027782F0 -> equipPedItem on CPed
+constexpr uint64_t kHasOutfitRequestLoaded = 0xFCB8DFE9665755DBull;
+constexpr uint64_t kReleaseOutfitRequest = 0x73D9CF64D8561193ull;
 constexpr uint64_t kReleaseOutfitCollection = 0x8D7FC24751107432ull;
 constexpr uint64_t kRequestOutfitPreload = 0xF2713A2FA9ED06ECull;
+constexpr uint64_t kRequestPedOutfitAsync = 0x0D705C30D6E46F42ull;
+constexpr uint64_t kSetPresetOutfitForPed = 0x047A20AA90AD25A6ull;
+constexpr uint64_t kDoesEntityExist = 0x7559DB21034A9034ull;
 
 constexpr uint64_t kGetCurrentVehicleItem = 0xDE8970004F3DF5DEull;
 constexpr uint64_t kGetModItemsOnVehicle = 0xA94B764BC661FD57ull;
@@ -41,20 +48,10 @@ bool g_loggedReadLayoutWarn = false;
 bool g_loggedVehModWarn = false;
 bool g_loggedNearbyWarn = false;
 
+// OV-26b: canonical user-mode range check only (no VirtualQuery: in VODKA/GTA VI one VirtualQuery over multi-GB
+// regions costs 10-50 ms!). Every actual dereference runs inside rd()'s __try/__except SEH block.
 bool readable(uint64_t p, size_t n) {
-    MEMORY_BASIC_INFORMATION mi;
-    if (p < 0x10000 || n == 0 || p + n < p) return false;
-    uint64_t q = p;
-    const uint64_t end = p + n;
-    while (q < end) {
-        if (!VirtualQuery(reinterpret_cast<void*>(q), &mi, sizeof(mi)) || mi.State != MEM_COMMIT ||
-            (mi.Protect & (PAGE_GUARD | PAGE_NOACCESS)) || !(mi.Protect & 0xEE))
-            return false;
-        const uint64_t regionEnd = reinterpret_cast<uint64_t>(mi.BaseAddress) + mi.RegionSize;
-        if (regionEnd <= q) return false;
-        q = regionEnd;
-    }
-    return true;
+    return p >= 0x10000ull && n != 0 && p + n > p && p + n <= 0x00007FFFFFFFFFFFull;
 }
 
 bool rd(uint64_t p, void* out, size_t n) {
@@ -72,7 +69,94 @@ void pushEntity(const Entity& e) {
     nativePush64(e.b);
 }
 
+struct PendingOutfitCol {
+    bool active = false;
+    Ped ped{};
+    int32_t col = -1;
+    uint64_t reqHandle = 0;
+    uint64_t addHandle = 0;
+    uint64_t createdMs = 0;
+    uint64_t equippedAtMs = 0;
+    bool equippedAfterLoad = false;
+};
+
+constexpr size_t kMaxPendingOutfits = 16;
+PendingOutfitCol g_pendingOutfits[kMaxPendingOutfits];
+
+bool entityExistsSimple(const Entity& e) {
+    if (!e.valid() || !nativeExists(kDoesEntityExist)) return false;
+    nativeInit(kDoesEntityExist);
+    pushEntity(e);
+    uint64_t* res = nativeCall();
+    return nativeLastFault() == 0 && res && (res[0] & 0xFF) != 0;
+}
+
+void releasePendingSlot(PendingOutfitCol& s) {
+    if (s.reqHandle != 0 && nativeExists(kReleaseOutfitRequest)) {
+        nativeInit(kReleaseOutfitRequest);
+        nativePush64(s.reqHandle & 0xFFFFFFFFull);
+        nativePush64((s.reqHandle >> 32) & 0xFFFFFFFFull);
+        nativeCall();
+    }
+    if (s.addHandle != 0 && nativeExists(kReleaseOutfitRequest)) {
+        nativeInit(kReleaseOutfitRequest);
+        nativePush64(s.addHandle & 0xFFFFFFFFull);
+        nativePush64((s.addHandle >> 32) & 0xFFFFFFFFull);
+        nativeCall();
+    }
+    if (static_cast<int16_t>(s.col) != -1 && nativeExists(kReleaseOutfitCollection)) {
+        nativeInit(kReleaseOutfitCollection);
+        nativePush64(static_cast<uint64_t>(static_cast<uint32_t>(s.col)));
+        nativeCall();
+    }
+    s = PendingOutfitCol{};
+}
+
+void pumpPendingOutfitsInternal(const Ped* releaseForPed) {
+    const uint64_t now = GetTickCount64();
+    const bool hasLoadedCheck = nativeExists(kHasOutfitRequestLoaded);
+    const bool hasAddInv = nativeExists(kAddInventoryItemToPed);
+    for (PendingOutfitCol& s : g_pendingOutfits) {
+        if (!s.active) continue;
+        if (releaseForPed && s.ped.a == releaseForPed->a && s.ped.b == releaseForPed->b) {
+            releasePendingSlot(s);
+            continue;
+        }
+        const uint64_t age = now >= s.createdMs ? (now - s.createdMs) : 0;
+        if (!entityExistsSimple(s.ped) || age >= 2500) {
+            releasePendingSlot(s);
+            continue;
+        }
+        bool loaded = false;
+        if (s.reqHandle != 0 && hasLoadedCheck) {
+            nativeInit(kHasOutfitRequestLoaded);
+            nativePush64(s.reqHandle & 0xFFFFFFFFull);
+            nativePush64((s.reqHandle >> 32) & 0xFFFFFFFFull);
+            uint64_t* r = nativeCall();
+            if (nativeLastFault() == 0 && r && (r[0] & 0xFF) != 0) loaded = true;
+        } else if (age >= 250) {
+            loaded = true;
+        }
+        if (loaded && !s.equippedAfterLoad && hasAddInv) {
+            s.equippedAfterLoad = true;
+            s.equippedAtMs = now;
+            nativeInit(kAddInventoryItemToPed);
+            pushEntity(s.ped);
+            nativePush64(static_cast<uint64_t>(static_cast<uint32_t>(s.col)));
+            nativePush64(0);
+            nativePush64(0);
+            uint64_t* addRes = nativeCall();
+            if (nativeLastFault() == 0 && addRes && s.addHandle == 0) s.addHandle = addRes[0];
+        }
+        if (s.equippedAfterLoad && age >= 1200 && now >= s.equippedAtMs + 450) {
+            releasePendingSlot(s);
+        }
+    }
+}
+
 }  // namespace
+
+LH_API void pollPendingOutfits() { pumpPendingOutfitsInternal(nullptr); }
 
 LH_API int getPedOutfitKits(Ped ped, LhOutfitKit* out, int cap) {
     if (!ped.valid() || !nativeExists(kGetEquippedItemKitDataForPed)) return -1;
@@ -131,6 +215,9 @@ LH_API BOOL applyPedOutfitKits(Ped ped, uint32_t baseOutfitHash, const LhOutfitK
         return FALSE;
     }
 
+    // Retire any superseded collection for this ped and reap finished collections first.
+    pumpPendingOutfitsInternal(&ped);
+
     if (baseOutfitHash != 0 && nativeExists(kRequestOutfitPreload)) {
         nativeInit(kRequestOutfitPreload);
         nativePush64(static_cast<uint64_t>(baseOutfitHash));
@@ -143,19 +230,45 @@ LH_API BOOL applyPedOutfitKits(Ped ped, uint32_t baseOutfitHash, const LhOutfitK
     const int32_t col = static_cast<int32_t>(colRes[0]);
     if (static_cast<int16_t>(col) == -1) return FALSE;
 
+    int inserted = 0;
     const int n = std::min<int>(count, static_cast<int>(kMaxApplyKits));
-    for (int i = 0; i < n; ++i) {
-        if (kits[i].kit == 0) continue;
-        // _INSERT_OUTFIT_COLLECTION_ITEM takes packed 64-bit {u32 kitHash, u32 variantHash} (verified in 0x03EB9560).
-        const uint64_t packed = static_cast<uint64_t>(kits[i].kit) | (static_cast<uint64_t>(kits[i].variant) << 32);
+    auto insertPair = [&](uint32_t kit, uint32_t variant) -> bool {
+        const uint64_t packed = static_cast<uint64_t>(kit) | (static_cast<uint64_t>(variant) << 32);
         nativeInit(kInsertOutfitCollectionItem);
         nativePush64(static_cast<uint64_t>(static_cast<uint32_t>(col)));
         nativePush64(packed);
-        nativeCall();
+        uint64_t* insRes = nativeCall();
+        if (nativeLastFault() != 0) return false;
+        if (insRes && (insRes[0] & 0xFF) != 0) {
+            ++inserted;
+            return true;
+        }
+        return false;
+    };
+    for (int i = 0; i < n; ++i) {
+        if (kits[i].kit == 0) continue;
+        // _INSERT_OUTFIT_COLLECTION_ITEM takes packed 64-bit {u32 kitHash, u32 variantHash} (verified in 0x03EB9560).
+        if (!insertPair(kits[i].kit, kits[i].variant) && kits[i].variant != 0) {
+            (void)insertPair(kits[i].kit, 0);
+        }
         if (nativeLastFault() != 0) break;
+        // _COPY_APPEARANCE_OF_PED_TO_OUTFIT_COLLECTION (0x02776420) resolves container extras (e.g. hair/nails/flags)
+        // when item type == 0x3DF4026D: insert distinct extra hashes if not already listed explicitly.
+        if (kits[i].extra != 0 && kits[i].extra != kits[i].kit) {
+            bool alreadyListed = false;
+            for (int j = 0; j < n; ++j) {
+                if (kits[j].kit == kits[i].extra) {
+                    alreadyListed = true;
+                    break;
+                }
+            }
+            if (!alreadyListed) (void)insertPair(kits[i].extra, 0);
+            if (nativeLastFault() != 0) break;
+        }
     }
 
-    BOOL applied = FALSE;
+    // 1. Resolve/filter the collection against ped via 0x02772770 (does NOT write/equip to CPed on its own!).
+    BOOL filtered = FALSE;
     if (nativeLastFault() == 0) {
         // _FORCE_APPLY_OUTFIT_FROM_COLLECTION_TO_PED(int col, Any outfitPacked64, Entity ped, int flags)
         nativeInit(kForceApplyOutfitFromCollection);
@@ -164,10 +277,92 @@ LH_API BOOL applyPedOutfitKits(Ped ped, uint32_t baseOutfitHash, const LhOutfitK
         pushEntity(ped);
         nativePush64(static_cast<uint64_t>(static_cast<uint32_t>(flags)));
         uint64_t* appRes = nativeCall();
-        if (nativeLastFault() == 0 && appRes && (appRes[0] & 0xFF) != 0) applied = TRUE;
+        if (nativeLastFault() == 0 && appRes && (appRes[0] & 0xFF) != 0) filtered = TRUE;
     }
 
-    // Always release the temporary collection so engine slots never leak.
+    // 2. Stream collection drawables & set [col+0x7c]=1, [col+0x7d]=1 via _FETCH_OUTFIT_COLLECTION_KITS_ASYNC,
+    //    then equip onto CPed via _ADD_INVENTORY_ITEM_TO_PED (0x027782F0 -> equipPedItem).
+    BOOL applied = FALSE;
+    uint64_t reqHandle = 0;
+    uint64_t addHandle = 0;
+    if ((filtered || inserted > 0) && nativeExists(kFetchOutfitCollectionKitsAsync) &&
+        nativeExists(kAddInventoryItemToPed)) {
+        nativeInit(kFetchOutfitCollectionKitsAsync);
+        nativePush64(static_cast<uint64_t>(static_cast<uint32_t>(col)));
+        nativePush64(0);
+        nativePush64(0);
+        uint64_t* fetchRes = nativeCall();
+        if (nativeLastFault() == 0 && fetchRes) {
+            reqHandle = fetchRes[0];
+            nativeInit(kAddInventoryItemToPed);
+            pushEntity(ped);
+            nativePush64(static_cast<uint64_t>(static_cast<uint32_t>(col)));
+            nativePush64(0);
+            nativePush64(0);
+            uint64_t* addRes = nativeCall();
+            if (nativeLastFault() == 0 && addRes) {
+                addHandle = addRes[0];
+                applied = TRUE;
+            }
+        }
+    }
+
+    // 3. Fallback for named/preset outfits when collection equip could not run.
+    if (!applied && baseOutfitHash != 0) {
+        if (nativeExists(kRequestPedOutfitAsync)) {
+            nativeInit(kRequestPedOutfitAsync);
+            pushEntity(ped);
+            nativePush64(static_cast<uint64_t>(baseOutfitHash));
+            nativePush64(0);
+            nativePush64(0);
+            nativeCall();
+        }
+        if (nativeExists(kSetPresetOutfitForPed)) {
+            nativeInit(kSetPresetOutfitForPed);
+            pushEntity(ped);
+            nativePush64(static_cast<uint64_t>(baseOutfitHash));
+            uint64_t* presetRes = nativeCall();
+            if (nativeLastFault() == 0 && presetRes && (presetRes[0] & 0xFF) != 0) applied = TRUE;
+        }
+    }
+
+    // Hold collection alive briefly so streaming callbacks finish before [col+0x7c] is cleared.
+    if (applied) {
+        PendingOutfitCol* dst = nullptr;
+        PendingOutfitCol* oldest = &g_pendingOutfits[0];
+        for (PendingOutfitCol& s : g_pendingOutfits) {
+            if (!s.active) {
+                dst = &s;
+                break;
+            }
+            if (s.createdMs < oldest->createdMs) oldest = &s;
+        }
+        if (!dst) {
+            releasePendingSlot(*oldest);
+            dst = oldest;
+        }
+        dst->active = true;
+        dst->ped = ped;
+        dst->col = col;
+        dst->reqHandle = reqHandle;
+        dst->addHandle = addHandle;
+        dst->createdMs = GetTickCount64();
+        dst->equippedAfterLoad = false;
+        return TRUE;
+    }
+
+    if (reqHandle != 0 && nativeExists(kReleaseOutfitRequest)) {
+        nativeInit(kReleaseOutfitRequest);
+        nativePush64(reqHandle & 0xFFFFFFFFull);
+        nativePush64((reqHandle >> 32) & 0xFFFFFFFFull);
+        nativeCall();
+    }
+    if (addHandle != 0 && nativeExists(kReleaseOutfitRequest)) {
+        nativeInit(kReleaseOutfitRequest);
+        nativePush64(addHandle & 0xFFFFFFFFull);
+        nativePush64((addHandle >> 32) & 0xFFFFFFFFull);
+        nativeCall();
+    }
     nativeInit(kReleaseOutfitCollection);
     nativePush64(static_cast<uint64_t>(static_cast<uint32_t>(col)));
     nativeCall();
@@ -229,15 +424,15 @@ LH_API int getVehicleModItems(Vehicle veh, uint32_t* outItems, int cap, uint32_t
     return static_cast<int>(count);
 }
 
-LH_API BOOL applyVehicleModItems(Vehicle veh, uint32_t baseItem, const uint32_t* items, int count) {
+LH_API BOOL applyVehicleModItems(Vehicle veh, uint32_t presetHash, const uint32_t* items, int count) {
     if (!veh.valid() || count < 0 || (count > 0 && !items)) return FALSE;
     const int n = std::min<int>(count, static_cast<int>(kMaxVehicleMods));
 
     BOOL didWork = FALSE;
-    if (baseItem != 0 && nativeExists(kApplyVehiclePresetByHash)) {
+    if (presetHash != 0 && nativeExists(kApplyVehiclePresetByHash)) {
         nativeInit(kApplyVehiclePresetByHash);
         pushEntity(veh);
-        nativePush64(static_cast<uint64_t>(baseItem));
+        nativePush64(static_cast<uint64_t>(presetHash));
         nativeCall();
         if (nativeLastFault() != 0) return FALSE;
         didWork = TRUE;
@@ -281,7 +476,7 @@ LH_API BOOL applyVehicleModItems(Vehicle veh, uint32_t baseItem, const uint32_t*
         }
     }
 
-    return didWork || (baseItem == 0 && n == 0 && curN == 0);
+    return didWork || (presetHash == 0 && n == 0 && curN == 0);
 }
 
 LH_API int getNearbyEntities(Ped center, BOOL vehicles, Entity* out, int cap) {

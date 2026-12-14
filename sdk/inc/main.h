@@ -91,9 +91,17 @@ LH_API void showNotification(const char* utf8);
 // Creates an object, vehicle or ped and waits for it (a few frames): only from a script fiber, as it calls
 // scriptWait. Model keys are the game's 64-bit keys (GET_ENTITY_MODEL in the console shows one), not 32-bit
 // hashes. FALSE when the game refused it or this game build is unknown; LuzHook.log says why.
+typedef uint32_t LhSpawnTask;
 LH_API BOOL spawnObject(uint64_t modelKey, Vector3 pos, Object* out);
 LH_API BOOL spawnVehicle(uint64_t modelKey, Vector3 pos, float heading, Vehicle* out);
 LH_API BOOL spawnPed(uint64_t modelKey, Vector3 pos, float heading, Ped* out);
+// Non-blocking async spawn API (0 returned on refusal; pollSpawn returns 1=ready, 0=pending, -1=failed/timeout).
+// Tasks are unpinned safely only once finished. Script fiber only.
+LH_API LhSpawnTask beginSpawnObject(uint64_t modelKey, Vector3 pos);
+LH_API LhSpawnTask beginSpawnVehicle(uint64_t modelKey, Vector3 pos, float heading);
+LH_API LhSpawnTask beginSpawnPed(uint64_t modelKey, Vector3 pos, float heading);
+LH_API int pollSpawn(LhSpawnTask task, Entity* out);
+LH_API void cancelSpawn(LhSpawnTask task);
 // Deletes ENTITY (one your plugin created) when your plugin is unloaded, as on a reload (Insert): a puppet or a car
 // that only your plugin drives doesn't stay behind. From a script fiber. Untrack it when you delete it yourself or
 // hand it over to the game.
@@ -118,10 +126,13 @@ typedef struct LhOutfitKit {
 // Writes up to CAP entries into OUT and returns the total equipped count, or -1 if unavailable or unreadable.
 // Script fiber only.
 LH_API int getPedOutfitKits(Ped ped, LhOutfitKit* out, int cap);
-// Builds a temporary outfit collection, inserts KITS[0..COUNT-1] as packed {kit, variant} items, applies the collection
-// (with optional BASEOUTFITHASH, 0 for collection-only) to PED via MISC::_FORCE_APPLY_OUTFIT_FROM_COLLECTION_TO_PED,
-// and releases the collection. Never mutates story PERSCHAR records. Script fiber only.
+// Builds a temporary outfit collection, inserts KITS[0..COUNT-1] as packed {kit, variant} items, populates
+// optional BASEOUTFITHASH, streams/fetches the collection (_FETCH_OUTFIT_COLLECTION_KITS_ASYNC), equips it onto PED
+// (_ADD_INVENTORY_ITEM_TO_PED), and keeps the collection alive until streaming finishes (call pollPendingOutfits()
+// periodically or it is pumped automatically). Never mutates story PERSCHAR records. Script fiber only.
 LH_API BOOL applyPedOutfitKits(Ped ped, uint32_t baseOutfitHash, const LhOutfitKit* kits, int count, int flags);
+// Pumps pending async outfit collection streaming tasks and runs final ped equip + cleanup. Script fiber only.
+LH_API void pollPendingOutfits();
 
 // ---- Shared world helpers (vehicle mods & nearby entity arrays) -----------
 // Reads equipped vehicle mod-item hashes (paint, wheels, spoilers, liveries, tuning) from
@@ -129,9 +140,9 @@ LH_API BOOL applyPedOutfitKits(Ped ped, uint32_t baseOutfitHash, const LhOutfitK
 // (SEH-protected, no build-specific RVAs). Writes up to CAP hashes into OUTITEMS, optional base hash into OUTBASEITEM,
 // and returns the total equipped count (or -1 if unavailable or unreadable). Script fiber only.
 LH_API int getVehicleModItems(Vehicle veh, uint32_t* outItems, int cap, uint32_t* outBaseItem);
-// Applies optional BASEITEM preset (_APPLY_VEHICLE_PRESET_BY_HASH) and reconciles equipped mod items on VEH via
-// _REMOVE_MOD_ITEM_FROM_VEHICLE and _ADD_MOD_ITEM_TO_VEHICLE. Script fiber only.
-LH_API BOOL applyVehicleModItems(Vehicle veh, uint32_t baseItem, const uint32_t* items, int count);
+// Applies optional PRESETHASH (_APPLY_VEHICLE_PRESET_BY_HASH, comp+0x2E4; never pass +0x2E0 baseItem!)
+// and reconciles equipped mod items on VEH via _REMOVE_MOD_ITEM_FROM_VEHICLE and _ADD_MOD_ITEM_TO_VEHICLE. Script fiber only.
+LH_API BOOL applyVehicleModItems(Vehicle veh, uint32_t presetHash, const uint32_t* items, int count);
 // Reads nearby peds (VEHICLES == FALSE, GET_PED_NEARBY_PEDS) or nearby vehicles (VEHICLES == TRUE,
 // GET_PED_NEARBY_VEHICLES) around CENTER from GTA VI's managed entity value-array (SEH-protected).
 // Writes up to CAP valid handles into OUT and returns the total count, or -1 if unavailable. Script fiber only.
@@ -161,6 +172,26 @@ LH_API BOOL addStoryCash();
 // seconds), call again in a later frame; 0 it could not (unknown build, no cash entry found, the game did not count
 // it); LuzHook.log says why.
 LH_API int setStoryCash(long long amount);
+// S15: O(1) split read of story currency_cash (0x7C407083) into pocket (0x7B78A969) and BuckMe bank_checking
+// (0x33D93B8C). Returns a bitmask: bit 0 = pocket entry present, bit 1 = bank_checking entry present (0 on failure).
+// Script fiber only.
+LH_API int getStoryCashSplit(long long* outPocket, long long* outBank);
+// S15: Sets ONLY the specified currency_cash container (0x7B78A969 pocket or 0x33D93B8C bank_checking) to AMOUNT
+// (0..999,999,999). Returns 1 done, 2 searching, -1 container entry missing (e.g. $0 fresh save without bank_checking),
+// 0 failed. Script fiber only.
+LH_API int setStoryCashSlot(uint32_t slotHash, long long amount);
+// S15: Atomically adds DELTA (positive or negative) to ONLY the specified currency_cash container (pocket or
+// bank_checking), verified against _INVENTORY_GET_INVENTORY_ITEM_COUNT_WITH_GUID. Writes the new balance into
+// OUTNEWBALANCE when non-null. Returns 1 done, 2 searching, -1 slot missing, 0 failed/insufficient funds.
+// Script fiber only.
+LH_API int addStoryCashSlot(uint32_t slotHash, long long delta, long long* outNewBalance);
+// S15: O(1) SEH-protected read-only lookup in GTA VI 1.0.2.1's fwui g_uiBindingRoots Swiss-Table (game+0x09E24948).
+// Pass a case-sensitive JOAAT32 root hash (e.g. 0x5AF9E133 UiHomeScreenApp, 0xAFA5C049 UiPaymentApp / BuckMe,
+// 0xDBC891B6 UiCellphoneApplicationBase). Returns the ScriptDataSource* address or 0 when not currently registered.
+// Safe from script fiber or render thread (pure read-only under SEH, zero natives, zero VirtualQuery).
+LH_API uint64_t getUiBindingRoot(uint32_t bindingRootHash);
+// Convenience predicate: returns TRUE iff BINDINGROOTHASH is currently registered in fwui's live binding table.
+LH_API BOOL isUiBindingRootActive(uint32_t bindingRootHash);
 // The dev console's `flow` command (docs/research.md), also outside dev mode: LINE is what follows "flow" ("" for the status,
 // "active 300", "pass 0x1234ABCD", "arm 0x1234ABCD"). Its output lines go into OUT, separated by '\n' and cut to
 // CAP bytes. Returns 1 when no output line is an error. Build 1.0.2.1 only; script thread only (from a script
@@ -223,3 +254,33 @@ LH_API int getSaveBackups(char* out, int cap);
 LH_API int savesRestore(const char* name);
 // The game's save folder LuzHook backs up (UTF-8), "" when none was found.
 LH_API int getSavesPath(char* out, int cap);
+
+// ---- Live GXT text overrides (build 1794606036, hot-reload safe) --------------------------------------------------
+// Installs the GXT lookup detours (0x015047C0 & 0x0375D280). Idempotent; returns TRUE when active.
+LH_API BOOL textOverrideInit();
+// Registers a custom UTF-8 string for a 32-bit GXT hash (pass nullptr/"" to remove). Also makes DOES_TEXT_LABEL_EXIST
+// return TRUE for that hash so native _UI_PROMPT_* entries can display custom labels.
+LH_API void textOverrideSetHash(uint32_t gxtHash, const char* utf8);
+// Registers a case-insensitive live match replacement (e.g. "TALK" -> "CHARAKTER TAUSCHEN"), active only while
+// textOverrideSetActive(TRUE) is set (e.g. while targeting the co-op partner).
+LH_API void textOverrideSetMatch(const char* origUtf8, const char* replacementUtf8);
+// Fast atomic gate for match overrides (cleared automatically on Insert plugin reload).
+LH_API void textOverrideSetActive(BOOL active);
+LH_API void textOverrideClear();
+// Looks up a localized UTF-8 string directly via the engine's GXT table (0x0375D280). Returns static/engine string
+// pointer or nullptr if not yet initialized / key missing. Script fiber only.
+LH_API const char* textLookupGxtHash(uint32_t gxtHash);
+// Enables/disables capture of live plausible dialogue/subtitle GXT strings (zero overhead when FALSE).
+LH_API void textCaptureSubtitles(BOOL enable);
+// Pops the newest captured dialogue/subtitle string (returns UTF-8 length, 0 when empty).
+LH_API int textPopRecentSubtitle(uint32_t* outHash, char* outUtf8, int capUtf8);
+
+// ---- Smartphone UI Binding Inspection & Co-op Split Bridge (build 1794606036) -----------------------------------
+// Reads story cash split (pocket vs bank_checking), safely inspects active UiHomeScreenApp / UiPaymentApp binding roots.
+LH_API int getStoryCashSplit(long long* outPocket, long long* outBank);
+LH_API int setStoryCashSlot(uint32_t slotHash, long long amount);
+LH_API int addStoryCashSlot(uint32_t slotHash, long long delta, long long* outNewBalance);
+LH_API uint64_t getUiBindingRoot(uint32_t bindingRootHash);
+LH_API BOOL isUiBindingRootActive(uint32_t bindingRootHash);
+LH_API int pollNativePhoneUi(int tryInjectTiles, int tryInjectPayee, const char* partnerName,
+                             int* outFocusedIdx, int* outAppCount, int* outPayeeCount);

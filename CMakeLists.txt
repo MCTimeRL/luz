@@ -23,7 +23,7 @@ add_library(minhook STATIC
   ${minhook_SOURCE_DIR}/src/hde/hde64.c)
 target_include_directories(minhook PUBLIC ${minhook_SOURCE_DIR}/include)
 
-set(HOOK_SOURCES src/crash.cpp src/overlay.cpp src/console.cpp src/trace.cpp src/input.cpp src/spawn.cpp src/outfit.cpp src/flow.cpp src/patterns.cpp src/snap.cpp src/saves.cpp src/cash.cpp src/tracked.cpp)
+set(HOOK_SOURCES src/crash.cpp src/overlay.cpp src/console.cpp src/trace.cpp src/input.cpp src/spawn.cpp src/outfit.cpp src/flow.cpp src/patterns.cpp src/snap.cpp src/saves.cpp src/cash.cpp src/tracked.cpp src/text.cpp)
 
 # The hook: LuzHook.dll in the layer's mods folder (+ LuzHook.lib, the import library plugins may link to).
 # It loads the plugins in mods\Luz.

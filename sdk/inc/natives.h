@@ -1853,11 +1853,11 @@ namespace DATABINDING {
 	static inline BOOL _REGISTER_TYPE(Any type) { return lh::invoke<BOOL>(0x5AF1636DA00F3260ull, type); }
 	static inline BOOL DATABINDING_IS_ENTRY_VALID(Any type) { return _REGISTER_TYPE(type); }
 	static inline BOOL _DATABINDING_REGISTER_TYPE(Any type) { return _REGISTER_TYPE(type); }
-	// rage.tools iter1-high; also DATABINDING_WRITE_INT, _DATABINDING_TRACK_OBJECT_FIELD
+	// verified-high; also DATABINDING_WRITE_INT, _DATABINDING_TRACK_OBJECT_FIELD
 	static inline void _REGISTER_TYPE_FIELD(int key, Any valueOrType, Any field) { lh::invoke<void>(0x471E04DBEAF88D46ull, key, valueOrType, field); }
 	static inline void DATABINDING_WRITE_INT(int key, Any valueOrType, Any field) { _REGISTER_TYPE_FIELD(key, valueOrType, field); }
 	static inline void _DATABINDING_TRACK_OBJECT_FIELD(int key, Any valueOrType, Any field) { _REGISTER_TYPE_FIELD(key, valueOrType, field); }
-	// rage.tools iter1-high; also _DATABINDING_IS_SOURCE_REGISTERED
+	// verified-high; also _DATABINDING_IS_SOURCE_REGISTERED
 	static inline BOOL _UI_IS_SOURCE_REGISTERED(Hash p0) { return lh::invoke<BOOL>(0x0621945AFE1CE937ull, p0); }
 	static inline BOOL _DATABINDING_IS_SOURCE_REGISTERED(Hash p0) { return _UI_IS_SOURCE_REGISTERED(p0); }
 }
@@ -4747,11 +4747,11 @@ namespace INTERIOR {
 namespace INVENTORY {
 	// rage.tools context+layout
 	static inline int INVENTORY_COMPARE_GUIDS(int p0, Any p1) { return lh::invoke<int>(0x3478D513180FEE2Full, p0, p1); }
-	// corroborated
+	// verified-high
 	static inline int INVENTORY_GET_CHILDREN_IN_SLOT_COUNT(int p0, Any p1, Hash p2) { return lh::invoke<int>(0x60C53ABAFCC11B47ull, p0, p1, p2); }
-	// corroborated
+	// verified-high
 	static inline BOOL INVENTORY_GET_GUID_FROM_ITEMID(int p0, Any p1, Hash p2, Hash p3, Any p4) { return lh::invoke<BOOL>(0xE7A37576779202C1ull, p0, p1, p2, p3, p4); }
-	// corroborated
+	// verified-high
 	static inline BOOL INVENTORY_GET_INVENTORY_ITEM(int p0, Any p1, Any p2, BOOL p3) { return lh::invoke<BOOL>(0x3B546F7668FF1710ull, p0, p1, p2, p3); }
 	// rage.tools model-verified-medium
 	static inline Any INVENTORY_IS_INVENTORY_ITEM_EQUIPPED(int p0, Any p1, BOOL p2) { return lh::invoke<Any>(0x816B3FF0E9A2B799ull, p0, p1, p2); }
@@ -4859,12 +4859,12 @@ namespace INVENTORY {
 	// rage.tools exe-ghidra-adjudicated; also _INVENTORY_GET_INVENTORY_ID_QUERY_STATE
 	static inline int _INVENTORY_GET_INVENTORY_ITEM_CATEGORY(int inventoryId, int itemId) { return lh::invoke<int>(0x370F26D5ED02CF31ull, inventoryId, itemId); }
 	static inline int _INVENTORY_GET_INVENTORY_ID_QUERY_STATE(int inventoryId, int itemId) { return _INVENTORY_GET_INVENTORY_ITEM_CATEGORY(inventoryId, itemId); }
-	// guide
+	// verified-high
 	static inline BOOL _INVENTORY_GET_INVENTORY_ITEM_CHILD(int inventoryId, Any guid, int childIndex, Any outItemData) { return lh::invoke<BOOL>(0xD4C7C4BB3265B7A0ull, inventoryId, guid, childIndex, outItemData); }
 	// guide; also _ITEMDATABASE_GET_ITEM_COMPATIBLE_SLOTS
 	static inline BOOL _INVENTORY_GET_INVENTORY_ITEM_COMPATIBLE_SLOTS(Hash p0, Any p1, int p2) { return lh::invoke<BOOL>(0x6F84BBD7653AC349ull, p0, p1, p2); }
 	static inline BOOL _ITEMDATABASE_GET_ITEM_COMPATIBLE_SLOTS(Hash p0, Any p1, int p2) { return _INVENTORY_GET_INVENTORY_ITEM_COMPATIBLE_SLOTS(p0, p1, p2); }
-	// guide; also _INVENTORY_GET_ITEM_QUANTITY_WITH_GUID
+	// verified-high; also _INVENTORY_GET_ITEM_QUANTITY_WITH_GUID
 	static inline int _INVENTORY_GET_INVENTORY_ITEM_COUNT_WITH_GUID(int p0, Any p1, BOOL p2) { return lh::invoke<int>(0xFDC7DDEE3681F2DCull, p0, p1, p2); }
 	static inline int _INVENTORY_GET_ITEM_QUANTITY_WITH_GUID(int p0, Any p1, BOOL p2) { return _INVENTORY_GET_INVENTORY_ITEM_COUNT_WITH_GUID(p0, p1, p2); }
 	// guide; also _INVENTORY_GET_ITEM_QUANTITY_WITH_ITEMID
@@ -5134,7 +5134,7 @@ namespace ITEMDATABASE {
 	static inline BOOL _ITEMDATABASE_GET_BUNDLE_ITEM_INFO(int p0, Any p1, int p2, int p3) { return lh::invoke<BOOL>(0xB49974A8A2B75881ull, p0, p1, p2, p3); }
 	// rage.tools iter2-high
 	static inline BOOL _ITEMDATABASE_GET_BUNDLE_PRICE_MODIFIERS(int p0, Any p1, int p2) { return lh::invoke<BOOL>(0x3FBA615FA8BDD24Aull, p0, p1, p2); }
-	// guide
+	// verified-high
 	static inline BOOL _ITEMDATABASE_GET_COMPONENT_ITEM(int p0, int p1, Any p2) { return lh::invoke<BOOL>(0x8DF3D1BE78AF0965ull, p0, p1, p2); }
 	// guide
 	static inline Hash _ITEMDATABASE_GET_FITS_SLOT_COUNT(int p0, Hash p1) { return lh::invoke<Hash>(0x403064B9D68F2E29ull, p0, p1); }
@@ -8319,13 +8319,13 @@ namespace MOBILE {
 	static inline Hash _GET_PED_INTERACTION_STATE(Entity p0, int phoneState) { return _GET_MOBILE_PHONE_ITEM_INTERACTION_FOR_STATE(p0, phoneState); }
 	// rage.tools exe-ghidra-medium
 	static inline Any _GET_MOBILE_PHONE_MODEL_FOR_PED(Entity p0) { return lh::invoke<Any>(0xC9C4698B309482AEull, p0); }
-	// rage.tools exe-behaviour-medium
+	// verified-high
 	static inline int _GET_MOBILE_PHONE_STATE_FOR_PED(Entity p0) { return lh::invoke<int>(0xA0567FFC02A30D36ull, p0); }
-	// rage.tools exe-behaviour-medium
+	// verified-high
 	static inline int _GET_PLAYER_MOBILE_PHONE_MODE(Entity p0) { return lh::invoke<int>(0xEE08AEB317290C94ull, p0); }
 	// rage.tools iter2-medium
 	static inline BOOL _IS_CELL_CAM_ACTIVE_FOR_PED(Entity p0) { return lh::invoke<BOOL>(0xE2EB7E2EB1B8BA6Cull, p0); }
-	// rage.tools exe-ghidra-adjudicated; also _IS_PED_USING_TRANSPORT_SEAT
+	// verified-high; also _IS_PED_USING_TRANSPORT_SEAT
 	static inline BOOL _IS_PED_MOBILE_PHONE_ACTIVE(Entity p0) { return lh::invoke<BOOL>(0x7030AF245D52AA90ull, p0); }
 	static inline BOOL _IS_PED_USING_TRANSPORT_SEAT(Entity p0) { return _IS_PED_MOBILE_PHONE_ACTIVE(p0); }
 	// rage.tools iter2-medium; also _UPDATE_PED_SELECTOR_NEXT, _REQUEST_PED_TASK_SELECTION_NEXT
@@ -8344,7 +8344,7 @@ namespace MOBILE {
 	static inline void _SET_MOBILE_PHONE_FILTER_FOR_PED(Entity p0, int p1) { lh::invoke<void>(0x76570C38C86DF1F3ull, p0, p1); }
 	static inline void _UPDATE_PED_SELECTOR_PICK(Entity p0, int p1) { _SET_MOBILE_PHONE_FILTER_FOR_PED(p0, p1); }
 	static inline void _SET_PED_IK_TARGET_FROM_PRESET(Entity p0, int p1) { _SET_MOBILE_PHONE_FILTER_FOR_PED(p0, p1); }
-	// rage.tools exe-behaviour-medium
+	// verified-high
 	static inline void _SET_MOBILE_PHONE_STATE_FOR_PED(Entity p0, int p1) { lh::invoke<void>(0xC0E4642E65478112ull, p0, p1); }
 	// rage.tools exe-ghidra-adjudicated; also _SET_PED_TASK_STATE_WITH_DURATION
 	static inline void _SET_MOBILE_PHONE_TASK_STATE_FOR_PED(Entity p0, int state, BOOL flag, float duration) { lh::invoke<void>(0x5014CBD0304182E2ull, p0, state, flag, duration); }
@@ -17881,7 +17881,7 @@ namespace TXD {
 }
 
 namespace UIAPPS {
-	// guide
+	// verified-high
 	static inline BOOL _CLOSE_ALL_UIAPPS() { return lh::invoke<BOOL>(0xDCF3A5ED52848F08ull); }
 	// rage.tools iter1-medium; also DATABINDING_HAS_ENTITY, _DATABINDING_IS_DATA_PENDING
 	static inline BOOL _PUSH_UI_NAVIGATION(Entity p0, int p1) { return lh::invoke<BOOL>(0xFA1DBFBD03C82A74ull, p0, p1); }
@@ -17891,13 +17891,13 @@ namespace UIAPPS {
 	static inline Any _PUSH_UI_NAVIGATION_ASYNC(Entity p0, int p1, Any p2, int p3) { return lh::invoke<Any>(0x60C8B2411C930723ull, p0, p1, p2, p3); }
 	static inline Any _DATABINDING_ADD_ENTITY(Entity p0, int p1, Any p2, int p3) { return _PUSH_UI_NAVIGATION_ASYNC(p0, p1, p2, p3); }
 	static inline Any _DATABINDING_FETCH_DATA_ASYNC(Entity p0, int p1, Any p2, int p3) { return _PUSH_UI_NAVIGATION_ASYNC(p0, p1, p2, p3); }
-	// rage.tools iter1-high; also _REGISTER_UIAPP_CALLBACK, _DATABINDING_REGISTER_SOURCE_CALLBACK
+	// verified-high; also _REGISTER_UIAPP_CALLBACK, _DATABINDING_REGISTER_SOURCE_CALLBACK
 	static inline void _REGISTER_PAGE_CALLBACK(Hash p0, Any p1) { lh::invoke<void>(0x6798EC4CB000A1CBull, p0, p1); }
 	static inline void _REGISTER_UIAPP_CALLBACK(Hash p0, Any p1) { _REGISTER_PAGE_CALLBACK(p0, p1); }
 	static inline void _DATABINDING_REGISTER_SOURCE_CALLBACK(Hash p0, Any p1) { _REGISTER_PAGE_CALLBACK(p0, p1); }
 	// rage.tools exe-behaviour-medium
 	static inline void _SET_UIAPP_EVENT_HANDLER(int p0, int p1, Any p2) { lh::invoke<void>(0x5CD6498ACC3ED36Eull, p0, p1, p2); }
-	// rage.tools exe-behaviour-medium
+	// verified-high
 	static inline Any _UIAPP_GET_HANDLE_BY_HASH(int p0) { return lh::invoke<Any>(0x89ED4E3CEB6ADDBDull, p0); }
 	// rage.tools iter2-medium; also _UNREGISTER_UIAPP_CALLBACK
 	static inline void _UNREGISTER_PAGE_CALLBACK(Hash p0, Any p1) { lh::invoke<void>(0xEA985A67AAF84F7Aull, p0, p1); }
@@ -17912,11 +17912,11 @@ namespace UIAPPS {
 }
 
 namespace UIEVENTS {
-	// guide-order-conflict
+	// verified-high
 	static inline BOOL EVENTS_UI_IS_PENDING(Hash p0) { return lh::invoke<BOOL>(0x9C0D08DD9812A586ull, p0); }
-	// guide-order-conflict
+	// verified-high
 	static inline BOOL EVENTS_UI_PEEK_MESSAGE(Hash p0, Any p1) { return lh::invoke<BOOL>(0x0D8086C86FDC8EFCull, p0, p1); }
-	// guide-order-conflict
+	// verified-high
 	static inline void EVENTS_UI_POP_MESSAGE(Hash p0) { lh::invoke<void>(0x0B7137C67175DC96ull, p0); }
 	// rage.tools iter2-medium; also _REQUEST_UI_VIDEO
 	static inline BOOL _EVENTS_UI_LOAD_ASSET(int p0) { return lh::invoke<BOOL>(0x1F7F71FFDCAB856Aull, p0); }
@@ -20322,8 +20322,8 @@ namespace WEAPON {
 	static inline BOOL GET_PED_LAST_WEAPON_IMPACT_COORD(Entity p0, int p1) { return lh::invoke<BOOL>(0x6C87037D8038A882ull, p0, p1); }
 	// rage.tools model-verified-medium
 	static inline Hash GET_PED_WEAPONTYPE_IN_SLOT(Entity p0, Any p1) { return lh::invoke<Hash>(0x12BD107A5DF6EB7Dull, p0, p1); }
-	// corroborated
-	static inline BOOL GET_PED_WEAPON_GUID_AT_ATTACH_POINT(Entity p0, int p1, int p2, BOOL p3) { return lh::invoke<BOOL>(0xA71ADD9A96D61DDEull, p0, p1, p2, p3); }
+	// verified-high
+	static inline BOOL GET_PED_WEAPON_GUID_AT_ATTACH_POINT(Entity ped_, Any outGuid, int attachPoint, BOOL p3) { return lh::invoke<BOOL>(0xA71ADD9A96D61DDEull, ped_, outGuid, attachPoint, p3); }
 	// corroborated
 	static inline Hash GET_WEAPONTYPE_GROUP(Hash p0) { return lh::invoke<Hash>(0xAE6600DA1235EB35ull, p0); }
 	// corroborated; also _GET_WEAPON_OBJECT_FROM_PED
@@ -20374,8 +20374,8 @@ namespace WEAPON {
 	static inline void REMOVE_ALL_PROJECTILES_OF_TYPE(Hash p0, BOOL p1) { lh::invoke<void>(0x2E5EA8FE0EB8929Eull, p0, p1); }
 	// corroborated
 	static inline void SET_ALLOW_ANY_WEAPON_DROP(Entity p0, BOOL p1) { lh::invoke<void>(0x9827464987FCF387ull, p0, p1); }
-	// corroborated
-	static inline BOOL SET_AMMO_IN_CLIP(Entity p0, Hash p1, int p2) { return lh::invoke<BOOL>(0x29A34B68232D56CBull, p0, p1, p2); }
+	// verified-high
+	static inline BOOL SET_AMMO_IN_CLIP(Entity ped_, Any weaponGuid, int ammo) { return lh::invoke<BOOL>(0x29A34B68232D56CBull, ped_, weaponGuid, ammo); }
 	// corroborated
 	static inline BOOL SET_CURRENT_PED_VEHICLE_WEAPON(Entity ped_, Hash weaponHash) { return lh::invoke<BOOL>(0x3D3C62558A3AA67Cull, ped_, weaponHash); }
 	// corroborated
@@ -20404,7 +20404,7 @@ namespace WEAPON {
 	static inline Any VI_GIVE_ITEM_TO_PED_ASYNC(Entity p0, Any options, Any p2, Any p3, Any p4, Any p5, Any p6, Any p7, int typeHandle) { return lh::invoke<Any>(0xF6B90B9A3B4F8493ull, p0, options, p2, p3, p4, p5, p6, p7, typeHandle); }
 	static inline Any _GIVE_WEAPON_TO_PED_WITH_OPTIONS(Entity p0, Any options, Any p2, Any p3, Any p4, Any p5, Any p6, Any p7, int typeHandle) { return VI_GIVE_ITEM_TO_PED_ASYNC(p0, options, p2, p3, p4, p5, p6, p7, typeHandle); }
 	static inline Any GIVE_WEAPON_TO_PED_WITH_OPTIONS(Entity p0, Any options, Any p2, Any p3, Any p4, Any p5, Any p6, Any p7, int typeHandle) { return VI_GIVE_ITEM_TO_PED_ASYNC(p0, options, p2, p3, p4, p5, p6, p7, typeHandle); }
-	// rage.tools exe-ghidra-medium; also _ADD_VEHICLE_VARIATION_HASHES
+	// verified-high; also _ADD_VEHICLE_VARIATION_HASHES
 	static inline BOOL _ADD_WEAPON_OBJECT_COMPONENTS(Entity weaponObject, Any components) { return lh::invoke<BOOL>(0x7EB4D8252084C7E1ull, weaponObject, components); }
 	static inline BOOL _ADD_VEHICLE_VARIATION_HASHES(Entity weaponObject, Any components) { return _ADD_WEAPON_OBJECT_COMPONENTS(weaponObject, components); }
 	// rage.tools exe-ghidra-consensus
@@ -20431,10 +20431,10 @@ namespace WEAPON {
 	// rage.tools exe-ghidra-medium; also _ENABLE_WEAPONS_FOR_PED
 	static inline void _ENABLE_WEAPON_SELECTION_FOR_PED(Entity p0, BOOL p1) { lh::invoke<void>(0xF3EC1BE581569450ull, p0, p1); }
 	static inline void _ENABLE_WEAPONS_FOR_PED(Entity p0, BOOL p1) { _ENABLE_WEAPON_SELECTION_FOR_PED(p0, p1); }
-	// guide; also GET_AMMO_IN_CLIP_BY_INVENTORY_UID
+	// verified-high; also GET_AMMO_IN_CLIP_BY_INVENTORY_UID
 	static inline BOOL _GET_AMMO_IN_CLIP_BY_INVENTORY_UID(Entity p0, Any p1, Any p2) { return lh::invoke<BOOL>(0x767F0AE99870FF7Aull, p0, p1, p2); }
 	static inline BOOL GET_AMMO_IN_CLIP_BY_INVENTORY_UID(Entity p0, Any p1, Any p2) { return _GET_AMMO_IN_CLIP_BY_INVENTORY_UID(p0, p1, p2); }
-	// guide; also _GET_AMMO_COUNT_FOR_PED_WEAPON_GUID
+	// verified-high; also _GET_AMMO_COUNT_FOR_PED_WEAPON_GUID
 	static inline int _GET_AMMO_IN_PED_WEAPON_FROM_GUID(Entity p0, Any p1) { return lh::invoke<int>(0xDE0AE69BB7DC0EC5ull, p0, p1); }
 	static inline int _GET_AMMO_COUNT_FOR_PED_WEAPON_GUID(Entity p0, Any p1) { return _GET_AMMO_IN_PED_WEAPON_FROM_GUID(p0, p1); }
 	// guide; also _GET_DEFAULT_AMMO_TYPE_FOR_WEAPON
@@ -20467,7 +20467,7 @@ namespace WEAPON {
 	// guide; also _GET_CURRENT_AMMO_TYPE_OF_PED_WEAPON_OBJECT
 	static inline Hash _GET_CURRENT_PED_WEAPON_AMMO_TYPE(Entity p0, Entity weaponObject) { return lh::invoke<Hash>(0xCAA011EC8184E65Bull, p0, weaponObject); }
 	static inline Hash _GET_CURRENT_AMMO_TYPE_OF_PED_WEAPON_OBJECT(Entity p0, Entity weaponObject) { return _GET_CURRENT_PED_WEAPON_AMMO_TYPE(p0, weaponObject); }
-	// rage.tools exe-behaviour
+	// verified-high
 	static inline BOOL _GET_CURRENT_PED_WEAPON_GUID(Entity p0, Any p1) { return lh::invoke<BOOL>(0xC498B5E24B6DE1D7ull, p0, p1); }
 	// rage.tools iter1-medium
 	static inline Hash _GET_DEFAULT_AMMO_ITEM_FOR_WEAPON(int p0) { return lh::invoke<Hash>(0x2E5B68EBD9A750A6ull, p0); }
@@ -20520,7 +20520,7 @@ namespace WEAPON {
 	static inline Entity _GET_PROJECTILE_LAUNCHED_BY_PED(Entity p0) { return lh::invoke<Entity>(0x45C31B9F8782A497ull, p0); }
 	static inline Entity _GET_PROJECTILE_OWNED_BY_PED(Entity p0) { return _GET_PROJECTILE_LAUNCHED_BY_PED(p0); }
 	static inline Entity _GET_PROP_CARRIED_BY_PED(Entity p0) { return _GET_PROJECTILE_LAUNCHED_BY_PED(p0); }
-	// rage.tools exe-behaviour-medium
+	// verified-high
 	static inline int _GET_WEAPONTYPE_OF_PED_WEAPON_GUID(Entity p0, Any p1) { return lh::invoke<int>(0xDCE05283B904C370ull, p0, p1); }
 	// rage.tools estimate low
 	static inline Hash _GET_WEAPON_CATEGORY_FROM_GUID(int p0, Any p1) { return lh::invoke<Hash>(0x9A7476CB0B95515Eull, p0, p1); }
@@ -20635,7 +20635,7 @@ namespace WEAPON {
 	static inline void _REMOVE_ALL_PROJECTILES_OWNED_BY_PED(Entity p0) { lh::invoke<void>(0x3D5E3D9C92683648ull, p0); }
 	// rage.tools exe-behaviour-medium
 	static inline void _REMOVE_PED_WEAPONS_OF_TYPE(Entity p0, int p1, Any p2) { lh::invoke<void>(0xEA2BB98924C11E6Cull, p0, p1, p2); }
-	// guide
+	// verified-high
 	static inline int _REMOVE_WEAPON_FROM_PED_BY_GUID(Entity p0, Any p1, Hash p2) { return lh::invoke<int>(0x6E7EEB7AAE3C48EAull, p0, p1, p2); }
 	// rage.tools iter1-high
 	static inline BOOL _REMOVE_WEAPON_OBJECT_COMPONENT(Entity p0, int p1) { return lh::invoke<BOOL>(0x097C22FBD51D88D4ull, p0, p1); }
@@ -20742,10 +20742,10 @@ namespace _UNNAMED {
 	// vi-natives; also _INVENTORY_IS_LOCAL_PLAYER_INVENTORY_READY
 	static inline BOOL INVENTORY_IS_PLAYER_INVENTORY_MIRRORING_TRANSACTIONS() { return lh::invoke<BOOL>(0x5D62B2105F6B4819ull); }
 	static inline BOOL _INVENTORY_IS_LOCAL_PLAYER_INVENTORY_READY() { return INVENTORY_IS_PLAYER_INVENTORY_MIRRORING_TRANSACTIONS(); }
-	// inferred-medium; also _EVENTS_UI_NOTIFY_FIELD_CHANGED
+	// verified-high; also _EVENTS_UI_NOTIFY_FIELD_CHANGED
 	static inline void VI_NOTIFY_SCRIPT_FIELD_CHANGED(Any field) { lh::invoke<void>(0x635B9DBEC306DF1Dull, field); }
 	static inline void _EVENTS_UI_NOTIFY_FIELD_CHANGED(Any field) { VI_NOTIFY_SCRIPT_FIELD_CHANGED(field); }
-	// inferred-medium; also _REGISTER_OBJECT, _DATABINDING_REGISTER_OBJECT
+	// verified-high; also _REGISTER_OBJECT, _DATABINDING_REGISTER_OBJECT
 	static inline void VI_REGISTER_UI_BINDING_ROOT(int p0, Any p1) { lh::invoke<void>(0xA6F162820AC173A1ull, p0, p1); }
 	static inline void _REGISTER_OBJECT(int p0, Any p1) { VI_REGISTER_UI_BINDING_ROOT(p0, p1); }
 	static inline void _DATABINDING_REGISTER_OBJECT(int p0, Any p1) { VI_REGISTER_UI_BINDING_ROOT(p0, p1); }
@@ -21086,7 +21086,7 @@ namespace _UNNAMED {
 	// scout-high; also UILOG_SET_CACHED_OBJECTIVE
 	static inline void _SHOW_OBJECTIVE_TEXT(Any text) { lh::invoke<void>(0xBB8C275AF34A2E1Eull, text); }
 	static inline void UILOG_SET_CACHED_OBJECTIVE(Any text) { _SHOW_OBJECTIVE_TEXT(text); }
-	// scout-high; also _EVENTS_UI_NOTIFY_FIELD_CHANGED_BY_HASH
+	// verified-high; also _EVENTS_UI_NOTIFY_FIELD_CHANGED_BY_HASH
 	static inline void _SUBMIT_KEYED_SCRIPT_FIELD_REFERENCE(int sourceHash, Any field) { lh::invoke<void>(0x329EE9EE5730DA8Cull, sourceHash, field); }
 	static inline void _EVENTS_UI_NOTIFY_FIELD_CHANGED_BY_HASH(int sourceHash, Any field) { _SUBMIT_KEYED_SCRIPT_FIELD_REFERENCE(sourceHash, field); }
 	// scout-high; also _SUBMIT_SCRIPT_EVENT

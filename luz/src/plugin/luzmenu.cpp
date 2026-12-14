@@ -171,6 +171,22 @@ void onKey(DWORD key, WORD, BYTE, BOOL, BOOL, BOOL wasDownBefore, BOOL isUpNow) 
 
 }  // namespace
 
+// S15: Optional runtime exports so LuzLink's smartphone app ("LuzMenu" tile / portal) can toggle LuzMenu (F2)
+// without creating a hard link dependency. Thread-safe (MenuScreen::key / open are atomic/locked).
+extern "C" __declspec(dllexport) BOOL luzMenuIsOpen() {
+    return (g_screen && g_screen->open()) ? TRUE : FALSE;
+}
+
+extern "C" __declspec(dllexport) void luzMenuToggle() {
+    if (g_screen) g_screen->key(luz::menu::Key::Open);
+}
+
+extern "C" __declspec(dllexport) void luzMenuSetOpen(BOOL open) {
+    if (!g_screen) return;
+    const bool want = open != FALSE;
+    if (g_screen->open() != want) g_screen->key(luz::menu::Key::Open);
+}
+
 BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID reserved) {
     if (reason == DLL_PROCESS_ATTACH) {
         g_module = module;

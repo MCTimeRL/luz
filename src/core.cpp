@@ -802,6 +802,7 @@ void reloadPlugins() {
         }), g_keyboard.end());
     }
     purgeDead();
+    textOverrideClear();
     // In the elected game script thread like the scripts, so the entities' flags can be cleared too. Until
     // 2026-12-12 these calls were refused (no fiber current): nothing tracked was ever removed.
     size_t gone = 0;

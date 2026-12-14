@@ -20,24 +20,24 @@ constexpr uint64_t kCreateObject = 0xB5D931480F975EE7ull, kCreateVehicle = 0xE96
                    kCreatePed = 0x84FAC91ED5FE7B56ull, kGiveItem = 0xF6B90B9A3B4F8493ull;  // VI_GIVE_ITEM_TO_PED_ASYNC
 constexpr int kMaxFrames = 300;
 
-bool readable(uint64_t p, size_t n) {
-    MEMORY_BASIC_INFORMATION mi;
-    if (p < 0x10000 || p + n < p) return false;
-    for (uint64_t q = p & ~0xFFFull; q < p + n; q += 0x1000)
-        if (!VirtualQuery(reinterpret_cast<void*>(q), &mi, sizeof(mi)) || mi.State != MEM_COMMIT ||
-            (mi.Protect & (PAGE_GUARD | PAGE_NOACCESS)) || !(mi.Protect & 0xEE))
-            return false;
-    return true;
+// OV-26b: canonical user-mode range check + SEH __try/__except (no VirtualQuery per page/read).
+bool readableRange(uint64_t p, size_t n) {
+    return p >= 0x10000ull && n != 0 && p + n > p && p + n <= 0x00007FFFFFFFFFFFull;
 }
 
 bool rd(uint64_t p, void* out, size_t n) {
-    if (!readable(p, n)) return false;
+    if (!out || !readableRange(p, n)) return false;
     __try {
         memcpy(out, reinterpret_cast<void*>(p), n);
         return true;
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         return false;
     }
+}
+
+bool readable(uint64_t p, size_t n) {
+    uint8_t a = 0, b = 0;
+    return readableRange(p, n) && rd(p, &a, 1) && rd(p + n - 1, &b, 1);
 }
 
 }  // namespace
@@ -157,10 +157,68 @@ uint64_t resolveStrong(uint32_t handle) {
     }
 }
 
+struct AsyncSpawnSlot {
+    bool active = false;
+    bool abandoned = false;
+    uint32_t id = 0;
+    uint64_t holder[4] = {};
+    uint64_t startedMs = 0;
+    const char* what = "";
+};
+
+constexpr size_t kMaxAsyncSpawns = 96;
+AsyncSpawnSlot g_asyncSpawns[kMaxAsyncSpawns];
+uint32_t g_nextSpawnGen = 1;
+
+void retireSpawnSlot(AsyncSpawnSlot& s, bool unpin) {
+    if (unpin) engineCall(P_UNPIN, s.holder, nullptr);
+    s = AsyncSpawnSlot{};
+}
+
+void sweepAbandonedSpawns() {
+    for (AsyncSpawnSlot& s : g_asyncSpawns) {
+        if (!s.active || !s.abandoned) continue;
+        uint64_t q[8] = {};
+        const uint64_t at = resolveStrong(static_cast<uint32_t>(s.holder[0]));
+        if (at && rd(at, q, sizeof(q)) && ((q[2] >> 16) & 0xFF) == 5) {
+            retireSpawnSlot(s, true);
+        }
+    }
+}
+
+LhSpawnTask pinAsyncTask(uint64_t task, const char* what) {
+    sweepAbandonedSpawns();
+    uint64_t holder[4] = {};
+    if (!readable(task, 0x40) || engineCall(P_PIN, holder, reinterpret_cast<void*>(task)) ||
+        !static_cast<uint32_t>(holder[0])) {
+        lhLog("%s: the create native gave no task it could hold", what);
+        return 0;
+    }
+    for (size_t i = 0; i < kMaxAsyncSpawns; ++i) {
+        if (!g_asyncSpawns[i].active) {
+            uint32_t gen = g_nextSpawnGen++;
+            if (g_nextSpawnGen == 0 || g_nextSpawnGen >= 0x00FFFFFFu) g_nextSpawnGen = 1;
+            const uint32_t id = (gen << 8) | static_cast<uint32_t>(i + 1);
+            AsyncSpawnSlot& s = g_asyncSpawns[i];
+            s.active = true;
+            s.abandoned = false;
+            s.id = id;
+            memcpy(s.holder, holder, sizeof(holder));
+            s.startedMs = GetTickCount64();
+            s.what = what;
+            return id;
+        }
+    }
+    // Table full: keep abandoned rather than unpinning early.
+    lhLog("%s: async spawn table full (%zu active)", what, kMaxAsyncSpawns);
+    return 0;
+}
+
 // Pins the task a create (or give) native returned, waits for it, and takes the entity out of it (out may be null:
 // a give has none). Task layout: +0x00 type record, status byte +0x12 (3 running, 5 done), +0x20 error (0 when
 // none), +0x28 the 16-byte entity reference.
 BOOL finish(uint64_t task, Entity* out, const char* what) {
+    sweepAbandonedSpawns();
     if (out) *out = Entity{};
     uint64_t holder[4] = {};
     if (!readable(task, 0x40) || engineCall(P_PIN, holder, reinterpret_cast<void*>(task)) ||
@@ -183,8 +241,6 @@ BOOL finish(uint64_t task, Entity* out, const char* what) {
         }
         scriptWait(0);
     }
-    // shortcut: a task still running after kMaxFrames stays pinned for good (a small leak), as releasing a running
-    // task corrupts the heap; a real fix would hand it to a per-frame sweeper.
     lhLog("%s: not done after %d frames", what, kMaxFrames);
     return FALSE;
 }
@@ -196,6 +252,97 @@ bool ready(const char* what) {
 }
 
 }  // namespace
+
+LH_API LhSpawnTask beginSpawnObject(uint64_t modelKey, Vector3 pos) {
+    const char* what = "beginSpawnObject";
+    if (!ready(what)) return 0;
+    uint32_t token = tokenFor(kObjectTask);
+    if (!token) return lhLog("%s: no object task type in this script program", what), 0;
+    uint64_t cells[11] = {modelKey, 0, 0, 0, 1, 0, 0, 0, 0, 0, token};
+    memcpy(&cells[1], &pos, 16);
+    nativeInit(kCreateObject);
+    for (uint64_t c : cells) nativePush64(c);
+    uint64_t* r = nativeCall();
+    return r ? pinAsyncTask(r[0], what) : 0;
+}
+
+LH_API LhSpawnTask beginSpawnPed(uint64_t modelKey, Vector3 pos, float heading) {
+    const char* what = "beginSpawnPed";
+    if (!ready(what)) return 0;
+    uint32_t token = tokenFor(kPedTask);
+    if (!token) return lhLog("%s: no ped task type in this script program", what), 0;
+    uint64_t cells[14] = {modelKey, 0, 0, 0, 1, 0, 1, 0, 0, static_cast<uint32_t>(-15793149), 1, 0, 0, token};
+    memcpy(&cells[1], &pos, 16);
+    memcpy(&cells[3], &heading, 4);
+    nativeInit(kCreatePed);
+    for (uint64_t c : cells) nativePush64(c);
+    uint64_t* r = nativeCall();
+    return r ? pinAsyncTask(r[0], what) : 0;
+}
+
+LH_API LhSpawnTask beginSpawnVehicle(uint64_t modelKey, Vector3 pos, float heading) {
+    const char* what = "beginSpawnVehicle";
+    if (!ready(what)) return 0;
+    uint32_t token = tokenFor(kVehicleTask);
+    if (!token) return lhLog("%s: no vehicle task type in this script program", what), 0;
+    uint64_t cells[14] = {modelKey, 0, 0, 0xFFFFFFFF00000000ull};
+    memcpy(&cells[4], &pos, 12);
+    memcpy(&cells[6], &heading, 4);
+    cells[7] = 0x10100, cells[10] = 0xBF80000000000000ull, cells[13] = token;
+    nativeInit(kCreateVehicle);
+    for (uint64_t c : cells) nativePush64(c);
+    uint64_t* r = nativeCall();
+    return r ? pinAsyncTask(r[0], what) : 0;
+}
+
+LH_API int pollSpawn(LhSpawnTask task, Entity* out) {
+    sweepAbandonedSpawns();
+    if (out) *out = Entity{};
+    if (task == 0) return -1;
+    const uint32_t idx = (task & 0xFFu);
+    if (idx == 0 || idx > kMaxAsyncSpawns) return -1;
+    AsyncSpawnSlot& s = g_asyncSpawns[idx - 1];
+    if (!s.active || s.abandoned || s.id != task) return -1;
+
+    uint64_t q[8] = {};
+    const uint64_t at = resolveStrong(static_cast<uint32_t>(s.holder[0]));
+    if (at && rd(at, q, sizeof(q)) && ((q[2] >> 16) & 0xFF) == 5) {
+        const bool refused = (q[4] != 0);
+        Entity ent{};
+        memcpy(&ent, &q[5], sizeof(Entity));
+        const char* what = s.what;
+        retireSpawnSlot(s, true);
+        if (refused) {
+            lhLog("%s: the game refused it (error object at +0x20)", what);
+            return -1;
+        }
+        if (out) *out = ent;
+        return ent.valid() ? 1 : -1;
+    }
+    const uint64_t now = GetTickCount64();
+    if (now >= s.startedMs && (now - s.startedMs) > 6000) {
+        lhLog("%s: async task timed out after 6000 ms", s.what);
+        s.abandoned = true;  // keep pinned until engine marks status == 5
+        return -1;
+    }
+    return 0;
+}
+
+LH_API void cancelSpawn(LhSpawnTask task) {
+    sweepAbandonedSpawns();
+    if (task == 0) return;
+    const uint32_t idx = (task & 0xFFu);
+    if (idx == 0 || idx > kMaxAsyncSpawns) return;
+    AsyncSpawnSlot& s = g_asyncSpawns[idx - 1];
+    if (!s.active || s.abandoned || s.id != task) return;
+    uint64_t q[8] = {};
+    const uint64_t at = resolveStrong(static_cast<uint32_t>(s.holder[0]));
+    if (at && rd(at, q, sizeof(q)) && ((q[2] >> 16) & 0xFF) == 5) {
+        retireSpawnSlot(s, true);
+    } else {
+        s.abandoned = true;
+    }
+}
 
 LH_API BOOL spawnObject(uint64_t modelKey, Vector3 pos, Object* out) {
     const char* what = "spawnObject";
