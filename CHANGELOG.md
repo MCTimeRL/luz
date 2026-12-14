@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `src/outfit.cpp`: removed blacklisted `VI_REQUEST_PED_OUTFIT_ASYNC` (`0x0D705C30D6E46F42`) fallback in `applyPedOutfitKits`, keeping synchronous `_SET_PRESET_OUTFIT_FOR_PED` only.
 - `src/cash.cpp`: hardened cash & bank account lookup for story/HUD/inventory layouts — adds SEH-guarded Swiss-table bucket/entry traversal (`collectFromBucketOrEntrySEH`, `scanCashSwissMapSEH`, `scanInventoryStorageSEH`), `kHudCashHashes`, and additional bank/account slot hashes (`buck_me`, `bank`, `bank_account`, `checking`, `savings`, `shared_cash`, `inventory_bank`).
 
 ## 1.0.0-rc.3 · Async Spawns, `beginGiveWeapon` & LuzLink 0.18.1 Parity (2026-12-14)

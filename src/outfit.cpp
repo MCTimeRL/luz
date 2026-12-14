@@ -28,7 +28,7 @@ constexpr uint64_t kHasOutfitRequestLoaded = 0xFCB8DFE9665755DBull;
 constexpr uint64_t kReleaseOutfitRequest = 0x73D9CF64D8561193ull;
 constexpr uint64_t kReleaseOutfitCollection = 0x8D7FC24751107432ull;
 constexpr uint64_t kRequestOutfitPreload = 0xF2713A2FA9ED06ECull;
-constexpr uint64_t kRequestPedOutfitAsync = 0x0D705C30D6E46F42ull;
+// 0x0D705C30D6E46F42 VI_REQUEST_PED_OUTFIT_ASYNC is intentionally not used (blacklisted in LuzLink richtlinien §4).
 constexpr uint64_t kSetPresetOutfitForPed = 0x047A20AA90AD25A6ull;
 constexpr uint64_t kDoesEntityExist = 0x7559DB21034A9034ull;
 
@@ -307,16 +307,9 @@ LH_API BOOL applyPedOutfitKits(Ped ped, uint32_t baseOutfitHash, const LhOutfitK
         }
     }
 
-    // 3. Fallback for named/preset outfits when collection equip could not run.
+    // 3. Fallback for named/preset outfits when collection equip could not run. Synchronous preset only:
+    //    VI_REQUEST_PED_OUTFIT_ASYNC is on the LuzLink blacklist (async completion, no delegate to give it).
     if (!applied && baseOutfitHash != 0) {
-        if (nativeExists(kRequestPedOutfitAsync)) {
-            nativeInit(kRequestPedOutfitAsync);
-            pushEntity(ped);
-            nativePush64(static_cast<uint64_t>(baseOutfitHash));
-            nativePush64(0);
-            nativePush64(0);
-            nativeCall();
-        }
         if (nativeExists(kSetPresetOutfitForPed)) {
             nativeInit(kSetPresetOutfitForPed);
             pushEntity(ped);
