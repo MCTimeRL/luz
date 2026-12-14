@@ -1,6 +1,6 @@
 """Builds docs/catalog.json from packaged dist/ artifacts of acuteflower/luz and acuteflower/luzlink.
 
-    python tools\\build_catalog.py --luz-version 1.0.0-rc.2 --luzlink-version 0.14.0
+    python tools\\build_catalog.py --luz-version 1.0.0-rc.3 --luzlink-version 0.18.1
 """
 import argparse
 import datetime
@@ -18,8 +18,8 @@ def file_meta(path: Path):
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument('--luz-version', default='1.0.0-rc.2')
-    p.add_argument('--luzlink-version', default='0.14.0')
+    p.add_argument('--luz-version', default='1.0.0-rc.3')
+    p.add_argument('--luzlink-version', default='0.18.1')
     p.add_argument('--luz-dist', default=None)
     p.add_argument('--luzlink-dist', default=None)
     p.add_argument('--out', default=None)
@@ -35,7 +35,7 @@ def main():
     ltag = 'v' + lv
     ktag = 'v' + kv
     lpre = '-' in lv
-    kpre = kv == '0.14.0' or '-' in kv
+    kpre = '-' in kv
 
     inst_sha, inst_sz = file_meta(luz_dist / f'LuzInstaller-v{lv}-win64.exe')
     hook_sha, hook_sz = file_meta(luz_dist / f'LuzHook-v{lv}-win64.zip')
@@ -95,8 +95,8 @@ def main():
                     'sha256': hook_sha,
                     'size': hook_sz,
                     'releaseUrl': lrel,
-                    'changelogEn': '6,829 named natives, entityTrack cleanup, mouse dev console, exact story cash, outfit kit SDK bridge for LuzLink, and live installer hot-reload / clean-exit IPC bridge.',
-                    'changelogDe': '6.829 benannte Natives, entityTrack-Aufräumen, Maus-Konsole, exaktes Bargeld, Outfit-Kit-Bridge für LuzLink sowie Live-Hot-Reload- und Clean-Exit-IPC-Brücke für den Luz Installer.',
+                    'changelogEn': 'Frame-smooth async spawns & beginGiveWeapon SDK, orphan spawn cleanup, full-table guard, outfit kits/extras, vehicle presetHash, S15 phone/cash & real GXT subtitle helpers for LuzLink 0.18.1.',
+                    'changelogDe': 'Frame-glatte Async-Spawns & beginGiveWeapon-SDK, Geister-Spawn-Cleanup, Tabellen-Schutz, Outfit-Kits/Extras, Fahrzeug-presetHash, S15-Handy/Bargeld & echte GXT-Untertitel-Helfer für LuzLink 0.18.1.',
                     'depends': [],
                 }],
             },
@@ -167,8 +167,8 @@ def main():
                     'sha256': link_sha,
                     'size': link_sz,
                     'releaseUrl': krel,
-                    'changelogEn': 'Invite codes, shared rides, chat, pings and experimental story sync. Update both PCs.',
-                    'changelogDe': 'Einladungscodes, gemeinsame Fahrten, Chat, Pings und experimenteller Story-Abgleich. Beide PCs aktualisieren.',
+                    'changelogEn': 'Frame-smooth multi-tick async spawns & beginGiveWeapon (zero traffic/swap spawn hitches), outfit/hair/nails & vehicle preset parity, 32 world blips, character voice + real GXT subtitles, held props, smooth walk & S15 PhoneTrade. Requires LuzHook 1.0.0-rc.3.',
+                    'changelogDe': 'Frame-glatte Multi-Tick-Async-Spawns & beginGiveWeapon (keine Spawn-Ruckler), Outfit/Haare/Nägel & Fahrzeug-Presets, 32 Welt-Blips, Charakterstimmen + echte GXT-Untertitel, Hand-Props, flüssiges Gehen & S15-Handy-Tausch. Erfordert LuzHook 1.0.0-rc.3.',
                     'depends': [{'id': 'luzhook', 'minVersion': lv}],
                 }],
             },

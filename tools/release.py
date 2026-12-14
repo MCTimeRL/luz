@@ -1,6 +1,6 @@
 """Creates or updates a GitHub release (draft or published pre-release) for acuteflower/luz.
 
-    python tools\\release.py 1.0.0-rc.1 [--publish] [--prerelease]
+    python tools\\release.py 1.0.0-rc.3 [--publish] [--prerelease]
 
 The token comes from git's credential helper for acuteflower and is never written anywhere.
 """
@@ -54,7 +54,7 @@ def head():
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument('version', nargs='?', default='1.0.0-rc.1')
+    p.add_argument('version', nargs='?', default='1.0.0-rc.3')
     p.add_argument('--publish', action='store_true', help='Publish instead of draft')
     p.add_argument('--prerelease', action='store_true', help='Mark as pre-release')
     args = p.parse_args()

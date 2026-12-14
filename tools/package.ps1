@@ -7,8 +7,8 @@
 #   LuzHook-v<version>-sdk.zip         for plugin authors: LuzHook.dll, SDK\, schema, example manifest, plugin guide
 #   Luz.asi, LuzMenu.asi               single plugin binaries
 #   SHA256SUMS.txt
-#   powershell -ExecutionPolicy Bypass -File tools\package.ps1 [-Version 1.0.0-rc.2]
-param([string]$Version = '1.0.0-rc.2')
+#   powershell -ExecutionPolicy Bypass -File tools\package.ps1 [-Version 1.0.0-rc.3]
+param([string]$Version = '1.0.0-rc.3')
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent $PSScriptRoot
 $cmake = (Get-Command cmake -ErrorAction SilentlyContinue).Source

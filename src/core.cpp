@@ -25,7 +25,7 @@
 namespace {
 
 constexpr uint32_t kHookVersion = 0x010000;   // LuzHook 1.0.0
-constexpr const char* kHookVersionStr = "1.0.0-rc.2";
+constexpr const char* kHookVersionStr = "1.0.0-rc.3";
 constexpr uint32_t kKnownBuild = 1794606036; // Xbox Series 1.0.2.1
 
 HMODULE g_self;

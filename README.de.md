@@ -6,7 +6,7 @@
 
 Installiere Luz, verwalte Plugins mit **F3** und öffne das Fahr-HUD mit **F2**. Für zwei Spieler installiert ihr **LuzLink** auf beiden PCs und öffnet **F4** im Story-Modus.
 
-**[↓ Windows x64 · 1.0.0-rc.2](https://github.com/acuteflower/luz/releases/tag/v1.0.0-rc.2)** · [LuzLink · Koop](https://acuteflower.github.io/luz/luzlink.de.html) · [LuzHook SDK ↓](https://github.com/acuteflower/luz/releases/download/v1.0.0-rc.2/LuzHook-v1.0.0-rc.2-sdk.zip) · [C++ Plugins](docs/plugins.md) · [Kooperation vorschlagen](https://github.com/acuteflower/luz/issues/new?template=collaboration.md)
+**[↓ Windows x64 · 1.0.0-rc.3](https://github.com/acuteflower/luz/releases/tag/v1.0.0-rc.3)** · [LuzLink · Koop](https://acuteflower.github.io/luz/luzlink.de.html) · [LuzHook SDK ↓](https://github.com/acuteflower/luz/releases/download/v1.0.0-rc.3/LuzHook-v1.0.0-rc.3-sdk.zip) · [C++ Plugins](docs/plugins.md) · [Kooperation vorschlagen](https://github.com/acuteflower/luz/issues/new?template=collaboration.md)
 
 > VODKA · GTA VI 1.0.2.1 · Story Modus. Sichere vor dem Test deine Spielstände.
 
@@ -47,16 +47,16 @@ Jeder [Release](https://github.com/acuteflower/luz/releases) enthält:
 
 | | |
 |---|---|
-| `LuzInstaller-v1.0.0-rc.2-win64.exe` | **Empfohlen:** Nativer Luz Installer & Updater für VODKA. Erkennt Pfade automatisch, löst Abhängigkeiten auf, hält LuzHook, Luz, LuzMenu & [LuzLink](https://github.com/acuteflower/luzlink) aktuell — inkl. Live-Hot-Reload im Spiel. |
-| `Luz-v1.0.0-rc.2-windows-x64.zip` | Manuelles Komplett-ZIP: LuzHook, Luz, LuzMenu, Manifeste, SDK und `install.ps1`. |
-| `LuzHook-v1.0.0-rc.2-sdk.zip` | Zum Plugin-Schreiben: LuzHook.dll, SDK-Header und Importbibliothek, ein Beispiel-Manifest. |
+| `LuzInstaller-v1.0.0-rc.3-win64.exe` | **Empfohlen:** Nativer Luz Installer & Updater für VODKA. Erkennt Pfade automatisch, löst Abhängigkeiten auf, hält LuzHook, Luz, LuzMenu & [LuzLink](https://github.com/acuteflower/luzlink) aktuell — inkl. Live-Hot-Reload im Spiel. |
+| `Luz-v1.0.0-rc.3-windows-x64.zip` | Manuelles Komplett-ZIP: LuzHook, Luz, LuzMenu, Manifeste, SDK und `install.ps1`. |
+| `LuzHook-v1.0.0-rc.3-sdk.zip` | Zum Plugin-Schreiben: LuzHook.dll, SDK-Header und Importbibliothek, ein Beispiel-Manifest. |
 
 ## Installieren
 
-1. **Luz Installer starten (VODKA)** · Lade **`LuzInstaller-v1.0.0-rc.2-win64.exe`** unter [Releases](https://github.com/acuteflower/luz/releases) herunter und starte ihn. Er richtet sich unter `%LOCALAPPDATA%\Luz\` ein, erkennt VODKA-Runner & GTA-VI-Ordner automatisch, erstellt fehlende `mods\`-Ordner und schiebt alte ViceHook-Dateien sicher beiseite.
+1. **Luz Installer starten (VODKA)** · Lade **`LuzInstaller-v1.0.0-rc.3-win64.exe`** unter [Releases](https://github.com/acuteflower/luz/releases) herunter und starte ihn. Er richtet sich unter `%LOCALAPPDATA%\Luz\` ein, erkennt VODKA-Runner & GTA-VI-Ordner automatisch, erstellt fehlende `mods\`-Ordner und schiebt alte ViceHook-Dateien sicher beiseite.
 2. **Komponenten wählen** · LuzHook wird als Pflicht-Basis automatisch mitinstalliert; Luz und LuzMenu sind vorgewählt, **[LuzLink](https://github.com/acuteflower/luzlink)** (Koop) lässt sich per Klick zuschalten. Jedes Paket wird vor dem Entpacken per SHA-256 geprüft.
 3. **Spielen & aktuell bleiben** · Im Storymodus: **F3** für Luz, **F2** für LuzMenu, **F4** für LuzLink. Bei neuen Versionen meldet sich Luz im Spiel; **Jetzt aktualisieren** öffnet den Installer, lädt Plugin-Updates live per **Hot-Reload** nach und springt direkt zurück ins Spiel (bei LuzHook-Updates mit sauberem VODKA-Neustart).
-4. **Manuelles ZIP (andere Layer)** · Für VIctory, darner oder larp einfach `Luz-v1.0.0-rc.2-windows-x64.zip` entpacken und `powershell -ExecutionPolicy Bypass -File install.ps1 -Mods "<Layer>\mods"` ausführen.
+4. **Manuelles ZIP (andere Layer)** · Für VIctory, darner oder larp einfach `Luz-v1.0.0-rc.3-windows-x64.zip` entpacken und `powershell -ExecutionPolicy Bypass -File install.ps1 -Mods "<Layer>\mods"` ausführen.
 
 | Layer | Mods-Ordner |
 |---|---|

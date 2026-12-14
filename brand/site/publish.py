@@ -5,8 +5,8 @@ root=Path(__file__).resolve().parents[2]
 docs=root/'docs'
 base='https://acuteflower.github.io/luz/'
 gh='https://github.com/acuteflower/luz'
-release=gh+'link/releases/tag/v0.14.0'
-sdk=gh+'/releases/download/v1.0.0-rc.2/LuzHook-v1.0.0-rc.2-sdk.zip'
+release=gh+'link/releases/tag/v0.18.1'
+sdk=gh+'/releases/download/v1.0.0-rc.3/LuzHook-v1.0.0-rc.3-sdk.zip'
 urls=[]
 for de in (False,True):
  def t(a,b):return b if de else a
@@ -33,7 +33,7 @@ for de in (False,True):
 <meta property="og:url" content="{url}"><meta property="og:type" content="website">
 <meta property="og:title" content="{title}"><meta property="og:description" content="{desc}">
 <meta property="og:image" content="{base}brand/social.png"><meta name="twitter:card" content="summary_large_image">
-<script type="application/ld+json">{json.dumps(dict({'@context':'https://schema.org','@type':'SoftwareApplication'},name=name,url=url,description=desc,operatingSystem='Windows x64',applicationCategory='GameApplication',softwareVersion='0.14.0' if name=='LuzLink' else '1.0.0-rc.2',downloadUrl=release if name=='LuzLink' else gh+'/releases/tag/v1.0.0-rc.2'),ensure_ascii=False)}</script>"""
+<script type="application/ld+json">{json.dumps(dict({'@context':'https://schema.org','@type':'SoftwareApplication'},name=name,url=url,description=desc,operatingSystem='Windows x64',applicationCategory='GameApplication',softwareVersion='0.18.1' if name=='LuzLink' else '1.0.0-rc.3',downloadUrl=release if name=='LuzLink' else gh+'/releases/tag/v1.0.0-rc.3'),ensure_ascii=False)}</script>"""
   if name!='LuzLink':
    from importlib.util import spec_from_file_location,module_from_spec
    if 'site' not in globals():
@@ -45,7 +45,7 @@ for de in (False,True):
    s=re.sub('<title>.*?(?=<meta name="theme-color")',meta+'\n',s,flags=re.S)
    if name=='LuzHook':
     s=re.sub('<div class="banner">.*?</div>',f"""<div class="banner"><strong>{t('Build your first ASI','Dein erstes ASI-Plugin')}</strong> · <a href="{sdk}">C++ SDK ↓</a> · <a href="{gh}/blob/main/docs/plugins.md">{t('Plugin guide','Plugin-Anleitung')}</a> · <a href="{gh}link">LuzLink {t('source','Quellcode')}</a></div>""",s)
-    s=s.replace('href="'+gh+'/releases"', 'href="'+gh+'/releases/tag/v1.0.0-rc.2"')
+    s=s.replace('href="'+gh+'/releases"', 'href="'+gh+'/releases/tag/v1.0.0-rc.3"')
   else:
    nav=re.search('<nav>.*?</nav>',(docs/home).read_text('utf8'),re.S)[0].replace(' aria-current="page"','').replace('href="'+link+'"','href="'+link+'" aria-current="page"').replace('href="'+t(ger,en).replace('luzlink','')+'"','href="'+t(ger,en)+'"').replace('href="'+t('de.html','index.html')+'"','href="'+t(ger,en)+'"').replace(gh+'"',gh+'link"')
    s=f"""<!doctype html><html lang="{t('en','de')}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -56,10 +56,10 @@ for de in (False,True):
 <header><img width="1600" height="600" src="brand/hero-luzlink.png" alt="LuzLink · Two-player story co-op"></header>
 <div class="lead"><div><div class="eyebrow">GTA VI · 2 {t('players','Spieler')} · Windows x64</div>
 <h1>{t('You drive. I’ll navigate.','Du fährst. Ich lotse.')}</h1><p>{desc}</p>
-<div class="actions"><a href="{release}">↓ LuzLink 0.14.0</a><a href="#start">{t('First session','Erste Sitzung')} ↓</a></div></div>
+<div class="actions"><a href="{release}">↓ LuzLink 0.18.1</a><a href="#start">{t('First session','Erste Sitzung')} ↓</a></div></div>
 <p class="status"><strong>Release Candidate · 1.0.2.1</strong>{t('Story mode only. Back up saves on both PCs. Mission sync is experimental and full campaign testing is pending.','Nur Story-Modus. Sichert beide Spielstände. Der Missionsabgleich ist experimentell, ein kompletter Kampagnentest steht aus.')}</p></div>
 <section id="start"><div class="eyebrow">01 — 03 / F4</div><h2>{t('Meet at the same car','Treffpunkt am Auto')}</h2><div class="duo">
-<article><b>01 / {t('Both PCs','Beide PCs')}</b><p>{t('Close the game. Extract','Spiel schließen. Entpackt')} <code>LuzLink-v0.14.0-win64.zip</code> {t('and run','und startet')} <code>Install-LuzLink.cmd</code>. {t('Includes LuzHook. Windows may ask to allow UDP on private networks.','LuzHook ist dabei. Windows kann für UDP im privaten Netz nachfragen.')}</p></article>
+<article><b>01 / {t('Both PCs','Beide PCs')}</b><p>{t('Close the game. Extract','Spiel schließen. Entpackt')} <code>LuzLink-v0.18.1-win64.zip</code> {t('and run','und startet')} <code>Install-LuzLink.cmd</code>. {t('Includes LuzHook. Windows may ask to allow UDP on private networks.','LuzHook ist dabei. Windows kann für UDP im privaten Netz nachfragen.')}</p></article>
 <article><b>02 / Host</b><p>{t('Open story mode. Host a session with F4 and send the LZ- code privately. Compare the six digits by voice once connected.','Im Story-Modus mit F4 eine Sitzung öffnen. LZ-Code privat schicken. Nach dem Verbinden die sechs Ziffern mündlich vergleichen.')}</p></article>
 <article><b>03 / {t('Guest','Gast')}</b><p>{t('Join with F4 and the code. Mark a car with B, hop in and use Y to chat. Stand together and press T to request a swap.','Mit F4 und Code beitreten. Mit B ein Auto markieren, einsteigen und mit Y chatten. Für einen Rollentausch nebeneinander T drücken.')}</p></article></div></section>
 <section><h2>{t('Before you play','Vor der Fahrt')}</h2>
@@ -94,7 +94,7 @@ for de in (False,True):
 
 {t('Install once, then use **F3** to manage plugins or **F2** for the driving HUD. Adding a second player? Get **LuzLink** on both PCs and open **F4** in story mode.','Installiere Luz, verwalte Plugins mit **F3** und öffne das Fahr-HUD mit **F2**. Für zwei Spieler installiert ihr **LuzLink** auf beiden PCs und öffnet **F4** im Story-Modus.')}
 
-**[↓ Windows x64 · 1.0.0-rc.2]({gh}/releases/tag/v1.0.0-rc.2)** · [LuzLink · {t('Co-op','Koop')}]({base+link}) · [LuzHook SDK ↓]({sdk}) · [C++ Plugins](docs/plugins.md)
+**[↓ Windows x64 · 1.0.0-rc.3]({gh}/releases/tag/v1.0.0-rc.3)** · [LuzLink · {t('Co-op','Koop')}]({base+link}) · [LuzHook SDK ↓]({sdk}) · [C++ Plugins](docs/plugins.md)
 
 > VODKA · GTA VI 1.0.2.1 · Story {t('mode only. Back up your saves before testing.','Modus. Sichere vor dem Test deine Spielstände.')}
 """+md[b:]

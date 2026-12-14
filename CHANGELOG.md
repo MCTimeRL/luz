@@ -1,11 +1,13 @@
 # Changelog
 
-## Unreleased
+## 1.0.0-rc.3 · Async Spawns, `beginGiveWeapon` & LuzLink 0.18.1 Parity (2026-12-14)
 
 - New `beginGiveWeapon` in the SDK: `giveWeapon` without waiting inside the plugin's tick, polled with `pollSpawn`.
+- 1.0.2.1 async spawns (`beginSpawnVehicle`, `beginSpawnPed`, `beginSpawnObject`), outfit kits/extras, vehicle `presetHash`, S15 phone/cash & real GXT subtitle SDK helpers for LuzLink 0.18.1.
 - Spawns that are cancelled, time out or belong to an unloaded plugin are now deleted again; before, the entity stayed in the world.
 - A full spawn table refuses the request before the game creates anything.
 - Spawning alternating kinds (vehicle, ped, object) no longer searches the whole task type table every time.
+- Updated `docs/catalog.json` and website to `Luz 1.0.0-rc.3` and `LuzLink 0.18.1`.
 
 ## 1.0.0-rc.2 · LuzLink integration (2026-12-13)
 

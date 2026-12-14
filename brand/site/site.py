@@ -26,7 +26,7 @@ org, site = 'https://github.com/acuteflower/', 'https://acuteflower.github.io/lu
 home = code = org + 'luz'
 luzlink_repo = org + 'luzlink'
 releases = home + '/releases'
-VERSION = '1.0.0-rc.2'
+VERSION = '1.0.0-rc.3'
 
 
 def put(path, text):
