@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- New `beginGiveWeapon` in the SDK: `giveWeapon` without waiting inside the plugin's tick, polled with `pollSpawn`.
+- Spawns that are cancelled, time out or belong to an unloaded plugin are now deleted again; before, the entity stayed in the world.
+- A full spawn table refuses the request before the game creates anything.
+- Spawning alternating kinds (vehicle, ped, object) no longer searches the whole task type table every time.
+
 ## 1.0.0-rc.2 · LuzLink integration (2026-12-13)
 
 - Added getActiveIpls and getInteriorEntitySets to the LuzHook SDK.

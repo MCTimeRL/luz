@@ -55,6 +55,8 @@ Build it as a DLL named `*.asi`, x64, linked against `LuzHook.lib`.
 | `showNotification(text)` | a message in the corner for a few seconds |
 | `spawnObject(key, pos, &out)`, `spawnVehicle(key, pos, heading, &out)`, `spawnPed(key, pos, heading, &out)` | create an object, vehicle or ped from a 64-bit model key; waits a few frames, so call it from a script fiber |
 | `giveWeapon(ped, key)` | give one weapon (key = joaat of the `WEAPONSPEC_*` name), as the game's weapon cheats do; waits a few frames, script fiber only |
+| `beginSpawnObject` / `beginSpawnVehicle` / `beginSpawnPed`, `beginGiveWeapon(ped, key)` | the same without holding your script: returns a task (0 = refused); call `pollSpawn(task, &entity)` once per tick (1 ready, 0 pending, -1 failed). The blocking calls above wait several frames, which shows as a hitch |
+| `cancelSpawn(task)` | drop a pending task; what it creates is deleted again |
 | `addStoryCash()` | run the story cheat `playercash` (build 1.0.2.1); from a script fiber |
 | `getGameVersion()`, `getHookVersion()`, `getGameBase()`, `logLine()` | |
 

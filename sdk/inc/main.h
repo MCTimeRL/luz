@@ -95,8 +95,10 @@ typedef uint32_t LhSpawnTask;
 LH_API BOOL spawnObject(uint64_t modelKey, Vector3 pos, Object* out);
 LH_API BOOL spawnVehicle(uint64_t modelKey, Vector3 pos, float heading, Vehicle* out);
 LH_API BOOL spawnPed(uint64_t modelKey, Vector3 pos, float heading, Ped* out);
-// Non-blocking async spawn API (0 returned on refusal; pollSpawn returns 1=ready, 0=pending, -1=failed/timeout).
-// Tasks are unpinned safely only once finished. Script fiber only.
+// The same without waiting inside your tick: begin, then pollSpawn once per tick (0 returned on refusal; pollSpawn
+// returns 1=ready, 0=pending, -1=failed or timed out). The blocking calls above hold your script for the several
+// frames the game needs, which shows as a hitch. What a cancelled, timed-out or unloaded plugin's task creates is
+// deleted again; pollSpawn(0, nullptr) does that for finished ones. Script fiber only.
 LH_API LhSpawnTask beginSpawnObject(uint64_t modelKey, Vector3 pos);
 LH_API LhSpawnTask beginSpawnVehicle(uint64_t modelKey, Vector3 pos, float heading);
 LH_API LhSpawnTask beginSpawnPed(uint64_t modelKey, Vector3 pos, float heading);
@@ -112,6 +114,8 @@ LH_API void entityUntrack(Entity entity);
 // 0x63701876, is the Duke 1922), the key HAS_PED_GOT_WEAPON and SET_CURRENT_PED_WEAPON take too. FALSE when the
 // game refused it or this build is unknown; LuzHook.log says why.
 LH_API BOOL giveWeapon(Ped ped, uint32_t weaponKey);
+// giveWeapon without waiting: poll the task with pollSpawn (no entity comes out; 1 = given).
+LH_API LhSpawnTask beginGiveWeapon(Ped ped, uint32_t weaponKey);
 
 // ---- Appearance (outfits and kits) ----------------------------------------
 // One equipped kit entry read from MISC::_GET_EQUIPPED_ITEM_KIT_DATA_FOR_PED (clothing, hair, tattoo, jewelry, glasses).

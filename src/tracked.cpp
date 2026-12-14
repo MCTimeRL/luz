@@ -78,6 +78,8 @@ void remove(Entity e) {
 
 }  // namespace
 
+void lhDiscardEntity(Entity e) { remove(e); }
+
 LH_API void entityTrack(Entity e) {
     if (!e.valid()) return;
     HMODULE m = moduleAt(_ReturnAddress());

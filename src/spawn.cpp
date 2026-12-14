@@ -106,10 +106,13 @@ uint64_t currentProgram() { return lhScriptProgram(); }
 // This program's token for a task type: its type ranges are 24-byte entries {module, ?, first token, end}, at
 // program +0x148 (count at +0x144); a module's 136-byte type records are at [module + 0x30].
 uint32_t tokenFor(uint64_t typeHash) {
-    static uint64_t cachedProgram, cachedHash;
-    static uint32_t cachedToken;
+    // One entry per task type (object, vehicle, ped, give): a single entry was thrown out every time the type
+    // changed, and each miss reads every type record again.
+    static struct { uint64_t program, hash; uint32_t token; } cache[4];
+    static unsigned nextEntry;
     uint64_t prog = currentProgram(), tab = 0;
-    if (prog && prog == cachedProgram && typeHash == cachedHash) return cachedToken;
+    for (const auto& c : cache)
+        if (prog && c.program == prog && c.hash == typeHash) return c.token;
     uint32_t count = 0;
     if (!prog || !rd(prog + 0x148, &tab, 8) || !rd(prog + 0x144, &count, 4)) return 0;
     static uint8_t buf[136 * 4096];
@@ -122,8 +125,8 @@ uint32_t tokenFor(uint64_t typeHash) {
             if (!rd(recs + (first - e.base) * 136ull, buf, n * 136ull)) break;
             for (uint32_t k = 0; k < n; k++)
                 if (*reinterpret_cast<uint64_t*>(buf + k * 136 + 0x10) == typeHash) {
-                    cachedProgram = prog, cachedHash = typeHash, cachedToken = first + k;
-                    return cachedToken;
+                    cache[nextEntry++ % 4] = {prog, typeHash, first + k};
+                    return first + k;
                 }
         }
     }
@@ -159,7 +162,9 @@ uint64_t resolveStrong(uint32_t handle) {
 
 struct AsyncSpawnSlot {
     bool active = false;
-    bool abandoned = false;
+    bool abandoned = false;  // nobody waits for it any more: what it creates is deleted again
+    bool gives = false;      // a give has no entity to hand out or delete
+    HMODULE owner = nullptr;
     uint32_t id = 0;
     uint64_t holder[4] = {};
     uint64_t startedMs = 0;
@@ -175,19 +180,40 @@ void retireSpawnSlot(AsyncSpawnSlot& s, bool unpin) {
     s = AsyncSpawnSlot{};
 }
 
+// True once the task has finished; Q then holds its first 64 bytes.
+bool taskDone(const AsyncSpawnSlot& s, uint64_t (&q)[8]) {
+    const uint64_t at = resolveStrong(static_cast<uint32_t>(s.holder[0]));
+    return at && rd(at, q, sizeof(q)) && ((q[2] >> 16) & 0xFF) == 5;
+}
+
+// A finished task nobody waits for: the entity it created would stand in the world for good.
+void discardSpawnSlot(AsyncSpawnSlot& s, const uint64_t (&q)[8]) {
+    Entity ent{};
+    memcpy(&ent, &q[5], sizeof(Entity));
+    const bool made = !s.gives && !q[4] && ent.valid();
+    retireSpawnSlot(s, true);
+    if (made) lhDiscardEntity(ent);
+}
+
+// Calls natives, so never between a create native and the pin of its task.
 void sweepAbandonedSpawns() {
     for (AsyncSpawnSlot& s : g_asyncSpawns) {
         if (!s.active || !s.abandoned) continue;
         uint64_t q[8] = {};
-        const uint64_t at = resolveStrong(static_cast<uint32_t>(s.holder[0]));
-        if (at && rd(at, q, sizeof(q)) && ((q[2] >> 16) & 0xFF) == 5) {
-            retireSpawnSlot(s, true);
-        }
+        if (taskDone(s, q)) discardSpawnSlot(s, q);
     }
 }
 
-LhSpawnTask pinAsyncTask(uint64_t task, const char* what) {
+// Asked before the create native: with no slot left, its task could not be followed.
+bool spawnSlotFree(const char* what) {
     sweepAbandonedSpawns();
+    for (const AsyncSpawnSlot& s : g_asyncSpawns)
+        if (!s.active) return true;
+    lhLog("%s: async spawn table full (%zu active)", what, kMaxAsyncSpawns);
+    return false;
+}
+
+LhSpawnTask pinAsyncTask(uint64_t task, const char* what, const void* caller, bool gives = false) {
     uint64_t holder[4] = {};
     if (!readable(task, 0x40) || engineCall(P_PIN, holder, reinterpret_cast<void*>(task)) ||
         !static_cast<uint32_t>(holder[0])) {
@@ -202,6 +228,10 @@ LhSpawnTask pinAsyncTask(uint64_t task, const char* what) {
             AsyncSpawnSlot& s = g_asyncSpawns[i];
             s.active = true;
             s.abandoned = false;
+            s.gives = gives;
+            s.owner = nullptr;
+            GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                               static_cast<LPCWSTR>(caller), &s.owner);
             s.id = id;
             memcpy(s.holder, holder, sizeof(holder));
             s.startedMs = GetTickCount64();
@@ -209,16 +239,13 @@ LhSpawnTask pinAsyncTask(uint64_t task, const char* what) {
             return id;
         }
     }
-    // Table full: keep abandoned rather than unpinning early.
-    lhLog("%s: async spawn table full (%zu active)", what, kMaxAsyncSpawns);
-    return 0;
+    return 0;  // not reached: spawnSlotFree was asked first
 }
 
 // Pins the task a create (or give) native returned, waits for it, and takes the entity out of it (out may be null:
 // a give has none). Task layout: +0x00 type record, status byte +0x12 (3 running, 5 done), +0x20 error (0 when
 // none), +0x28 the 16-byte entity reference.
 BOOL finish(uint64_t task, Entity* out, const char* what) {
-    sweepAbandonedSpawns();
     if (out) *out = Entity{};
     uint64_t holder[4] = {};
     if (!readable(task, 0x40) || engineCall(P_PIN, holder, reinterpret_cast<void*>(task)) ||
@@ -255,7 +282,7 @@ bool ready(const char* what) {
 
 LH_API LhSpawnTask beginSpawnObject(uint64_t modelKey, Vector3 pos) {
     const char* what = "beginSpawnObject";
-    if (!ready(what)) return 0;
+    if (!ready(what) || !spawnSlotFree(what)) return 0;
     uint32_t token = tokenFor(kObjectTask);
     if (!token) return lhLog("%s: no object task type in this script program", what), 0;
     uint64_t cells[11] = {modelKey, 0, 0, 0, 1, 0, 0, 0, 0, 0, token};
@@ -263,12 +290,12 @@ LH_API LhSpawnTask beginSpawnObject(uint64_t modelKey, Vector3 pos) {
     nativeInit(kCreateObject);
     for (uint64_t c : cells) nativePush64(c);
     uint64_t* r = nativeCall();
-    return r ? pinAsyncTask(r[0], what) : 0;
+    return r ? pinAsyncTask(r[0], what, _ReturnAddress()) : 0;
 }
 
 LH_API LhSpawnTask beginSpawnPed(uint64_t modelKey, Vector3 pos, float heading) {
     const char* what = "beginSpawnPed";
-    if (!ready(what)) return 0;
+    if (!ready(what) || !spawnSlotFree(what)) return 0;
     uint32_t token = tokenFor(kPedTask);
     if (!token) return lhLog("%s: no ped task type in this script program", what), 0;
     uint64_t cells[14] = {modelKey, 0, 0, 0, 1, 0, 1, 0, 0, static_cast<uint32_t>(-15793149), 1, 0, 0, token};
@@ -277,12 +304,12 @@ LH_API LhSpawnTask beginSpawnPed(uint64_t modelKey, Vector3 pos, float heading) 
     nativeInit(kCreatePed);
     for (uint64_t c : cells) nativePush64(c);
     uint64_t* r = nativeCall();
-    return r ? pinAsyncTask(r[0], what) : 0;
+    return r ? pinAsyncTask(r[0], what, _ReturnAddress()) : 0;
 }
 
 LH_API LhSpawnTask beginSpawnVehicle(uint64_t modelKey, Vector3 pos, float heading) {
     const char* what = "beginSpawnVehicle";
-    if (!ready(what)) return 0;
+    if (!ready(what) || !spawnSlotFree(what)) return 0;
     uint32_t token = tokenFor(kVehicleTask);
     if (!token) return lhLog("%s: no vehicle task type in this script program", what), 0;
     uint64_t cells[14] = {modelKey, 0, 0, 0xFFFFFFFF00000000ull};
@@ -292,7 +319,7 @@ LH_API LhSpawnTask beginSpawnVehicle(uint64_t modelKey, Vector3 pos, float headi
     nativeInit(kCreateVehicle);
     for (uint64_t c : cells) nativePush64(c);
     uint64_t* r = nativeCall();
-    return r ? pinAsyncTask(r[0], what) : 0;
+    return r ? pinAsyncTask(r[0], what, _ReturnAddress()) : 0;
 }
 
 LH_API int pollSpawn(LhSpawnTask task, Entity* out) {
@@ -305,9 +332,9 @@ LH_API int pollSpawn(LhSpawnTask task, Entity* out) {
     if (!s.active || s.abandoned || s.id != task) return -1;
 
     uint64_t q[8] = {};
-    const uint64_t at = resolveStrong(static_cast<uint32_t>(s.holder[0]));
-    if (at && rd(at, q, sizeof(q)) && ((q[2] >> 16) & 0xFF) == 5) {
+    if (taskDone(s, q)) {
         const bool refused = (q[4] != 0);
+        const bool gives = s.gives;
         Entity ent{};
         memcpy(&ent, &q[5], sizeof(Entity));
         const char* what = s.what;
@@ -316,6 +343,7 @@ LH_API int pollSpawn(LhSpawnTask task, Entity* out) {
             lhLog("%s: the game refused it (error object at +0x20)", what);
             return -1;
         }
+        if (gives) return 1;
         if (out) *out = ent;
         return ent.valid() ? 1 : -1;
     }
@@ -336,17 +364,22 @@ LH_API void cancelSpawn(LhSpawnTask task) {
     AsyncSpawnSlot& s = g_asyncSpawns[idx - 1];
     if (!s.active || s.abandoned || s.id != task) return;
     uint64_t q[8] = {};
-    const uint64_t at = resolveStrong(static_cast<uint32_t>(s.holder[0]));
-    if (at && rd(at, q, sizeof(q)) && ((q[2] >> 16) & 0xFF) == 5) {
-        retireSpawnSlot(s, true);
-    } else {
+    if (taskDone(s, q))
+        discardSpawnSlot(s, q);
+    else
         s.abandoned = true;
-    }
+}
+
+// A plugin was unloaded: what it still had on the way goes too. Deleted by a later sweep, on the script thread.
+void lhSpawnAbandonOf(HMODULE module) {
+    for (AsyncSpawnSlot& s : g_asyncSpawns)
+        if (s.active && s.owner == module) s.abandoned = true;
 }
 
 LH_API BOOL spawnObject(uint64_t modelKey, Vector3 pos, Object* out) {
     const char* what = "spawnObject";
     if (!out || !ready(what)) return FALSE;
+    sweepAbandonedSpawns();
     uint32_t token = tokenFor(kObjectTask);
     if (!token) return lhLog("%s: no object task type in this script program", what), FALSE;
     // the game's own calls: model, position, false, true, (unread), false, false, 0, cancel token, type token
@@ -360,6 +393,7 @@ LH_API BOOL spawnObject(uint64_t modelKey, Vector3 pos, Object* out) {
 LH_API BOOL spawnPed(uint64_t modelKey, Vector3 pos, float heading, Ped* out) {
     const char* what = "spawnPed";
     if (!out || !ready(what)) return FALSE;
+    sweepAbandonedSpawns();
     uint32_t token = tokenFor(kPedTask);
     if (!token) return lhLog("%s: no ped task type in this script program", what), FALSE;
     // The game's own calls: model, position, heading, true, false, true, (unread), a per-call u64 (0 works),
@@ -375,6 +409,7 @@ LH_API BOOL spawnPed(uint64_t modelKey, Vector3 pos, float heading, Ped* out) {
 LH_API BOOL spawnVehicle(uint64_t modelKey, Vector3 pos, float heading, Vehicle* out) {
     const char* what = "spawnVehicle";
     if (!out || !ready(what)) return FALSE;
+    sweepAbandonedSpawns();
     uint32_t token = tokenFor(kVehicleTask);
     if (!token) return lhLog("%s: no vehicle task type in this script program", what), FALSE;
     // The 96-byte block as the game's own calls fill it: model at +0x00, -1 at +0x1C, position at +0x20,
@@ -392,11 +427,10 @@ LH_API BOOL spawnVehicle(uint64_t modelKey, Vector3 pos, float heading, Vehicle*
 // with the ped (2 cells), a 48-byte request (6 cells), a cancel token (0) and the give task type's token. Request:
 // +0x10 the weapon key (joaat of the WEAPONSPEC_* name), +0x18 mode 2 (the ped's usual quantity), +0x1C -1,
 // +0x24 the reason joaat("Default"). Found offline (research 2026-12-10: handler 0x4A87F20, check 0x192DA80).
-LH_API BOOL giveWeapon(Ped ped, uint32_t weaponKey) {
-    const char* what = "giveWeapon";
-    if (!weaponKey || !ready(what)) return FALSE;
+namespace {
+uint64_t* callGive(Ped ped, uint32_t weaponKey, const char* what) {
     uint32_t token = tokenFor(kGiveTask);
-    if (!token) return lhLog("%s: no give task type in this script program", what), FALSE;
+    if (!token) return lhLog("%s: no give task type in this script program", what), nullptr;
     uint32_t req[12] = {};
     req[4] = weaponKey, req[6] = 2, req[7] = 0xFFFFFFFF, req[9] = 0xE4DF46D5;
     uint64_t cells[10] = {};
@@ -405,7 +439,23 @@ LH_API BOOL giveWeapon(Ped ped, uint32_t weaponKey) {
     cells[9] = token;
     nativeInit(kGiveItem);
     for (uint64_t c : cells) nativePush64(c);
-    if (!finish(nativeCall()[0], nullptr, what)) return FALSE;
+    return nativeCall();
+}
+}  // namespace
+
+LH_API LhSpawnTask beginGiveWeapon(Ped ped, uint32_t weaponKey) {
+    const char* what = "beginGiveWeapon";
+    if (!weaponKey || !ready(what) || !spawnSlotFree(what)) return 0;
+    uint64_t* r = callGive(ped, weaponKey, what);
+    return r ? pinAsyncTask(r[0], what, _ReturnAddress(), true) : 0;
+}
+
+LH_API BOOL giveWeapon(Ped ped, uint32_t weaponKey) {
+    const char* what = "giveWeapon";
+    if (!weaponKey || !ready(what)) return FALSE;
+    sweepAbandonedSpawns();
+    uint64_t* r = callGive(ped, weaponKey, what);
+    if (!r || !finish(r[0], nullptr, what)) return FALSE;
     lhLog("%s: gave 0x%08X", what, weaponKey);
     return TRUE;
 }

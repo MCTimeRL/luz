@@ -110,6 +110,8 @@ const PatternResult& pattern(EnginePattern p);
 std::string patternNeed(std::initializer_list<EnginePattern> need);
 
 // spawn.cpp: the game's TLS slot, found rather than assumed (it differs between VIctory runs and darner)
+void lhDiscardEntity(struct Entity e); // deletes it, or (not this script's) hides it and hands it back
+void lhSpawnAbandonOf(HMODULE module);  // that plugin's pending spawns: deleted once they finish
 uint64_t lhScriptProgram();  // the calling script program, or 0
 uint8_t* lhGameBlock();      // the game's TLS block for this thread, or null
 

@@ -807,7 +807,10 @@ void reloadPlugins() {
     // 2026-12-12 these calls were refused (no fiber current): nothing tracked was ever removed.
     size_t gone = 0;
     g_cleaning = true;
-    for (auto& p : g_plugins) gone += entitiesRemoveOf(p.module);
+    for (auto& p : g_plugins) {
+        lhSpawnAbandonOf(p.module);  // what is still on the way is deleted by a later sweep
+        gone += entitiesRemoveOf(p.module);
+    }
     g_cleaning = false;
     if (gone) lhLog("removed %zu entities the plugins had tracked", gone);
     for (auto& p : g_plugins) FreeLibrary(p.module);
