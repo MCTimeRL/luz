@@ -37,7 +37,16 @@ constexpr uint32_t kPocket = 0xA20ABAC2;       // joaat("pocket") — carried-ca
 constexpr uint32_t kPocketLegacy = 0x7B78A969; // legacy pocket hash alias accepted in callers
 constexpr uint32_t kBankChecking = 0x33D93B8C; // joaat("bank_checking") — BuckMe checking account (purple HUD)
 constexpr uint32_t kBankBuckMeToast = 0x3EB4E114; // joaat("buckme") toast/container alias
+constexpr uint32_t kBankBuckMeSnake = 0xDF8BB3C7; // joaat("buck_me")
 constexpr uint32_t kBankSavings = 0x3CC125DE;  // joaat("bank_savings")
+constexpr uint32_t kBankGeneric = 0x3A15DB98;  // joaat("bank")
+constexpr uint32_t kBankAccount = 0x97DAF80A;  // joaat("bank_account")
+constexpr uint32_t kChecking = 0x86B63AA7;     // joaat("checking")
+constexpr uint32_t kSavings = 0x1D93467D;      // joaat("savings")
+constexpr uint32_t kSharedCash = 0xD7B608BB;   // joaat("shared_cash")
+constexpr uint32_t kInvBank = 0x319CF144;      // joaat("inventory_bank")
+// Verify HUD/wallet hashes observed in hudCash0 (0xB7C840..0xB7CAF2 -> invItemQty 0xB1EF00).
+constexpr uint32_t kHudCashHashes[] = {0x545AA73Au, 0x3CC9BCDCu, 0xA1768710u, 0x96F2DE61u, 0x060676CBu};
 constexpr uint64_t kPlayerPedId = 0x6471F11FF69D8A77ull;
 constexpr uint64_t kInventoryOfPed = 0x5C09919CEC2DCB5Dull;
 constexpr uint64_t kItemCount = 0x0368842118780FA2ull;
@@ -308,7 +317,9 @@ bool isPocketHash(uint32_t slotHash) {
 }
 
 bool isBankHash(uint32_t slotHash) {
-    return slotHash == kBankChecking || slotHash == kBankSavings || slotHash == kBankBuckMeToast;
+    return slotHash == kBankChecking || slotHash == kBankSavings || slotHash == kBankBuckMeToast ||
+           slotHash == kBankBuckMeSnake || slotHash == kBankGeneric || slotHash == kBankAccount ||
+           slotHash == kChecking || slotHash == kSavings || slotHash == kSharedCash || slotHash == kInvBank;
 }
 
 bool getCharacterRootGuid(uint32_t invId, uint8_t outGuid[16]) {
@@ -356,32 +367,132 @@ uint64_t findInventoryByIdSEH(uint8_t* base, uint32_t invId) {
     }
 }
 
+bool pushUniqueCashEntrySEH(uint32_t invId, uint64_t entry, InvCashEntry* out, uint32_t* outInvIds,
+                            size_t maxOut, size_t& count) {
+    if (!entry || count >= maxOut || !isCashEntry(entry)) return false;
+    for (size_t i = 0; i < count; ++i) {
+        if (out[i].entry == entry) return false;
+    }
+    uint32_t slotHash = 0;
+    long long amt = 0;
+    if (!rd(entry + 0x40, slotHash) || !rd(entry + 0x18, amt)) return false;
+    out[count] = InvCashEntry{entry, slotHash, amt};
+    if (outInvIds) outInvIds[count] = invId;
+    ++count;
+    return true;
+}
+
+// Per invFindMap (0xC16380) and invWalkBucket2 (0x2EB7690), Swiss-table slots point either directly to an
+// Entry or to a Bucket { +0x08: Entry** children, +0x10: uint16_t count }.
+void collectFromBucketOrEntrySEH(uint32_t invId, uint64_t ptr, InvCashEntry* out, uint32_t* outInvIds,
+                                 size_t maxOut, size_t& count) {
+    if (!ptr || count >= maxOut) return;
+    if (pushUniqueCashEntrySEH(invId, ptr, out, outInvIds, maxOut, count)) return;
+    uint16_t nChildren = 0;
+    uint64_t children = 0;
+    if (!rd(ptr + 0x10, nChildren) || !rd(ptr + 0x08, children)) return;
+    if (nChildren == 0 || nChildren > 512u || !readable(children, static_cast<size_t>(nChildren) * 8u)) return;
+    for (uint16_t c = 0; c < nChildren && count < maxOut; ++c) {
+        uint64_t child = 0;
+        if (rd(children + static_cast<uint64_t>(c) * 8ull, child)) {
+            pushUniqueCashEntrySEH(invId, child, out, outInvIds, maxOut, count);
+        }
+    }
+}
+
+void scanCashSwissMapSEH(uint32_t invId, uint32_t rawGroups, uint64_t groupsPtr, InvCashEntry* out,
+                         uint32_t* outInvIds, size_t maxOut, size_t& count) {
+    const uint32_t numGroups = rawGroups & 0x0FFFFFFFu;
+    if (numGroups == 0 || (numGroups & (numGroups - 1)) != 0 || numGroups > 4096u) return;
+    if (!readable(groupsPtr, static_cast<size_t>(numGroups) * 0x190u)) return;
+    for (uint32_t g = 0; g < numGroups && count < maxOut; ++g) {
+        const uint64_t grp = groupsPtr + static_cast<uint64_t>(g) * 0x190ull;
+        uint8_t ctrl[16] = {};
+        if (!rd(grp, ctrl)) continue;
+        for (int s = 0; s < 16 && count < maxOut; ++s) {
+            if ((ctrl[s] & 0x80u) != 0u) continue;
+            const uint64_t valAddr = grp + 0x10ull + static_cast<uint64_t>(s) * 24ull + 0x10ull;
+            uint64_t ptr = 0;
+            if (rd(valAddr, ptr) && ptr) {
+                collectFromBucketOrEntrySEH(invId, ptr, out, outInvIds, maxOut, count);
+            }
+        }
+    }
+}
+
+void scanInventoryStorageSEH(uint32_t invId, uint64_t storage, InvCashEntry* out, uint32_t* outInvIds,
+                             size_t maxOut, size_t& count) {
+    if (!storage || !readable(storage, 0x78) || count >= maxOut) return;
+    uint64_t rootEntry = 0;
+    if (rd(storage + 0x70, rootEntry) && rootEntry) {
+        collectFromBucketOrEntrySEH(invId, rootEntry, out, outInvIds, maxOut, count);
+    }
+    uint32_t rawGroups = 0;
+    uint64_t groupsPtr = 0;
+    if (rd(storage + 0x60, rawGroups) && rd(storage + 0x68, groupsPtr)) {
+        scanCashSwissMapSEH(invId, rawGroups, groupsPtr, out, outInvIds, maxOut, count);
+    }
+    uint32_t numSubMaps = 0;
+    uint64_t subMapsPtr = 0;
+    if (rd(storage + 0x54, numSubMaps) && rd(storage + 0x58, subMapsPtr) && numSubMaps > 0 && numSubMaps <= 256u &&
+        readable(subMapsPtr, static_cast<size_t>(numSubMaps) * 0x18u)) {
+        for (uint32_t i = 0; i < numSubMaps && count < maxOut; ++i) {
+            const uint64_t sub = subMapsPtr + static_cast<uint64_t>(i) * 0x18ull;
+            uint32_t subRaw = 0;
+            uint64_t subGroups = 0;
+            if (rd(sub + 0x08, subRaw) && rd(sub + 0x10, subGroups)) {
+                scanCashSwissMapSEH(invId, subRaw, subGroups, out, outInvIds, maxOut, count);
+            }
+        }
+    }
+}
+
 size_t collectInvCashEntriesRawSEH(uint8_t* base, uint32_t invId, InvCashEntry* out, size_t maxOut) {
     if (!base || !invId || !out || maxOut == 0) return 0;
     size_t count = 0;
     __try {
         const uint64_t inv = findInventoryByIdSEH(base, invId);
         if (!inv) return 0;
-        uint32_t rawGroups = 0;
-        uint64_t groupsPtr = 0;
-        if (!rd(inv + 0x60, rawGroups) || !rd(inv + 0x68, groupsPtr)) return 0;
-        const uint32_t numGroups = rawGroups & 0x0FFFFFFFu;
-        if (numGroups == 0 || (numGroups & (numGroups - 1)) != 0 || numGroups > 4096u) return 0;
-        if (!readable(groupsPtr, static_cast<size_t>(numGroups) * 0x190u)) return 0;
+        // Check both inv directly and [inv+0x10] (per 0xD302C9 / 0x2EB7763).
+        scanInventoryStorageSEH(invId, inv, out, nullptr, maxOut, count);
+        uint64_t inner = 0;
+        if (rd(inv + 0x10, inner) && inner && inner != inv) {
+            scanInventoryStorageSEH(invId, inner, out, nullptr, maxOut, count);
+        }
+        return count;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return 0;
+    }
+}
 
+size_t collectMgrCashEntriesRawSEH(uint8_t* base, uint32_t skipInvId, InvCashEntry* out, uint32_t* outInvIds,
+                                   size_t maxOut) {
+    if (!base || !out || !outInvIds || maxOut == 0) return 0;
+    size_t count = 0;
+    __try {
+        uint64_t invMgr = 0;
+        if (!rd(reinterpret_cast<uint64_t>(base + kRvaInvMgrPtr), invMgr) || !readable(invMgr, 0x7800)) return 0;
+        uint32_t numGroups = 0;
+        uint64_t groupsPtr = 0;
+        if (!rd(invMgr + 0x77C8, numGroups) || !rd(invMgr + 0x77D0, groupsPtr)) return 0;
+        if (numGroups == 0 || (numGroups & (numGroups - 1)) != 0 || numGroups > 4096u) return 0;
+        if (!readable(groupsPtr, static_cast<size_t>(numGroups) * 0x110u)) return 0;
         for (uint32_t g = 0; g < numGroups && count < maxOut; ++g) {
-            const uint64_t grp = groupsPtr + static_cast<uint64_t>(g) * 0x190ull;
+            const uint64_t grp = groupsPtr + static_cast<uint64_t>(g) * 0x110ull;
             uint8_t ctrl[16] = {};
             if (!rd(grp, ctrl)) continue;
             for (int s = 0; s < 16 && count < maxOut; ++s) {
                 if ((ctrl[s] & 0x80u) != 0u) continue;
-                const uint64_t entryPtrAddr = grp + 0x10ull + static_cast<uint64_t>(s) * 24ull + 0x10ull;
-                uint64_t entry = 0;
-                if (!rd(entryPtrAddr, entry) || !entry || !isCashEntry(entry)) continue;
-                uint32_t slotHash = 0;
-                long long amt = 0;
-                if (!rd(entry + 0x40, slotHash) || !rd(entry + 0x18, amt)) continue;
-                out[count++] = InvCashEntry{entry, slotHash, amt};
+                const uint64_t slotAddr = grp + 0x10ull + static_cast<uint64_t>(s) * 0x10ull;
+                uint32_t k = 0;
+                uint64_t inv = 0;
+                if (!rd(slotAddr, k) || k == 0 || k == skipInvId || !rd(slotAddr + 8, inv) || !readable(inv, 0x90))
+                    continue;
+                scanInventoryStorageSEH(k, inv, out, outInvIds, maxOut, count);
+                uint64_t inner = 0;
+                if (rd(inv + 0x10, inner) && inner && inner != inv) {
+                    scanInventoryStorageSEH(k, inner, out, outInvIds, maxOut, count);
+                }
             }
         }
         return count;
@@ -399,16 +510,41 @@ void collectInvCashEntriesSEH(uint8_t* base, uint32_t invId, std::vector<InvCash
 void logCashEntriesOnce(uint32_t invId, const std::vector<InvCashEntry>& entries, long long nativeTotal) {
     static uint32_t s_lastInv = 0;
     static size_t s_lastCount = static_cast<size_t>(-1);
-    if (invId == s_lastInv && entries.size() == s_lastCount) return;
+    static uint64_t s_lastSig = 0;
+    uint64_t sig = static_cast<uint64_t>(nativeTotal);
+    for (const auto& e : entries) {
+        sig = (sig * 1315423911ull) ^ (static_cast<uint64_t>(e.slotHash) << 32) ^ static_cast<uint64_t>(e.amount);
+    }
+    if (invId == s_lastInv && entries.size() == s_lastCount && sig == s_lastSig) return;
     s_lastInv = invId;
     s_lastCount = entries.size();
+    s_lastSig = sig;
     std::string summary;
-    for (size_t i = 0; i < entries.size() && i < 8; ++i) {
+    for (size_t i = 0; i < entries.size() && i < 12; ++i) {
         char buf[64];
         std::snprintf(buf, sizeof(buf), "%s0x%08X=$%lld", i ? " " : "", entries[i].slotHash, entries[i].amount);
         summary += buf;
     }
     lhLog("cash: split inv=0x%08X total=$%lld entries=%zu [%s]", invId, nativeTotal, entries.size(), summary.c_str());
+}
+
+void logOtherInvBankOnce(const InvCashEntry* entries, const uint32_t* invIds, size_t n) {
+    static uint64_t s_lastSig = 0;
+    uint64_t sig = n;
+    for (size_t i = 0; i < n; ++i) {
+        sig = (sig * 1315423911ull) ^ (static_cast<uint64_t>(invIds[i]) << 32) ^ entries[i].slotHash ^
+              static_cast<uint64_t>(entries[i].amount);
+    }
+    if (sig == s_lastSig) return;
+    s_lastSig = sig;
+    std::string summary;
+    for (size_t i = 0; i < n && i < 12; ++i) {
+        char buf[80];
+        std::snprintf(buf, sizeof(buf), "%s0x%X:0x%08X=$%lld", i ? " " : "", invIds[i], entries[i].slotHash,
+                      entries[i].amount);
+        summary += buf;
+    }
+    lhLog("cash: otherInv entries=%zu [%s]", n, summary.c_str());
 }
 
 bool readSlotBalanceNative(uint32_t invId, uint32_t slotHash, long long& outBal) {
@@ -490,12 +626,29 @@ uint64_t findCashEntryDirectSEH(uint8_t* base, uint32_t invId, uint32_t slotHash
 uint64_t findSlotEntry(uint32_t invId, uint32_t slotHash) {
     if (uint8_t* base = gameBase(); base && getGameVersion() == kBuild) {
         if (uint64_t e = findCashEntryDirectSEH(base, invId, slotHash)) return e;
+        if (isBankHash(slotHash)) {
+            InvCashEntry otherBuf[64]{};
+            uint32_t otherInvIds[64]{};
+            const size_t n = collectMgrCashEntriesRawSEH(base, invId, otherBuf, otherInvIds, 64);
+            for (size_t i = 0; i < n; ++i) {
+                if (otherBuf[i].slotHash == slotHash) return otherBuf[i].entry;
+            }
+            for (size_t i = 0; i < n; ++i) {
+                if (isBankHash(otherBuf[i].slotHash)) return otherBuf[i].entry;
+            }
+        }
     }
     std::lock_guard<std::mutex> l(g_lock);
     for (uint64_t e : g_entries) {
         uint32_t slot = 0;
         if (isCashEntry(e) && rd(e + 0x40, slot) && (slot == slotHash || (isPocketHash(slotHash) && isPocketHash(slot))))
             return e;
+    }
+    if (isBankHash(slotHash)) {
+        for (uint64_t e : g_candidates) {
+            uint32_t slot = 0;
+            if (isCashEntry(e) && rd(e + 0x40, slot) && isBankHash(slot)) return e;
+        }
     }
     return 0;
 }
@@ -558,7 +711,8 @@ LH_API int getStoryCashSplit(long long* outPocket, long long* outBank) {
     long long pocket = 0, bank = 0;
 
     std::vector<InvCashEntry> entries;
-    if (uint8_t* base = gameBase()) {
+    uint8_t* const base = gameBase();
+    if (base) {
         collectInvCashEntriesSEH(base, inv, entries);
     }
     const long long nativeTotal = callCount();
@@ -567,13 +721,17 @@ LH_API int getStoryCashSplit(long long* outPocket, long long* outBank) {
     if (readSlotBalanceNative(inv, kPocket, pocket) || readSlotBalanceNative(inv, kPocketLegacy, pocket)) {
         mask |= 1;
     }
-    if (readSlotBalanceNative(inv, kBankChecking, bank)) {
-        mask |= 2;
+    for (uint32_t bh : {kBankChecking, kBankBuckMeToast, kBankSavings, kBankGeneric}) {
+        if (readSlotBalanceNative(inv, bh, bank)) {
+            mask |= 2;
+            break;
+        }
     }
 
+    long long directBank = 0;
+    bool hasP = false, hasB = false;
     if (mask != 3 && !entries.empty()) {
-        long long directPocket = 0, directBank = 0, directOther = 0;
-        bool hasP = false, hasB = false;
+        long long directPocket = 0, directOther = 0;
         int otherCount = 0;
         for (const auto& e : entries) {
             if (isPocketHash(e.slotHash)) {
@@ -594,19 +752,99 @@ LH_API int getStoryCashSplit(long long* outPocket, long long* outBank) {
             } else if (otherCount > 0 && !hasB && nativeTotal == directOther) {
                 pocket = directOther;
                 mask |= 1;
-            } else if (otherCount == 1) {
+            } else if (otherCount == 1 && hasB) {
+                pocket = directOther;
+                mask |= 1;
+            } else if (otherCount == 1 && !hasB) {
                 pocket = directOther;
                 mask |= 1;
             }
         }
-        if (!(mask & 2) && hasB) {
-            bank = directBank;
+        if (!(mask & 2)) {
+            if (hasB) {
+                bank = directBank;
+                mask |= 2;
+            } else if ((mask & 1) && otherCount == 1) {
+                // Pocket is already identified; the sole remaining non-pocket cash entry in player inv is BuckMe.
+                bank = directOther;
+                directBank = directOther;
+                hasB = true;
+                mask |= 2;
+            } else if (otherCount >= 2 && entries.size() >= 2) {
+                // Separate pocket (if matching nativeTotal) from remaining entry inside player inv.
+                long long sumNonZeroOther = 0;
+                bool matchedNative = false;
+                for (const auto& e : entries) {
+                    if (!matchedNative && e.amount == nativeTotal) {
+                        matchedNative = true;
+                    } else {
+                        sumNonZeroOther += e.amount;
+                    }
+                }
+                if (matchedNative) {
+                    pocket = nativeTotal;
+                    mask |= 1;
+                    bank = sumNonZeroOther;
+                    directBank = sumNonZeroOther;
+                    hasB = true;
+                    mask |= 2;
+                }
+            }
+        }
+    }
+
+    if (!(mask & 2) && base) {
+        // BuckMe may live in a separate account/shared inventory in CInventoryMgr.
+        InvCashEntry otherBuf[64]{};
+        uint32_t otherInvIds[64]{};
+        const size_t nOther = collectMgrCashEntriesRawSEH(base, inv, otherBuf, otherInvIds, 64);
+        if (nOther > 0) {
+            logOtherInvBankOnce(otherBuf, otherInvIds, nOther);
+            long long otherBank = 0;
+            bool foundOtherBank = false;
+            for (size_t i = 0; i < nOther; ++i) {
+                if (isBankHash(otherBuf[i].slotHash)) {
+                    otherBank += otherBuf[i].amount;
+                    foundOtherBank = true;
+                }
+            }
+            if (foundOtherBank) {
+                bank = otherBank;
+                hasB = true;
+                mask |= 2;
+            }
+        }
+    }
+
+    if (!(mask & 2) && g_search == 2) {
+        // Fallback: inspect discovered cash entries in g_candidates matching known bank hashes.
+        std::vector<uint64_t> cands;
+        {
+            std::lock_guard<std::mutex> l(g_lock);
+            cands = g_candidates;
+        }
+        long long candBank = 0;
+        bool foundCandBank = false;
+        for (uint64_t e : cands) {
+            uint32_t sh = 0;
+            long long amt = 0;
+            if (isCashEntry(e) && rd(e + 0x40, sh) && rd(e + 0x18, amt) && isBankHash(sh)) {
+                candBank += amt;
+                foundCandBank = true;
+            }
+        }
+        if (foundCandBank) {
+            bank = candBank;
             mask |= 2;
         }
     }
 
-    if (!(mask & 1) && nativeTotal > bank) {
-        pocket = nativeTotal - bank;
+    if (!(mask & 1) && nativeTotal >= 0) {
+        if (hasB && nativeTotal >= directBank && directBank > 0 && entries.size() > 1) {
+            pocket = nativeTotal - directBank;
+        } else {
+            pocket = nativeTotal;
+        }
         mask |= 1;
     }
 
@@ -724,30 +962,88 @@ bool isValidVmObjSEH(uint64_t obj, uint64_t* outRec = nullptr) {
     return true;
 }
 
-uint64_t resolveUiSdsObjectSEH(uint64_t sds, uint32_t expectedHash) {
+uint64_t resolveUiSdsObjectSEH(uint64_t sds, uint32_t expectedHash, int* outFailStage = nullptr,
+                               uint64_t* outRawDiag = nullptr) {
+    if (outFailStage) *outFailStage = 0;
+    if (outRawDiag) *outRawDiag = 0;
     __try {
-        if (!sds || !readable(sds, 0x4D8)) return 0;
-        uint32_t sh = 0, gcHandle = 0;
-        if (!rd(sds + 0x4A8, sh) || sh != expectedHash) return 0;
-        if (!rd(sds + 0x4C8, gcHandle) || (gcHandle & 0x80000002u) != 0x80000002u) return 0;
+        if (!sds || !readable(sds, 0x4D8)) {
+            if (outFailStage) *outFailStage = 1;
+            return 0;
+        }
+        uint32_t sh = 0;
+        if (!rd(sds + 0x4A8, sh) || sh != expectedHash) {
+            uint32_t shAlt = 0;
+            if (rd(sds + 0x4A0, shAlt) && shAlt == expectedHash && readable(sds - 8, 0x4D8)) {
+                sds -= 8;
+                sh = shAlt;
+            } else {
+                if (outFailStage) *outFailStage = 2;
+                if (outRawDiag) *outRawDiag = sh;
+                return 0;
+            }
+        }
+        // Per uiRegRoot / sdsInit / gcHandleBind / uiPin: sds+0x4C8 is uint32_t gcHandle, sds+0x4CC is progHash.
+        uint32_t gcHandle = 0;
+        if (!rd(sds + 0x4C8, gcHandle) || (gcHandle & 0x80000002u) != 0x80000002u) {
+            if (outFailStage) *outFailStage = 3;
+            if (outRawDiag) *outRawDiag = gcHandle;
+            return 0;
+        }
 
         uint8_t* tls = lhGameBlock();
-        if (!tls || !readable(reinterpret_cast<uint64_t>(tls) + 0x1470, 8)) return 0;
+        if (!tls || !readable(reinterpret_cast<uint64_t>(tls) + 0x1470, 8)) {
+            if (outFailStage) *outFailStage = 4;
+            return 0;
+        }
         uint64_t heap = 0;
-        if (!rd(reinterpret_cast<uint64_t>(tls) + 0x1470, heap) || !heap || !readable(heap + 0x1608, 0x40)) return 0;
+        if (!rd(reinterpret_cast<uint64_t>(tls) + 0x1470, heap) || !heap) {
+            if (outFailStage) *outFailStage = 5;
+            return 0;
+        }
+
+        // Per lookupGc_0xC18C80 & uiPin_0x131DB20: bucketIdx = gcHandle & 0xF, bucket base = heap + 0x1588 + bucketIdx*0x40
+        // (for bucket 2: heap + 0x1608 -> +0x08 slotsBase, +0x10 cap [0x1618], +0x14 stride [0x161C]).
+        const uint32_t bucketIdx = gcHandle & 0xFu;
+        const uint64_t bucket = heap + 0x1588ull + static_cast<uint64_t>(bucketIdx) * 0x40ull;
+        if (!readable(bucket, 0x40)) {
+            if (outFailStage) *outFailStage = 6;
+            return 0;
+        }
 
         uint64_t slotsBase = 0;
-        uint32_t stride = 0, cap = 0;
-        if (!rd(heap + 0x1610, slotsBase) || !rd(heap + 0x161C, stride) || !rd(heap + 0x1640, cap)) return 0;
-        if (!slotsBase || stride < 8 || stride > 64 || cap == 0 || cap > 1048576u) return 0;
+        uint32_t cap = 0, stride = 0;
+        if (!rd(bucket + 0x08, slotsBase) || !rd(bucket + 0x10, cap) || !rd(bucket + 0x14, stride)) {
+            if (outFailStage) *outFailStage = 7;
+            return 0;
+        }
+        if (!slotsBase || stride < 8 || stride > 64 || cap == 0 || cap > 1048576u) {
+            if (outFailStage) *outFailStage = 8;
+            if (outRawDiag) *outRawDiag = (static_cast<uint64_t>(cap) << 32) | stride;
+            return 0;
+        }
 
-        const uint32_t slotIdx = (gcHandle & 0x0FFFFFFFu) >> 4;
-        if (slotIdx >= cap) return 0;
+        // slotIdx = (gcHandle >> 4) & 0xFFFF (bextr 0x1004 in 0xC18D10).
+        const uint32_t slotIdx = (gcHandle >> 4) & 0xFFFFu;
+        if (slotIdx >= cap) {
+            if (outFailStage) *outFailStage = 9;
+            if (outRawDiag) *outRawDiag = (static_cast<uint64_t>(slotIdx) << 32) | cap;
+            return 0;
+        }
         uint64_t raw = 0;
-        if (!rd(slotsBase + static_cast<uint64_t>(slotIdx) * stride, raw)) return 0;
+        if (!rd(slotsBase + static_cast<uint64_t>(slotIdx) * stride, raw)) {
+            if (outFailStage) *outFailStage = 10;
+            return 0;
+        }
         const uint64_t obj = raw & kVmHdrMask;
-        return isValidVmObjSEH(obj) ? obj : 0;
+        if (!isValidVmObjSEH(obj)) {
+            if (outFailStage) *outFailStage = 11;
+            if (outRawDiag) *outRawDiag = raw;
+            return 0;
+        }
+        return obj;
     } __except (EXCEPTION_EXECUTE_HANDLER) {
+        if (outFailStage) *outFailStage = 12;
         return 0;
     }
 }
@@ -766,7 +1062,7 @@ bool findVmListInObjSEH(uint64_t obj, int32_t minSize, int32_t maxSize, UiListPr
     *out = UiListProbe{};
     __try {
         if (!isValidVmObjSEH(obj)) return false;
-        for (uint32_t off = 0x08; off <= 0x120; off += 8) {
+        for (uint32_t off = 0x08; off <= 0x180; off += 8) {
             uint64_t cand = 0;
             if (!rd(obj + off, cand) || !isValidVmObjSEH(cand) || !readable(cand, 0x20)) continue;
             uint64_t arr = 0;
@@ -794,21 +1090,92 @@ bool findVmListInObjSEH(uint64_t obj, int32_t minSize, int32_t maxSize, UiListPr
     }
 }
 
-int32_t findFocusedIndexSEH(uint64_t obj, uint32_t listOff, int32_t appCount) {
+struct FocusTracker {
+    uint64_t homeObj = 0;
+    uint32_t lockedOff = 0;
+    uint32_t candOffs[24]{};
+    int32_t prevVals[24]{};
+    int count = 0;
+    bool loggedCands = false;
+    bool loggedLock = false;
+};
+
+int32_t findFocusedIndexSEH(uint64_t obj, uint32_t listOff, int32_t appCount, FocusTracker& tr) {
     if (!obj || appCount <= 0) return -1;
     __try {
-        // Prefer integer slot near the app list or in common binding struct offsets.
-        for (uint32_t off = 0x08; off <= 0x120; off += 4) {
-            if (off == listOff || off == listOff + 4) continue;
-            int32_t val = -1;
-            if (rd(obj + off, val) && val >= 0 && val < appCount && val < 32) {
-                uint32_t hi = 0;
-                if (rd(obj + (off ^ 4), hi) && hi == 0) return val;
+        if (tr.homeObj != obj) {
+            tr = FocusTracker{};
+            tr.homeObj = obj;
+            for (uint32_t off = 0x08; off <= 0x180 && tr.count < 24; off += 4) {
+                if (off == listOff || off == listOff + 4) continue;
+                uint64_t alignedQ = 0;
+                if (rd(obj + (off & ~7u), alignedQ)) {
+                    const uint64_t masked = alignedQ & kVmHdrMask;
+                    if (isValidVmObjSEH(masked)) continue;
+                }
+                int32_t val = -1;
+                if (rd(obj + off, val) && val >= 0 && val < appCount && val < 32) {
+                    tr.candOffs[tr.count] = off;
+                    tr.prevVals[tr.count] = val;
+                    ++tr.count;
+                }
+            }
+            if (!tr.loggedCands && tr.count > 0) {
+                tr.loggedCands = true;
+                char msg[512] = {};
+                int pos = 0;
+                for (int i = 0; i < tr.count && pos < 460; ++i) {
+                    pos += std::snprintf(msg + pos, sizeof(msg) - pos, "%s+0x%X:%d", i ? " " : "", tr.candOffs[i],
+                                         tr.prevVals[i]);
+                }
+                lhLog("ui: home focus candidates=[%s]", msg);
+            }
+            if (tr.count == 1) tr.lockedOff = tr.candOffs[0];
+        }
+
+        if (tr.lockedOff) {
+            int32_t v = -1;
+            if (rd(obj + tr.lockedOff, v) && v >= 0 && v < appCount && v < 32) return v;
+        }
+
+        // Detect which candidate integer offset updates cleanly in [0 .. appCount - 1] on D-Pad/Arrow navigation.
+        for (int i = 0; i < tr.count; ++i) {
+            int32_t v = -1;
+            if (!rd(obj + tr.candOffs[i], v) || v < 0 || v >= appCount || v >= 32) continue;
+            if (v != tr.prevVals[i]) {
+                tr.lockedOff = tr.candOffs[i];
+                tr.prevVals[i] = v;
+                if (!tr.loggedLock) {
+                    tr.loggedLock = true;
+                    lhLog("ui: locked _focusedIndex at +0x%X (val=%d)", tr.lockedOff, v);
+                }
+                return v;
             }
         }
         return -1;
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         return -1;
+    }
+}
+
+void logElemLayoutSEH(const char* tag, uint64_t arrObj) {
+    __try {
+        uint64_t e0 = 0;
+        if (!rd(arrObj + 0x28, e0) || !isValidVmObjSEH(e0)) return;
+        uint64_t hdr = 0;
+        rd(e0, hdr);
+        char buf[384] = {};
+        int pos = 0;
+        for (uint32_t off = 0x08; off <= 0x60 && pos < 340; off += 8) {
+            uint64_t q = 0;
+            if (rd(e0 + off, q)) {
+                pos += std::snprintf(buf + pos, sizeof(buf) - pos, " +0x%X=0x%llX", off,
+                                     static_cast<unsigned long long>(q));
+            }
+        }
+        lhLog("ui: %s elem0=0x%llX rec=0x%llX%s", tag, static_cast<unsigned long long>(e0),
+              static_cast<unsigned long long>(hdr & kVmHdrMask), buf);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
     }
 }
 
@@ -826,24 +1193,41 @@ LH_API int pollNativePhoneUi(int tryInjectTiles, int tryInjectPayee, const char*
     int mask = 0;
     const uint64_t homeSds = getUiBindingRoot(kUiHomeHash);
     const uint64_t paySds = getUiBindingRoot(kUiPayHash);
-    const uint64_t homeObj = homeSds ? resolveUiSdsObjectSEH(homeSds, kUiHomeHash) : 0;
-    const uint64_t payObj = paySds ? resolveUiSdsObjectSEH(paySds, kUiPayHash) : 0;
+    int homeFail = 0, payFail = 0;
+    uint64_t homeDiag = 0, payDiag = 0;
+    const uint64_t homeObj = homeSds ? resolveUiSdsObjectSEH(homeSds, kUiHomeHash, &homeFail, &homeDiag) : 0;
+    const uint64_t payObj = paySds ? resolveUiSdsObjectSEH(paySds, kUiPayHash, &payFail, &payDiag) : 0;
 
     static uint64_t s_lastLoggedHome = 0;
     static uint64_t s_lastLoggedPay = 0;
+    static int s_lastHomeFail = -1;
+    static int s_lastPayFail = -1;
+    static FocusTracker s_focusTr;
+
+    if (homeSds && !homeObj && homeFail != s_lastHomeFail) {
+        s_lastHomeFail = homeFail;
+        lhLog("ui: UiHomeScreenApp sds=0x%llX resolve fail=%d diag=0x%llX",
+              static_cast<unsigned long long>(homeSds), homeFail, static_cast<unsigned long long>(homeDiag));
+    }
+    if (paySds && !payObj && payFail != s_lastPayFail) {
+        s_lastPayFail = payFail;
+        lhLog("ui: UiPaymentApp sds=0x%llX resolve fail=%d diag=0x%llX",
+              static_cast<unsigned long long>(paySds), payFail, static_cast<unsigned long long>(payDiag));
+    }
 
     if (homeObj) {
         mask |= 1;
         UiListProbe lp{};
         if (findVmListInObjSEH(homeObj, 8, 32, &lp)) {
             if (outAppCount) *outAppCount = lp.size;
-            const int32_t foc = findFocusedIndexSEH(homeObj, lp.fieldOff, lp.size);
+            const int32_t foc = findFocusedIndexSEH(homeObj, lp.fieldOff, lp.size, s_focusTr);
             if (outFocusedIdx) *outFocusedIdx = foc;
             if (homeObj != s_lastLoggedHome) {
                 s_lastLoggedHome = homeObj;
                 lhLog("ui: UiHomeScreenApp obj=0x%llX listOff=+0x%X count=%d cap=%u elemRec=0x%llX focused=%d",
                       static_cast<unsigned long long>(homeObj), lp.fieldOff, lp.size, lp.arrLen,
                       static_cast<unsigned long long>(lp.elemRec), foc);
+                logElemLayoutSEH("app_tile", lp.arrObj);
             }
         } else if (homeObj != s_lastLoggedHome) {
             s_lastLoggedHome = homeObj;
@@ -862,6 +1246,7 @@ LH_API int pollNativePhoneUi(int tryInjectTiles, int tryInjectPayee, const char*
                 lhLog("ui: UiPaymentApp obj=0x%llX payeesOff=+0x%X count=%d cap=%u elemRec=0x%llX",
                       static_cast<unsigned long long>(payObj), pp.fieldOff, pp.size, pp.arrLen,
                       static_cast<unsigned long long>(pp.elemRec));
+                logElemLayoutSEH("payee", pp.arrObj);
             }
         } else if (payObj != s_lastLoggedPay) {
             s_lastLoggedPay = payObj;

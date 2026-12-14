@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- `src/cash.cpp`: hardened cash & bank account lookup for story/HUD/inventory layouts — adds SEH-guarded Swiss-table bucket/entry traversal (`collectFromBucketOrEntrySEH`, `scanCashSwissMapSEH`, `scanInventoryStorageSEH`), `kHudCashHashes`, and additional bank/account slot hashes (`buck_me`, `bank`, `bank_account`, `checking`, `savings`, `shared_cash`, `inventory_bank`).
+
 ## 1.0.0-rc.3 · Async Spawns, `beginGiveWeapon` & LuzLink 0.18.1 Parity (2026-12-14)
 
 - New `beginGiveWeapon` in the SDK: `giveWeapon` without waiting inside the plugin's tick, polled with `pollSpawn`.
