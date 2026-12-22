@@ -48,6 +48,11 @@ struct ListMotion {
     }
 };
 
+// Optional translator for every text drawn through a Kit: returns the replacement
+// for EN, or nullptr to keep EN as it is. Set by the host before drawing.
+using Translator = const wchar_t* (*)(const wchar_t*);
+void setTranslator(Translator fn);
+
 class Kit {
 public:
     // Builds what is drawn with when the scale or the card's height changed. Every paint, first.

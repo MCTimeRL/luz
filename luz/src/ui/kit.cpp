@@ -9,15 +9,29 @@ using Microsoft::WRL::ComPtr;
 
 namespace luz::ui {
 
+namespace {
+Translator g_translator = nullptr;
+}
+
+void setTranslator(Translator fn) { g_translator = fn; }
+
 IDWriteTextLayout* Kit::layout(Gfx& g, const std::wstring& s, const Font& f) {
+    const wchar_t* tr = g_translator ? g_translator(s.c_str()) : nullptr;
+    std::wstring translated;
+    const std::wstring* p = &s;
+    if (tr) {
+        translated = tr;
+        p = &translated;
+    }
+    const std::wstring& text = *p;
     wchar_t k[160];
     swprintf_s(k, L"\x1F%s/%d/%d/%.2f/%.2f/%.2f/%.2f/%d", f.family, f.weight, f.stretch, f.size, f.spacing, f.maxWidth,
                f.maxHeight, f.wrap ? 1 : 0);
-    std::wstring key = s + k;
+    std::wstring key = text + k;
     auto it = layouts_.find(key);
     if (it != layouts_.end()) return it->second.Get();
     if (layouts_.size() > 800) layouts_.clear();
-    ComPtr<IDWriteTextLayout> l = layoutText(g, s, f);
+    ComPtr<IDWriteTextLayout> l = layoutText(g, text, f);
     IDWriteTextLayout* raw = l.Get();
     layouts_[key] = std::move(l);
     return raw;
